@@ -1,0 +1,21 @@
+# EXECUTE ESTES COMANDOS NO SEU TERMINAL
+
+# 1. Verificar se está no diretório correto
+pwd
+# Deve mostrar o caminho do projeto
+
+# 2. Verificar status do git
+git status
+# Deve mostrar "On branch main" e arquivos commitados
+
+# 3. Fazer push para GitHub
+git push -u origin main
+
+# Quando pedir login:
+# Username: ajudaimob
+# Password: [seu token do GitHub - começa com ghp_]
+
+# ✅ Se der tudo certo, verá:
+# * [new branch]      main -> main
+
+# Depois disso, volte ao Vercel e importe o projeto!

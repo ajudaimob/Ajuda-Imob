@@ -1,0 +1,582 @@
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
+import { Badge } from "../components/ui/badge";
+import {
+  FileText,
+  Home,
+  Users,
+  CheckCircle,
+  TrendingUp,
+  Shield,
+  Clock,
+  Star,
+  ArrowRight,
+  Check,
+  AlertCircle,
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "../components/ui/dialog";
+import { useAuth } from "../../contexts/AuthContext";
+
+export function Landing() {
+  const navigate = useNavigate();
+  const { signUp } = useAuth();
+  const [showCadastro, setShowCadastro] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState(false);
+  const [formData, setFormData] = useState({
+    nome: "",
+    email: "",
+    senha: "",
+    telefone: "",
+    creci: "",
+    plano: "",
+  });
+
+  const handleCadastro = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    setSuccess(false);
+
+    if (formData.senha.length < 6) {
+      setError("A senha deve ter no mínimo 6 caracteres");
+      setLoading(false);
+      return;
+    }
+
+    const { error: signUpError } = await signUp(
+      formData.email,
+      formData.senha,
+      {
+        nome: formData.nome,
+        telefone: formData.telefone,
+        creci: formData.creci,
+        plano: formData.plano,
+      }
+    );
+
+    if (signUpError) {
+      setError(
+        signUpError.message === 'User already registered'
+          ? 'Este email já está cadastrado'
+          : 'Erro ao criar conta. Tente novamente.'
+      );
+      setLoading(false);
+    } else {
+      setSuccess(true);
+      setLoading(false);
+      setTimeout(() => {
+        setShowCadastro(false);
+        navigate("/login");
+      }, 2000);
+    }
+  };
+
+  const planos = [
+    {
+      nome: "Único",
+      preco: "R$ 29,90",
+      periodo: "/unidade",
+      descricao: "Para uso esporádico",
+      destaque: false,
+      recursos: [
+        "1 contrato OU 1 avaliação",
+        "Relatórios NBR 14.653",
+        "Suporte por email",
+        "Válido por 30 dias",
+        "1 usuário",
+      ],
+    },
+    {
+      nome: "Básico",
+      preco: "R$ 89,90",
+      periodo: "/mês",
+      descricao: "Ideal para corretores autônomos",
+      destaque: false,
+      recursos: [
+        "Até 5 avaliações/mês",
+        "Até 5 contratos/mês",
+        "Relatórios NBR 14.653",
+        "Suporte por email",
+        "1 usuário",
+      ],
+    },
+    {
+      nome: "Profissional",
+      preco: "R$ 197,00",
+      periodo: "/mês",
+      descricao: "Para corretores e pequenas imobiliárias",
+      destaque: true,
+      recursos: [
+        "Avaliações ilimitadas",
+        "Contratos ilimitados",
+        "Relatórios NBR 14.653",
+        "Suporte prioritário",
+        "Até 3 usuários",
+        "Upload de logo personalizado",
+        "Modelos de contratos personalizados",
+      ],
+    },
+  ];
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-purple-50 to-white">
+      {/* Header */}
+      <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
+        <div className="container mx-auto px-4 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-10 h-10 bg-gradient-to-br from-purple-600 to-blue-600 rounded-lg flex items-center justify-center">
+                <Home className="w-6 h-6 text-white" />
+              </div>
+              <span className="text-xl font-bold text-gray-900">
+                Ajuda Imob
+              </span>
+            </div>
+            <div className="flex items-center gap-4">
+              <Link to="/login">
+                <Button variant="outline">Entrar</Button>
+              </Link>
+              <Button onClick={() => setShowCadastro(true)}>
+                Começar Grátis
+              </Button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Hero Section */}
+      <section className="py-20 px-4">
+        <div className="container mx-auto max-w-6xl">
+          <div className="text-center space-y-6">
+            <Badge className="bg-purple-100 text-purple-800 border-purple-200">
+              Plataforma Profissional para Corretores
+            </Badge>
+            <h1 className="text-5xl md:text-6xl font-bold text-gray-900">
+              Avaliações e Contratos{" "}
+              <span className="bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent">
+                Profissionais
+              </span>
+            </h1>
+            <p className="text-xl text-gray-600 max-w-3xl mx-auto">
+              Gere avaliações conforme NBR 14.653 e contratos completos de compra,
+              venda e locação de forma rápida, profissional e totalmente automatizada.
+            </p>
+            <div className="flex gap-4 justify-center pt-4">
+              <Button size="lg" onClick={() => setShowCadastro(true)} className="gap-2">
+                Começar Agora
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+              <Link to="/login">
+                <Button size="lg" variant="outline">
+                  Já tenho conta
+                </Button>
+              </Link>
+            </div>
+            <div className="flex items-center justify-center gap-8 pt-8 text-sm text-gray-600">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-5 h-5 text-green-600" />
+                <span>Sem cartão de crédito</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-5 h-5 text-green-600" />
+                <span>7 dias grátis</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-5 h-5 text-green-600" />
+                <span>Cancele quando quiser</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Features */}
+      <section className="py-20 px-4 bg-white">
+        <div className="container mx-auto max-w-6xl">
+          <div className="text-center mb-16">
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+              Tudo que você precisa em uma plataforma
+            </h2>
+            <p className="text-lg text-gray-600">
+              Ferramentas profissionais para impulsionar seu trabalho
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <Card>
+              <CardHeader>
+                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
+                  <FileText className="w-6 h-6 text-purple-600" />
+                </div>
+                <CardTitle>Avaliações NBR 14.653</CardTitle>
+                <CardDescription>
+                  Relatórios técnicos completos e profissionais seguindo as normas
+                  brasileiras de avaliação de imóveis
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
+                  <Users className="w-6 h-6 text-blue-600" />
+                </div>
+                <CardTitle>Contratos Completos</CardTitle>
+                <CardDescription>
+                  Modelos de contratos juridicamente válidos para compra, venda,
+                  locação, permuta e parcelamento
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
+                  <TrendingUp className="w-6 h-6 text-green-600" />
+                </div>
+                <CardTitle>Gestão de Comissões</CardTitle>
+                <CardDescription>
+                  Controle completo de comissões com suporte para múltiplos
+                  parceiros, agenciadores e imobiliárias
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center mb-4">
+                  <Shield className="w-6 h-6 text-orange-600" />
+                </div>
+                <CardTitle>100% Legal</CardTitle>
+                <CardDescription>
+                  Todos os contratos seguem rigorosamente o Código Civil Brasileiro
+                  e legislação vigente
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="w-12 h-12 bg-pink-100 rounded-lg flex items-center justify-center mb-4">
+                  <Clock className="w-6 h-6 text-pink-600" />
+                </div>
+                <CardTitle>Economia de Tempo</CardTitle>
+                <CardDescription>
+                  Gere documentos completos em minutos ao invés de horas. Mais
+                  tempo para fechar negócios
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center mb-4">
+                  <Star className="w-6 h-6 text-indigo-600" />
+                </div>
+                <CardTitle>Personalização</CardTitle>
+                <CardDescription>
+                  Adicione seu logo, dados da imobiliária e customize os documentos
+                  com sua identidade visual
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* Pricing */}
+      <section className="py-20 px-4" id="planos">
+        <div className="container mx-auto max-w-6xl">
+          <div className="text-center mb-16">
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+              Planos para todos os perfis
+            </h2>
+            <p className="text-lg text-gray-600">
+              Escolha o plano ideal para o seu negócio
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {planos.map((plano, index) => (
+              <Card
+                key={index}
+                className={`relative ${
+                  plano.destaque
+                    ? "border-purple-600 border-2 shadow-xl"
+                    : "border-gray-200"
+                }`}
+              >
+                {plano.destaque && (
+                  <div className="absolute -top-4 left-1/2 -translate-x-1/2">
+                    <Badge className="bg-purple-600 text-white">
+                      Mais Popular
+                    </Badge>
+                  </div>
+                )}
+                <CardHeader>
+                  <CardTitle className="text-2xl">{plano.nome}</CardTitle>
+                  <CardDescription>{plano.descricao}</CardDescription>
+                  <div className="pt-4">
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-4xl font-bold text-gray-900">
+                        {plano.preco}
+                      </span>
+                      <span className="text-gray-600">{plano.periodo}</span>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <ul className="space-y-3 mb-6">
+                    {plano.recursos.map((recurso, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                        <span className="text-gray-700">{recurso}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button
+                    className="w-full"
+                    variant={plano.destaque ? "default" : "outline"}
+                    onClick={() => {
+                      const planoId = plano.nome === "Único" ? "unico" : plano.nome === "Básico" ? "basico" : "profissional";
+                      navigate(`/checkout?plano=${planoId}`);
+                    }}
+                  >
+                    Assinar {plano.nome}
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA Section */}
+      <section className="py-20 px-4 bg-gradient-to-br from-purple-600 to-blue-600">
+        <div className="container mx-auto max-w-4xl text-center">
+          <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">
+            Pronto para profissionalizar seu trabalho?
+          </h2>
+          <p className="text-xl text-purple-100 mb-8">
+            Junte-se a centenas de corretores que já transformaram seus negócios
+          </p>
+          <Button
+            size="lg"
+            variant="secondary"
+            onClick={() => setShowCadastro(true)}
+            className="gap-2"
+          >
+            Criar Conta Grátis
+            <ArrowRight className="w-4 h-4" />
+          </Button>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t bg-gray-50 py-12 px-4">
+        <div className="container mx-auto max-w-6xl">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+            <div>
+              <div className="flex items-center gap-2 mb-4">
+                <div className="w-8 h-8 bg-gradient-to-br from-purple-600 to-blue-600 rounded-lg flex items-center justify-center">
+                  <Home className="w-5 h-5 text-white" />
+                </div>
+                <span className="font-bold text-gray-900">Ajuda Imob</span>
+              </div>
+              <p className="text-sm text-gray-600">
+                Plataforma profissional para corretores de imóveis
+              </p>
+            </div>
+            <div>
+              <h3 className="font-semibold text-gray-900 mb-4">Produto</h3>
+              <ul className="space-y-2 text-sm text-gray-600">
+                <li>
+                  <a href="#planos" className="hover:text-purple-600">
+                    Planos
+                  </a>
+                </li>
+                <li>
+                  <a href="#" className="hover:text-purple-600">
+                    Funcionalidades
+                  </a>
+                </li>
+                <li>
+                  <a href="#" className="hover:text-purple-600">
+                    Documentação
+                  </a>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="font-semibold text-gray-900 mb-4">Suporte</h3>
+              <ul className="space-y-2 text-sm text-gray-600">
+                <li>
+                  <a href="#" className="hover:text-purple-600">
+                    Central de Ajuda
+                  </a>
+                </li>
+                <li>
+                  <a href="#" className="hover:text-purple-600">
+                    Contato
+                  </a>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="font-semibold text-gray-900 mb-4">Legal</h3>
+              <ul className="space-y-2 text-sm text-gray-600">
+                <li>
+                  <a href="#" className="hover:text-purple-600">
+                    Termos de Uso
+                  </a>
+                </li>
+                <li>
+                  <a href="#" className="hover:text-purple-600">
+                    Política de Privacidade
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div className="border-t mt-8 pt-8 text-center text-sm text-gray-600">
+            © 2026 Ajuda Imob. Todos os direitos reservados.
+          </div>
+        </div>
+      </footer>
+
+      {/* Modal de Cadastro */}
+      <Dialog open={showCadastro} onOpenChange={setShowCadastro}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Criar Conta Grátis</DialogTitle>
+            <DialogDescription>
+              Preencha seus dados para começar seu teste gratuito de 7 dias
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCadastro} className="space-y-4">
+            {error && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2">
+                <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+                <p className="text-sm text-red-800">{error}</p>
+              </div>
+            )}
+
+            {success && (
+              <div className="p-3 bg-green-50 border border-green-200 rounded-lg flex items-start gap-2">
+                <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                <p className="text-sm text-green-800">
+                  Conta criada com sucesso! Redirecionando para login...
+                </p>
+              </div>
+            )}
+
+            <div>
+              <Label htmlFor="nome">Nome Completo</Label>
+              <Input
+                id="nome"
+                value={formData.nome}
+                onChange={(e) =>
+                  setFormData({ ...formData, nome: e.target.value })
+                }
+                placeholder="Seu nome completo"
+                required
+                disabled={loading}
+              />
+            </div>
+            <div>
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={formData.email}
+                onChange={(e) =>
+                  setFormData({ ...formData, email: e.target.value })
+                }
+                placeholder="seu@email.com"
+                required
+                disabled={loading}
+              />
+            </div>
+            <div>
+              <Label htmlFor="senha">Senha</Label>
+              <Input
+                id="senha"
+                type="password"
+                value={formData.senha}
+                onChange={(e) =>
+                  setFormData({ ...formData, senha: e.target.value })
+                }
+                placeholder="Mínimo 6 caracteres"
+                required
+                disabled={loading}
+                minLength={6}
+              />
+            </div>
+            <div>
+              <Label htmlFor="telefone">Telefone/WhatsApp</Label>
+              <Input
+                id="telefone"
+                value={formData.telefone}
+                onChange={(e) =>
+                  setFormData({ ...formData, telefone: e.target.value })
+                }
+                placeholder="(11) 99999-9999"
+                required
+                disabled={loading}
+              />
+            </div>
+            <div>
+              <Label htmlFor="creci">CRECI (opcional)</Label>
+              <Input
+                id="creci"
+                value={formData.creci}
+                onChange={(e) =>
+                  setFormData({ ...formData, creci: e.target.value })
+                }
+                placeholder="123456-F (opcional)"
+                disabled={loading}
+              />
+            </div>
+            {formData.plano && (
+              <div className="bg-purple-50 border border-purple-200 rounded-lg p-3">
+                <div className="text-sm font-medium text-purple-900">
+                  Plano selecionado: {formData.plano}
+                </div>
+                <div className="text-xs text-purple-700 mt-1">
+                  7 dias grátis, depois{" "}
+                  {planos.find((p) => p.nome === formData.plano)?.preco}/mês
+                </div>
+              </div>
+            )}
+            <div className="flex gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1"
+                onClick={() => setShowCadastro(false)}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" className="flex-1">
+                Criar Conta
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

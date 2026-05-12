@@ -1,0 +1,43 @@
+import { createBrowserRouter } from "react-router";
+import { Landing } from "./pages/Landing";
+import { Login } from "./pages/Login";
+import { Checkout } from "./pages/Checkout";
+import { Dashboard } from "./pages/Dashboard";
+import { NewEvaluation } from "./pages/NewEvaluation";
+import { EvaluationView } from "./pages/EvaluationView";
+import { Contracts } from "./pages/Contracts";
+import { NewContract } from "./pages/NewContract";
+import { ContractView } from "./pages/ContractView";
+import { Layout } from "./components/Layout";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+
+export const router = createBrowserRouter([
+  {
+    path: "/",
+    Component: Landing,
+  },
+  {
+    path: "/login",
+    Component: Login,
+  },
+  {
+    path: "/checkout",
+    Component: Checkout,
+  },
+  {
+    path: "/dashboard",
+    element: (
+      <ProtectedRoute>
+        <Layout />
+      </ProtectedRoute>
+    ),
+    children: [
+      { index: true, Component: Dashboard },
+      { path: "nova-avaliacao", Component: NewEvaluation },
+      { path: "avaliacao/:id", Component: EvaluationView },
+      { path: "contratos", Component: Contracts },
+      { path: "novo-contrato", Component: NewContract },
+      { path: "contrato/:id", Component: ContractView },
+    ],
+  },
+]);
