@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SC Gestão de Veículos</title>
+<meta name="theme-color" content="#00463c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: painel de operação de frota, direto e confiável, como o quadro de uma central de transporte
+   IDEA: a ficha do veículo / cartão de bordo — cada carro tem seu cartão com km, status e prazos
+   PICTURE: o próprio app: viagem em curso com trajeto desenhado; no gestor, quadro de alertas e cartões dos carros
+   COLOUR and TYPE: verde-profundo #00463c, lima-claro #e6f5c8, coral #ff6f59 para problema; Inter Tight 700 + Inter
+   LAYOUT: barra verde no topo, conteúdo em coluna (motorista, celular) e grade de cartões (gestão) */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f5,#0c1412);--card:light-dark(#ffffff,#14201c);--ink:light-dark(#11201b,#e6eeea);--mut:light-dark(#5b6b65,#97a8a1);
+--line:light-dark(#dfe6e3,#24332e);--g:#00463c;--g2:light-dark(#00463c,#7fd3b6);--lime:#e6f5c8;--coral:#ff6f59;
+--bad:light-dark(#c7372a,#ff8a78);--badbg:light-dark(#fde8e5,#3a1d19);--warn:light-dark(#8a5d00,#f2c45a);--warnbg:light-dark(#fff3d1,#33290f);
+--ok:light-dark(#1d6b46,#79d6a6);--okbg:light-dark(#e3f4ea,#142d22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,4vw,36px)}h2{font-size:22px}h3{font-size:18px}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{background:var(--g);color:#fff;padding:12px max(4vw,14px);display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.logo{width:40px;height:40px;border-radius:10px;background:var(--lime);color:var(--g);display:grid;place-items:center;font:700 17px "Inter Tight",Inter,sans-serif}
+.brand b{display:block;font:700 18px "Inter Tight",Inter,sans-serif}.brand small{color:#cfe5dc;font-size:13px}
+.mode{display:flex;background:#003027;border-radius:12px;padding:4px}
+.mode button{border:0;background:none;color:#cfe5dc;padding:8px 14px;border-radius:9px;min-height:40px;cursor:pointer;font-weight:600}
+.mode button[aria-pressed=true]{background:var(--lime);color:var(--g)}
+.tabs{display:flex;gap:4px;overflow-x:auto;background:var(--g);padding:0 max(4vw,14px) 10px}
+.tabs button{flex:none;border:0;background:none;color:#cfe5dc;padding:8px 14px;border-radius:999px;min-height:40px;cursor:pointer;font-weight:500}
+.tabs button[aria-current=true]{background:#ffffff1f;color:#fff}
+main{max-width:1240px;margin:0 auto;padding:22px max(4vw,14px) 80px}
+main.drv{max-width:560px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.stack-v>*+*{margin-top:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{margin-left:auto}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi b{display:block;font:700 clamp(24px,3vw,30px) "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}.kpi span{color:var(--mut);font-size:14px}
+.mut{color:var(--mut)}.sm{font-size:14px}.nw{white-space:nowrap}.r{text-align:right}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:11px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:600}
+.btn.pri{background:var(--g);border-color:var(--g);color:#fff}.btn.lime{background:var(--lime);color:var(--g);border-color:var(--lime)}
+.btn.danger{color:var(--bad)}.btn.ghost{background:none}.btn.big{width:100%;min-height:56px;font-size:17px}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}a.btn.pri{color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.tabs button:focus-visible,.mode button:focus-visible,.vt:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.p-bad{background:var(--badbg);color:var(--bad)}.p-warn{background:var(--warnbg);color:var(--warn)}.p-ok{background:var(--okbg);color:var(--ok)}.p-n{background:light-dark(#eef2f0,#1c2a25);color:var(--mut)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:light-dark(#f2f7f5,#18251f)}
+.scroll{overflow-x:auto}
+.vt{all:unset;box-sizing:border-box;display:block;width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer}
+.vt:hover{border-color:var(--g2)}
+.plate{display:inline-block;font:700 15px "Inter Tight",Inter,sans-serif;letter-spacing:.04em;background:#fff;color:#111;border:2px solid #111;border-radius:6px;padding:1px 8px;border-top:6px solid #1b4fa8}
+.alert{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.alert:last-child{border-bottom:0}.alert>.pill{flex:none}
+.hero{background:var(--g);color:#fff;border-radius:20px;padding:20px;border:0}
+.hero .mut{color:#cfe5dc}.hero .big{font:700 clamp(36px,9vw,48px) "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums;line-height:1}
+.fig{background:light-dark(#eef4f1,#0f1a17);border-radius:14px;overflow:hidden}
+.hero .fig{background:#003a31}
+.fig svg{display:block;width:100%;height:auto}
+.noroute{padding:26px;text-align:center;color:var(--mut);font-size:14px}
+.bars .b{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 0;font-size:14px}
+.bars i{display:block;height:12px;border-radius:6px;background:var(--g2)}
+.cols{display:flex;align-items:flex-end;gap:10px;height:170px;padding-top:10px}
+.cols div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px;color:var(--mut);gap:4px}
+.cols i{display:block;width:100%;max-width:56px;background:var(--g2);border-radius:6px 6px 2px 2px;min-height:2px}
+.ov{position:fixed;inset:0;background:#0009;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:0}
+@media(min-width:700px){.ov{align-items:center;padding:24px}}
+.sheet{background:var(--card);width:min(100%,620px);max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px}
+@media(min-width:700px){.sheet{border-radius:20px}}
+.sh-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}.sh-h h3{margin-right:auto}
+.x{border:0;background:none;font-size:28px;line-height:1;cursor:pointer;width:44px;height:44px;color:var(--mut)}
+.fields{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.fields .full{grid-column:1/-1}
+@media(max-width:520px){.fields{grid-template-columns:minmax(0,1fr)}}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:500}
+label.f input,label.f select,label.f textarea{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px;width:100%}
+label.ck{flex-direction:row;align-items:center;gap:10px;min-height:44px}label.ck input{width:22px;height:22px;min-height:0}
+.sh-f{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.err{color:var(--bad);font-weight:600;margin:10px 0 0}.note{color:var(--mut);font-size:14px;margin:0 0 12px}
+#auth{position:fixed;inset:0;z-index:40;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto}
+.auth-box{width:min(100%,400px);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px}
+.auth-box .logo{width:44px;height:44px}
+.conta{display:flex;gap:4px}.conta button{border:0;background:none;color:#cfe5dc;padding:8px 10px;border-radius:9px;min-height:40px;cursor:pointer;font-weight:500}.conta button:hover{background:#ffffff1f}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#11201b;color:#fff;padding:12px 18px;border-radius:12px;z-index:30;font-weight:500;max-width:90vw}
+.toast.e{background:#a62b20}
+.banner{background:var(--warnbg);color:var(--warn);border-radius:12px;padding:12px 14px;font-size:14px}
+.dl{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:6px 14px;font-size:15px;margin:0}.dl dt{color:var(--mut)}.dl dd{margin:0}
+.docimg{width:100%;border-radius:12px;border:1px solid var(--line);margin-top:12px}
+select.fsel{font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-height:44px}
+.empty{padding:30px;text-align:center;color:var(--mut)}
+@media(prefers-reduced-motion:no-preference){.live{animation:pulse 1.6s infinite}@keyframes pulse{50%{opacity:.35}}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">SC</span><div><b>SC Gestão de Veículos</b><small id="who">Carregando…</small></div></div>
+  <div class="conta"><button data-act="senha">Trocar senha</button><button data-act="sair">Sair</button></div>
+  <nav class="mode" id="mode" hidden><button data-act="mode" data-v="motorista">Motorista</button><button data-act="mode" data-v="gestao">Gestão</button></nav>
+</header>
+<nav class="tabs" id="tabs" hidden></nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
+<script>
+// Conexão com o banco (Supabase). A chave "anon" é pública por natureza: a segurança vem das regras do banco.
+window.SC_CONFIG = {
+  url: 'https://uzviabnetvygqdjrlpwn.supabase.co',
+  anonKey: 'sb_publishable_JNgzdVfKCGozbcLaPADVDA_U_eafWUQ'
+};
+
+</script>
+<script>
+/* SC Gestão de Veículos · camada de dados própria (Supabase)
+   Login, banco, arquivos e leitura de notas por IA.
+   O app (index.html) usa window.claude.use('db' | 'user' | 'assets' | 'sample'). */
+(function () {
+  'use strict';
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const PAPEIS = ['administrativo', 'gestor', 'motorista'];
+  let sb = null, cfg = null, sessao = null, perfil = null;
+  let pronto, resolverPronto;
+  pronto = new Promise(r => (resolverPronto = r));
+  window.claude = { use: name => pronto.then(ns => (ns && ns[name]) || null) };
+
+  /* ---------- tela de login ---------- */
+  const tipoHash = (/type=(invite|recovery|signup|magiclink)/.exec(location.hash) || [])[1] || '';
+  function tela(html) {
+    let el = document.getElementById('auth');
+    if (!el) { el = document.createElement('div'); el.id = 'auth'; document.body.appendChild(el); }
+    el.innerHTML = `<div class="auth-box"><div class="row" style="gap:10px;margin-bottom:18px"><span class="logo">SC</span><div><b style="font:700 19px 'Inter Tight',Inter,sans-serif">SC Gestão de Veículos</b><div class="mut sm">Ajuda Imob</div></div></div>${html}</div>`;
+    return el;
+  }
+  function fecharTela() { document.getElementById('auth')?.remove(); }
+  function msgErro(e) {
+    const m = String(e?.message || e || '');
+    if (/invalid login|invalid credentials/i.test(m)) return 'E-mail ou senha incorretos.';
+    if (/email not confirmed/i.test(m)) return 'Confirme seu e-mail pelo link que você recebeu.';
+    if (/password should be at least|weak/i.test(m)) return 'A senha precisa ter pelo menos 8 caracteres, com letras e números.';
+    if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Aguarde alguns minutos.';
+    return m || 'Não foi possível concluir. Tente de novo.';
+  }
+  function telaLogin(aviso) {
+    const el = tela(`<h2 style="margin-bottom:6px">Entrar</h2><p class="mut sm" style="margin:0 0 16px">Use o e-mail e a senha do seu acesso.</p>
+      ${aviso ? `<p class="banner" style="margin:0 0 14px">${esc(aviso)}</p>` : ''}
+      <form id="fLogin" class="stack-v" novalidate>
+        <label class="f">E-mail<input type="email" name="email" autocomplete="username" required></label>
+        <label class="f">Senha<input type="password" name="senha" autocomplete="current-password" required></label>
+        <p class="err" hidden></p><button class="btn pri big">Entrar</button>
+        <button type="button" class="btn ghost" id="esqueci">Esqueci minha senha</button></form>`);
+    const f = el.querySelector('#fLogin'), er = f.querySelector('.err');
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); er.hidden = true; const b = f.querySelector('.btn.pri'); b.disabled = true;
+      const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.senha.value });
+      b.disabled = false; if (error) { er.textContent = msgErro(error); er.hidden = false; }
+    });
+    el.querySelector('#esqueci').addEventListener('click', () => {
+      er.textContent = 'Peça ao Administrativo do sistema para gerar uma nova senha provisória para você.'; er.hidden = false;
+    });
+  }
+  function telaSenha(titulo) {
+    return new Promise(resolve => {
+      const el = tela(`<h2 style="margin-bottom:6px">${esc(titulo)}</h2><p class="mut sm" style="margin:0 0 16px">Crie uma senha com pelo menos 8 caracteres.</p>
+        <form id="fSenha" class="stack-v" novalidate><label class="f">Nova senha<input type="password" name="s1" autocomplete="new-password" required></label>
+        <label class="f">Repita a senha<input type="password" name="s2" autocomplete="new-password" required></label><p class="err" hidden></p><button class="btn pri big">Salvar senha</button></form>`);
+      const f = el.querySelector('#fSenha'), er = f.querySelector('.err');
+      f.addEventListener('submit', async e => {
+        e.preventDefault(); er.hidden = true;
+        if (f.s1.value.length < 8) { er.textContent = 'Use pelo menos 8 caracteres.'; er.hidden = false; return; }
+        if (f.s1.value !== f.s2.value) { er.textContent = 'As senhas não são iguais.'; er.hidden = false; return; }
+        const { error } = await sb.auth.updateUser({ password: f.s1.value });
+        if (error) { er.textContent = msgErro(error); er.hidden = false; return; }
+        resolve();
+      });
+    });
+  }
+
+  /* ---------- banco: documentos com caminho, no estilo do app ---------- */
+  const novoId = () => (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 20) : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+  const colDe = p => p.replace(/\/[^/]+$/, '');
+  const erroDb = e => {
+    const code = e?.code === '42501' || /row-level security|permission/i.test(e?.message || '') ? 'invalid_argument' : 'unavailable';
+    return { code, message: code === 'invalid_argument' ? 'Você não tem permissão para esta ação.' : (e?.message || 'Falha de conexão') };
+  };
+  const snapDoc = (id, data) => ({ id, exists: data !== undefined, data: () => data, metadata: { fromCache: false, hasPendingWrites: false } });
+  const ouvintes = new Set();
+  function avisar(col, path) { for (const l of ouvintes) if (l.col === col || l.path === path) l.agendar(); }
+
+  async function consultar(col, o) {
+    const todos = [];
+    for (let de = 0; ; de += 1000) {
+      let q = sb.from('docs').select('path,id,data').eq('col', col);
+      for (const [f, op, v] of o.w || []) {
+        if (op === '==') q = q.eq('data->>' + f, String(v));
+        else if (op === '!=') q = q.neq('data->>' + f, String(v));
+        else if (op === 'in') q = q.in('data->>' + f, v.map(String));
+      }
+      q = o.o ? q.order('data->>' + o.o[0], { ascending: o.o[1] !== 'desc', nullsFirst: false }) : q.order('id');
+      const fim = o.l ? Math.min(de + 999, o.l - 1) : de + 999;
+      const { data, error } = await q.range(de, fim);
+      if (error) throw erroDb(error);
+      todos.push(...data);
+      if (data.length < 1000 || (o.l && todos.length >= o.l)) break;
+    }
+    const docs = todos.map(r => snapDoc(r.id, r.data));
+    return { docs, size: docs.length, empty: !docs.length, docChanges: () => [], metadata: { fromCache: false, hasPendingWrites: false } };
+  }
+  function ouvir(info, buscar, next, error) {
+    let t = 0, vivo = true;
+    const l = { ...info, agendar: () => { clearTimeout(t); t = setTimeout(rodar, 120); } };
+    async function rodar() { if (!vivo) return; try { const s = await buscar(); if (vivo) next(s); } catch (e) { if (vivo && error && e.code !== 'unavailable') error(e); } }
+    ouvintes.add(l); rodar();
+    return () => { vivo = false; ouvintes.delete(l); };
+  }
+  function Doc(path) {
+    const id = path.split('/').pop();
+    return {
+      id, path,
+      async get() { const { data, error } = await sb.from('docs').select('data').eq('path', path).maybeSingle(); if (error) throw erroDb(error); return snapDoc(id, data ? data.data : undefined); },
+      async set(d) { const { error } = await sb.from('docs').upsert({ path, col: colDe(path), id, data: d }); if (error) throw erroDb(error); avisar(colDe(path), path); },
+      async update(d) { const { data, error } = await sb.rpc('docs_merge', { p: path, patch: d }); if (error) throw erroDb(error); if (!data) throw { code: 'invalid_argument', message: 'Registro não encontrado ou sem permissão.' }; avisar(colDe(path), path); },
+      async delete() { const { error } = await sb.from('docs').delete().eq('path', path); if (error) throw erroDb(error); avisar(colDe(path), path); },
+      onSnapshot(next, error) { return ouvir({ path, col: null }, () => this.get(), next, error); },
+      collection(sub) { return Col(path + '/' + sub); },
+      async acquire() { return { acquired: true }; }
+    };
+  }
+  function Col(col, o = {}) {
+    return {
+      path: col,
+      where: (f, op, v) => Col(col, { ...o, w: [...(o.w || []), [f, op, v]] }),
+      orderBy: (f, dir) => Col(col, { ...o, o: [f, dir || 'asc'] }),
+      limit: n => Col(col, { ...o, l: n }),
+      get: () => consultar(col, o),
+      onSnapshot: (next, error) => ouvir({ col, path: null }, () => consultar(col, o), next, error),
+      doc: id => Doc(col + '/' + (id || novoId())),
+      async add(d) { const r = Doc(col + '/' + novoId()); await r.set(d); return r; }
+    };
+  }
+  const db = { doc: p => Doc(p), collection: c => Col(c) };
+
+  /* ---------- usuário, arquivos e IA ---------- */
+  const uuidRe = /^[0-9a-f-]{36}$/i;
+  const nomes = {};
+  const user = {
+    id: async () => sessao?.user?.id || null,
+    isOwner: async () => perfil?.papel === 'administrativo',
+    canEdit: async () => perfil?.papel === 'administrativo' || perfil?.papel === 'gestor',
+    can: async () => true,
+    me: async () => ({ id: sessao?.user?.id || null, name: perfil?.nome || '', email: sessao?.user?.email || null, isOwner: perfil?.papel === 'administrativo', canEdit: perfil?.papel !== 'motorista', avatarUrl: '', color: '#00463c' }),
+    name: async () => perfil?.nome || '',
+    async profiles(ids) {
+      ids = [...new Set([].concat(ids || []))];
+      const faltam = ids.filter(i => uuidRe.test(i) && !(i in nomes));
+      if (faltam.length) { const { data } = await sb.rpc('nomes', { ids: faltam }); for (const i of faltam) nomes[i] = ''; for (const r of data || []) nomes[r.user_id] = r.nome || ''; }
+      return Object.fromEntries(ids.map(i => [i, { id: i, name: nomes[i] || '', email: null, avatarUrl: '', color: '#00463c', isMe: i === sessao?.user?.id, guest: false, roles: null }]));
+    },
+    async search(q) {
+      let r = sb.from('perfis').select('user_id,nome,email').eq('ativo', true).limit(8);
+      if (q) r = r.or(`nome.ilike.%${q.replace(/[%,()]/g, '')}%,email.ilike.%${q.replace(/[%,()]/g, '')}%`);
+      const { data } = await r; return (data || []).map(p => ({ id: p.user_id, name: p.nome || p.email, email: p.email }));
+    }
+  };
+  const assets = {
+    async upload(file) {
+      if (/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type || '') && file.size > 400000) {
+        try { const b64 = await reduzir(file); const bin = atob(b64); const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); file = new File([arr], String(file.name || 'foto').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }); } catch (e) {}
+      }
+      const ext = (String(file.name || '').match(/\.[a-z0-9]{1,5}$/i) || [''])[0].toLowerCase();
+      const path = `${sessao.user.id}/${Date.now()}-${novoId()}${ext}`;
+      const { error } = await sb.storage.from('arquivos').upload(path, file, { contentType: file.type || 'application/octet-stream' });
+      if (error) throw { code: 'unavailable', message: 'Falha ao enviar o arquivo: ' + error.message };
+      return { id: path, url: '', sizeBytes: file.size, contentType: file.type };
+    }
+  };
+  const urlCache = {};
+  async function urlAssinada(path) {
+    const c = urlCache[path]; if (c && c.ate > Date.now()) return c.url;
+    const { data, error } = await sb.storage.from('arquivos').createSignedUrl(path, 3600);
+    if (error) throw error; urlCache[path] = { url: data.signedUrl, ate: Date.now() + 50 * 60e3 }; return data.signedUrl;
+  }
+  const blobPath = href => decodeURIComponent(String(href).replace(/^.*\/_blob\//, ''));
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href*="/_blob/"]'); if (!a) return;
+    e.preventDefault(); e.stopPropagation();
+    const w = window.open('', '_blank');
+    urlAssinada(blobPath(a.getAttribute('href'))).then(u => { if (w) w.location = u; else location.href = u; }).catch(() => { if (w) w.close(); alert('Não foi possível abrir o arquivo.'); });
+  }, true);
+  new MutationObserver(() => {
+    for (const img of document.querySelectorAll('img[src*="/_blob/"]')) {
+      const p = blobPath(img.getAttribute('src')); img.removeAttribute('src');
+      urlAssinada(p).then(u => { img.src = u; }).catch(() => {});
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+
+  async function reduzir(file) {
+    const bmp = await createImageBitmap(file); const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+  }
+  async function sample(prompt, opts = {}) {
+    const img = (opts.images || [])[0]; if (!img) throw { code: 'invalid_argument', message: 'Envie uma imagem.' };
+    const tipo = /fatura|relat[oó]rio/i.test(prompt) ? 'fatura' : 'nota';
+    const r = await fetch('/api/ler-imagem', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + sessao.access_token }, body: JSON.stringify({ tipo, imagem: await reduzir(img) }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw { code: 'unavailable', message: j.erro || 'Falha na leitura' };
+    return { text: j.text || '', truncated: false };
+  }
+  sample.limits = async () => ({ images: true });
+
+  /* ---------- administração de usuários (somente Administrativo) ---------- */
+  async function api(corpo) {
+    const { data, error } = await sb.functions.invoke('admin-usuarios', { body: corpo });
+    if (error) { let m = 'Não foi possível concluir.'; try { const j = await error.context.json(); m = j.erro || m; } catch (e) {} throw { code: 'invalid_argument', message: m }; }
+    return data;
+  }
+  async function backup() {
+    const todos = [];
+    for (let de = 0; ; de += 1000) { const { data, error } = await sb.from('docs').select('path,data,updated_at').order('path').range(de, de + 999); if (error) throw erroDb(error); todos.push(...data); if (data.length < 1000) break; }
+    const { data: perfis } = await sb.from('perfis').select('user_id,nome,email,papel,ativo');
+    const blob = new Blob([JSON.stringify({ sistema: 'SC Gestão de Veículos', gerado_em: new Date().toISOString(), perfis, docs: todos }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'sc-frota-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
+    return todos.length;
+  }
+  window.SCAdmin = {
+    async listar() { const { data, error } = await sb.from('perfis').select('user_id,nome,email,papel,ativo,criado_em').order('nome'); if (error) throw erroDb(error); return data; },
+    criar: d => api({ acao: 'criar', ...d }),
+    novaSenha: (id, senha) => api({ acao: 'senha', id, senha }),
+    backup,
+    async alterar(id, d) { const { data, error } = await sb.from('perfis').update(d).eq('user_id', id).select('user_id'); if (error || !data?.length) throw erroDb(error || {}); },
+    remover: id => api({ acao: 'remover', id }),
+    sair: async () => { await sb.auth.signOut(); location.hash = ''; location.reload(); },
+    trocarSenha: () => telaSenha('Trocar senha').then(fecharTela),
+    papel: () => perfil?.papel || null
+  };
+
+  /* ---------- início ---------- */
+  async function iniciar() {
+    cfg = window.SC_CONFIG || null;
+    if (!cfg || !/^https:/.test(cfg.url || '') || !cfg.anonKey || /PREENCHER/.test(cfg.anonKey) || !window.supabase) {
+      tela('<h2>Sistema não configurado</h2><p class="mut">Preencha o arquivo config.js com a URL e a chave anon do Supabase.</p>'); resolverPronto(null); return;
+    }
+    sb = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    window.SB = sb;
+    let entrou = false, recuperando = false;
+    async function aposLogin(s) {
+      if (entrou) { sessao = s; return; }
+      sessao = s;
+      if (tipoHash === 'invite' || tipoHash === 'recovery' || recuperando) { await telaSenha(tipoHash === 'invite' ? 'Bem-vindo! Crie sua senha' : 'Crie uma nova senha'); history.replaceState(null, '', location.pathname); }
+      const { data } = await sb.from('perfis').select('nome,papel,ativo,trocar_senha').eq('user_id', s.user.id).maybeSingle();
+      if (!data || !data.ativo || !PAPEIS.includes(data.papel)) {
+        tela(`<h2>Acesso não liberado</h2><p class="mut">O e-mail ${esc(s.user.email)} não tem acesso ao SC Gestão de Veículos ou foi desativado. Fale com o Administrativo.</p><button class="btn" id="sairX">Sair</button>`);
+        document.getElementById('sairX').onclick = () => window.SCAdmin.sair(); return;
+      }
+      if (data.trocar_senha) { await telaSenha('Crie sua senha pessoal'); await sb.rpc('senha_trocada'); }
+      entrou = true; perfil = data; fecharTela();
+      if (/access_token|type=/.test(location.hash)) history.replaceState(null, '', location.pathname);
+      if (perfil.papel !== 'motorista' && !location.hash) history.replaceState(null, '', '#gestao');
+      sb.channel('docs-tudo').on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, p => {
+        const path = p.new?.path || p.old?.path; if (!path) { for (const l of ouvintes) l.agendar(); return; }
+        avisar(colDe(path), path);
+      }).subscribe();
+      setInterval(() => { for (const l of ouvintes) l.agendar(); }, 30000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) for (const l of ouvintes) l.agendar(); });
+      const ns = { db, user, assets, sample: null };
+      resolverPronto(ns);
+    }
+    sb.auth.onAuthStateChange((ev, s) => {
+      if (ev === 'PASSWORD_RECOVERY') recuperando = true;
+      if (s && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION' || ev === 'PASSWORD_RECOVERY')) setTimeout(() => aposLogin(s), 0);
+      else if (s) sessao = s;
+      if (ev === 'SIGNED_OUT' && entrou) location.reload();
+    });
+    const { data } = await sb.auth.getSession();
+    if (!data.session) telaLogin('');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();
+
+</script>
+<main id="app"><div class="empty">Carregando dados da frota…</div></main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
+const p2=n=>String(n).padStart(2,'0');
+const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const fkm=n=>Math.round(+n||0).toLocaleString('pt-BR')+' km';
+const pd=s=>{if(!s)return null;const d=new Date(String(s).length===10?s+'T12:00':s);return isNaN(d)?null:d};
+const fD=s=>pd(s)?.toLocaleDateString('pt-BR')||'—';
+const fDT=s=>pd(s)?.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})||'—';
+const ymd=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+const today=()=>ymd(new Date());
+const localDT=d=>`${ymd(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}`;
+const daysTo=s=>{const d=pd(s);return d?Math.round((d-new Date())/864e5):null};
+const addMonths=(s,m)=>{const d=pd(s);d.setMonth(d.getMonth()+m);return d};
+const plusYear=s=>{const d=pd(s)||new Date();d.setFullYear(d.getFullYear()+1);return ymd(d)};
+const dur=(a,b)=>{const m=Math.max(0,Math.round((pd(b||new Date().toISOString())-pd(a))/6e4));return m>=60?`${Math.floor(m/60)}h${p2(m%60)}`:`${m} min`};
+const hav=(a,b)=>{const R=6371e3,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t;const x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const routeKm=r=>{let s=0;for(let i=1;i<(r||[]).length;i++)s+=hav(r[i-1],r[i]);return s/1000};
+
+let db=null,user=null,assets=null,sample=null;
+const S={papeis:[],owner:false,emprestimos:[],uso:[],tripsBy:{},tripLoaded:{},mirrorCache:{},cfg:{},avShown:false,faturas:[],ctab:'notas',fat:null,veiculos:[],viagens:[],multas:[],abastecimentos:[],custos:[],servicos:[],motoristas:[],names:{},me:null,myName:'',gestor:false,canWrite:true,loaded:{},tab:'painel',sel:null,fv:'',fy:String(new Date().getFullYear()),stale:false};
+const papel=()=>S.owner?'administrativo':!S.gestor?'motorista':(S.papeis.find(x=>x.id===S.me)?.papel==='administrativo'?'administrativo':'gestor');
+const fin=()=>papel()==='administrativo';
+const PAPEL={administrativo:'Administrativo',gestor:'Gestor de frota',motorista:'Motorista'};
+const view=()=>S.gestor&&location.hash==='#gestao'?'gestao':'motorista';
+
+const V=id=>S.veiculos.find(v=>v.id===id);
+const vName=v=>v?`${v.placa||''} · ${v.modelo||''}`:'Veículo removido';
+const M=id=>S.motoristas.find(m=>m.id===id);
+const mName=id=>M(id)?.nome||S.names[id]||'Motorista';
+const isEV=v=>v?.tipo==='eletrico';
+const tipoTxt={combustao:'Combustão',eletrico:'Elétrico',hibrido:'Híbrido'};
+const empAberto=vid=>S.emprestimos.find(e=>e.veiculoId===vid&&e.status==='aberto');
+const openTripOf=vid=>S.viagens.find(t=>t.veiculoId===vid&&t.status==='aberta')||(e=>e?{terceiro:true,motoristaId:'',nome:e.nome}:null)(empAberto(vid))||(S.gestor?null:(u=>u&&u.motoristaId!==S.me?{motoristaId:u.motoristaId,viagemId:u.viagemId,terceiro:!!u.terceiro}:null)(S.uso.find(u=>u.id===vid)));
+const tcol=uid=>col('viagens/'+uid+'/v');
+const myTrip=()=>S.me&&S.viagens.find(t=>t.motoristaId===S.me&&t.status==='aberta');
+function kmAtual(v){let k=num(v.kmAtual);for(const t of S.viagens)if(t.veiculoId===v.id)k=Math.max(k,num(t.kmChegada),num(t.kmSaida));for(const a of S.abastecimentos)if(a.veiculoId===v.id)k=Math.max(k,num(a.km));for(const s of S.servicos)if(s.veiculoId===v.id)k=Math.max(k,num(s.km));for(const e of S.emprestimos)if(e.veiculoId===v.id)k=Math.max(k,num(e.kmSaida),num(e.kmChegada));return k}
+
+const PLANO={combustao:[['Revisão programada',10000,12],['Troca de óleo e filtro de óleo',10000,12],['Filtro de ar do motor',20000,24],['Filtro de combustível',20000,24],['Filtro de cabine (ar-condicionado)',15000,12],['Fluido de freio',0,24],['Pastilhas de freio (inspeção)',20000,0],['Alinhamento e balanceamento',10000,0],['Rodízio de pneus',10000,0],['Correia dentada',60000,48],['Velas de ignição',40000,0],['Líquido de arrefecimento',40000,36]],
+eletrico:[['Revisão programada',15000,12],['Filtro de cabine (ar-condicionado)',15000,12],['Fluido de freio',0,24],['Inspeção da bateria de alta tensão',0,12],['Líquido de arrefecimento da bateria',0,48],['Alinhamento e balanceamento',10000,0],['Rodízio de pneus',10000,0],['Palhetas do limpador',0,12]]};
+const mkPlano=(tipo,k)=>(PLANO[tipo==='eletrico'?'eletrico':'combustao']).map(([nome,ik,im],i)=>({id:'i'+i+Date.now().toString(36),nome,intervaloKm:ik,intervaloMeses:im,ultimaKm:k,ultimaData:today()}));
+const CFG=()=>({avisoDias:num(S.cfg.avisoDias)||10,avisoKm:num(S.cfg.avisoKm)||300,avisoDocs:num(S.cfg.avisoDocs)||30});
+function itemDue(it){const dk=num(it.proximaKm)>0?num(it.proximaKm):num(it.intervaloKm)>0?num(it.ultimaKm)+num(it.intervaloKm):null;const dd=pd(it.proximaData)?it.proximaData:(num(it.intervaloMeses)>0&&pd(it.ultimaData)?ymd(addMonths(it.ultimaData,num(it.intervaloMeses))):null);return{dk,dd}}
+function itemSt(v,it){const k=kmAtual(v);const{dk,dd}=itemDue(it);const kr=dk!==null?dk-k:null;const dr=dd?daysTo(dd):null;const c=CFG();
+ let st='ok';if((kr!==null&&kr<0)||(dr!==null&&dr<0))st='bad';else if((kr!==null&&kr<=c.avisoKm)||(dr!==null&&dr<=c.avisoDias))st='warn';return{kr,dr,st,dk,dd}}
+function avisoTxt(nome,s){const p=[];if(s.kr!==null)p.push(s.kr<0?`passou ${fkm(-s.kr)} do limite`:`faltam ${fkm(s.kr)}`);if(s.dr!==null)p.push(s.dr<0?`venceu há ${-s.dr} dias`:s.dr===0?'vence hoje':`vence em ${s.dr} dias`);return (nome?nome+': ':'')+p.join(' ou ')}
+const autorizado=(v,uid)=>Array.isArray(v?.autorizados)&&v.autorizados.includes(uid);
+const meusVeic=()=>S.veiculos.filter(v=>autorizado(v,S.me)&&v.status!=='Inativo');
+function avisosVeic(v){const A=[];for(const it of v.plano||[]){const s=itemSt(v,it);if(s.st!=='ok')A.push({st:s.st,t:avisoTxt(it.nome,s)})}
+ const l=lavSt(v);if(l.st!=='ok')A.push({st:'warn',t:l.pedido?'Lavagem: sinalizado que precisa lavar':l.d===null?'Lavagem: sem registro':l.d>l.lim?`Lavagem: atrasada há ${l.d-l.lim} dias`:`Lavagem: vence em ${l.lim-l.d} dias`});
+ const d=dueSt(v.licVenc);if(d.st==='bad')A.push({st:'bad',t:'Licenciamento (CRLV) vencido: não circule com o veículo'});return A}
+function planTxt(s){const p=[];if(s.kr!==null)p.push(s.kr<0?`passou ${fkm(-s.kr)}`:`faltam ${fkm(s.kr)}`);if(s.dr!==null)p.push(s.dr<0?`venceu há ${-s.dr} dias`:`${s.dr} dias`);return p.join(' ou ')}
+function lavSt(v){const d=v.ultimaLavagem?-daysTo(v.ultimaLavagem):null;const lim=num(v.lavagemDias)||15;const pedido=!!v.lavPedido||S.emprestimos.some(e=>e.veiculoId===v.id&&e.precisaLavar&&(!v.ultimaLavagem||String(e.chegada||'').slice(0,10)>=v.ultimaLavagem))||S.viagens.some(t=>t.veiculoId===v.id&&t.precisaLavar&&(!v.ultimaLavagem||String(t.chegada||'').slice(0,10)>=v.ultimaLavagem));
+ const st=(d===null||d>lim||pedido)?'bad':(d>=lim-3?'warn':'ok');return{d,lim,pedido,st}}
+const pill=(st,t)=>`<span class="pill p-${st}"><span class="dot"></span>${esc(t)}</span>`;
+function dueSt(s){const d=daysTo(s);if(d===null)return{st:'n',t:'não informado'};if(d<0)return{st:'bad',t:`vencido há ${-d} dias`};if(d<=CFG().avisoDocs)return{st:'warn',t:`vence em ${d} dias`};return{st:'ok',t:`vence ${fD(s)}`}}
+
+function alerts(){const A=[];const add=(st,v,t,act)=>A.push({st,v,t,act});
+ for(const v of S.veiculos){if(v.status==='Inativo')continue;
+  for(const it of v.plano||[]){const s=itemSt(v,it);if(s.st!=='ok')add(s.st,v,avisoTxt(it.nome,s),'manut')}
+  if(!(v.autorizados||[]).length)add('warn',v,'Nenhum motorista autorizado a usar este veículo','aut');
+  const l=lavSt(v);if(l.st!=='ok')add('warn',v,l.pedido?'Motorista sinalizou que o carro precisa ser lavado':`Lavagem: ${l.d===null?'sem registro':l.d+' dias desde a última (limite '+l.lim+')'}`,'lav');
+  for(const[n,k]of[['IPVA','ipvaVenc'],['Licenciamento / CRLV','licVenc'],['Seguro','seguroVenc']]){const d=dueSt(v[k]);if(d.st==='bad'||d.st==='warn')add(d.st,v,`${n}: ${d.t}`,'doc')}
+  if(!v.docId)add('warn',v,'CRLV digital não anexado — o motorista não consegue ver o documento','doc')}
+ for(const m of S.multas){if(m.status!=='Pendente'&&m.status!=='Indicar condutor')continue;const d=daysTo(m.venc);if(d!==null&&d<=15)add(d<0?'bad':'warn',V(m.veiculoId),`Multa ${m.auto||''} (${brl(m.valor)}): ${d<0?'venceu há '+(-d)+' dias':'vence em '+d+' dias'}`,'multa')}
+ const lim60=ymd(new Date(Date.now()-60*864e5));if(fin())for(const v of S.veiculos){const sn=S.abastecimentos.filter(a=>a.veiculoId===v.id&&!a.notaId&&String(a.data)>=lim60).length;if(sn)add('warn',v,`${sn} abastecimento${sn>1?'s':''} sem nota anexada (últimos 60 dias)`,'nota')}
+ if(fin())for(const f of S.faturas){if(f.status==='Conciliada')continue;const pe=conciliar(f).res.filter(r=>r.st==='div'||r.st==='fatura'||r.st==='placa').length;if(pe)add('warn',null,`Fatura ${f.numero||''} do ${f.posto||'posto'}: ${pe} pendência${pe>1?'s':''} na conciliação`,'fat');const d=daysTo(f.venc);if(d!==null&&d<=10)add(d<0?'bad':'warn',null,`Fatura ${f.numero||''} do ${f.posto||'posto'} ${d<0?'venceu':'vence em '+d+' dias'} e ainda não foi conciliada`,'fat')}
+ for(const e of S.emprestimos){if(e.status!=='aberto'||!e.previsao)continue;if(pd(e.previsao)<new Date())add('bad',V(e.veiculoId),`Empréstimo para ${e.nome}: devolução prevista em ${fDT(e.previsao)} não registrada`,'emp')}
+ for(const m of S.motoristas){const d=daysTo(m.cnhVenc);if(d!==null&&d<=30)add(d<0?'bad':'warn',null,`CNH de ${m.nome||'motorista'}: ${d<0?'vencida':'vence em '+d+' dias'}`,'mot')}
+ return A.sort((a,b)=>(a.st==='bad'?0:1)-(b.st==='bad'?0:1))}
+
+function costRows(){const R=[];
+ for(const c of S.custos)R.push({data:c.data,cat:c.categoria||'Outros',valor:num(c.valor),desc:c.descricao||'',vid:c.veiculoId,src:'custos',id:c.id});
+ for(const s of S.servicos)R.push({data:s.data,cat:'Manutenção',valor:num(s.valor),desc:s.nome+(s.oficina?' · '+s.oficina:''),vid:s.veiculoId,src:'servicos',id:s.id});
+ for(const a of S.abastecimentos)R.push({data:a.data,cat:'Combustível',valor:num(a.valor),desc:`${num(a.litros)} L ${a.combustivel||''}${a.posto?' · '+a.posto:''}`,vid:a.veiculoId,src:'abastecimentos',id:a.id});
+ for(const m of S.multas)if(m.status!=='Recorrida (deferida)')R.push({data:String(m.dataHora||'').slice(0,10),cat:'Multas',valor:num(m.valor),desc:m.descricao||'',vid:m.veiculoId,src:'multas',id:m.id});
+ return R.sort((a,b)=>String(b.data).localeCompare(String(a.data)))}
+function consumo(vid){const L=S.abastecimentos.filter(a=>a.veiculoId===vid&&num(a.km)>0).sort((a,b)=>num(a.km)-num(b.km));const out=[];for(let i=1;i<L.length;i++){const d=num(L[i].km)-num(L[i-1].km);if(d>0&&num(L[i].litros)>0)out.push({a:L[i],kml:d/num(L[i].litros)})}return out}
+function findDriver(vid,iso){const t=S.viagens.find(t=>t.veiculoId===vid&&t.saida<=iso&&(t.chegada?iso<=t.chegada:t.status==='aberta'));if(t)return t;const e=S.emprestimos.find(e=>e.veiculoId===vid&&e.saida<=iso&&(e.chegada?iso<=e.chegada:e.status==='aberto'));return e?{...e,terceiro:true}:null}
+
+function routeSVG(r,h=280,dark){const pts=(r||[]).map(p=>[+p[0],+p[1]]).filter(p=>isFinite(p[0])&&isFinite(p[1])&&p[0]);
+ if(pts.length<2)return `<div class="noroute">Sem trajeto GPS registrado</div>`;
+ const lat0=pts.reduce((s,p)=>s+p[0],0)/pts.length,k=Math.cos(lat0*Math.PI/180);const xs=pts.map(p=>p[1]*k),ys=pts.map(p=>-p[0]);
+ const mnx=Math.min(...xs),mxx=Math.max(...xs),mny=Math.min(...ys),mxy=Math.max(...ys);const W=600,H=h,pad=30;const sx=Math.max(mxx-mnx,1e-5),sy=Math.max(mxy-mny,1e-5);
+ const s=Math.min((W-2*pad)/sx,(H-2*pad)/sy),ox=(W-sx*s)/2,oy=(H-sy*s)/2;const P=pts.map((p,i)=>[((xs[i]-mnx)*s+ox).toFixed(1),((ys[i]-mny)*s+oy).toFixed(1)]);
+ const mpu=111320/s;const nice=[50,100,200,500,1000,2000,5000,10000,20000,50000].find(m=>m/mpu>70)||50000;const bl=nice/mpu;
+ const ln=dark?'#ffffff14':'currentColor',rc=dark?'#e6f5c8':'#00463c';const a=P[0],b=P[P.length-1];
+ let g='';for(let x=0;x<=W;x+=40)g+=`<line x1="${x}" y1="0" x2="${x}" y2="${H}"/>`;for(let y=0;y<=H;y+=40)g+=`<line x1="0" y1="${y}" x2="${W}" y2="${y}"/>`;
+ return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trajeto percorrido"><g stroke="${ln}" stroke-opacity="${dark?1:.07}" stroke-width="1">${g}</g>
+ <polyline points="${P.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${dark?'#00000055':'#00463c33'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+ <polyline points="${P.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${rc}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+ <circle cx="${a[0]}" cy="${a[1]}" r="8" fill="#2fbf71" stroke="#fff" stroke-width="3"/><circle cx="${b[0]}" cy="${b[1]}" r="8" fill="#ff6f59" stroke="#fff" stroke-width="3"/>
+ <g transform="translate(16 ${H-16})" fill="${dark?'#cfe5dc':'currentColor'}" font-size="12" font-family="Inter"><rect width="${bl.toFixed(1)}" height="4" y="-4" fill="${dark?'#cfe5dc':'#5b6b65'}"/><text y="-9">${nice>=1000?nice/1000+' km':nice+' m'}</text></g></svg>`}
+function gmaps(r){const R=(r||[]).map(p=>[Number(p[0]),Number(p[1])]).filter(p=>isFinite(p[0])&&isFinite(p[1]));if(R.length<2)return '';const o=R[0],d=R[R.length-1];const n=Math.min(8,R.length-2),w=[];for(let i=1;i<=n;i++){const p=R[Math.round(i*(R.length-1)/(n+1))];w.push(p[0]+','+p[1])}
+ return `https://www.google.com/maps/dir/?api=1&origin=${o[0]},${o[1]}&destination=${d[0]},${d[1]}${w.length?'&waypoints='+encodeURIComponent(w.join('|')):''}&travelmode=driving`}
+
+/* ---------- GPS ---------- */
+const G={watch:null,trip:null,buf:[],dirty:false,writing:false,last:0,st:'aguardando',timer:null,lock:null};
+const gpsTxt={aguardando:'Procurando sinal de GPS…',ok:'GPS ativo — gravando trajeto',negado:'Localização negada neste aparelho',indisponivel:'GPS indisponível neste navegador'};
+function startGPS(t){if(G.trip===t.id)return;stopGPS();G.trip=t.id;G.buf=Array.isArray(t.rota)?t.rota.slice():[];G.st='aguardando';
+ if(!navigator.geolocation){G.st='indisponivel';return}
+ try{G.watch=navigator.geolocation.watchPosition(onPos,onGErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000})}catch(e){G.st='indisponivel'}
+ try{navigator.wakeLock?.request('screen').then(l=>G.lock=l).catch(()=>{})}catch(e){}
+ G.timer=setInterval(flush,45000)}
+function onPos(p){const c=p.coords;G.st='ok';if(c.accuracy>150){gpsUI();return}
+ const pt=[+c.latitude.toFixed(5),+c.longitude.toFixed(5),Math.round(p.timestamp/1000)];const l=G.buf[G.buf.length-1];
+ if(l&&hav(l,pt)<25&&pt[2]-l[2]<60){gpsUI();return}
+ G.buf.push(pt);if(G.buf.length>5000)G.buf=G.buf.filter((_,i)=>i%2===0||i===G.buf.length-1);G.dirty=true;gpsUI();if(Date.now()-G.last>45000)flush()}
+function onGErr(e){G.st=e&&e.code===1?'negado':'indisponivel';gpsUI();if(e&&e.code===1&&G.watch!==null){navigator.geolocation.clearWatch(G.watch);G.watch=null}}
+async function flush(){if(!G.dirty||G.writing||!G.trip||!db)return;G.writing=true;G.dirty=false;
+ try{await tcol(S.me).doc(G.trip).update({rota:G.buf.slice(),gps:G.st});G.last=Date.now()}catch(e){G.dirty=true}G.writing=false}
+function stopGPS(){if(G.watch!==null){try{navigator.geolocation.clearWatch(G.watch)}catch(e){}}G.watch=null;clearInterval(G.timer);try{G.lock?.release?.()}catch(e){}G.lock=null;G.trip=null}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+function gpsUI(){const t=myTrip();const e=$('#gpsSt');if(!e||!t)return;e.textContent=gpsTxt[G.st]||'';e.parentElement.className='pill '+(G.st==='ok'?'p-ok live':G.st==='aguardando'?'p-warn':'p-bad');
+ $('#gpsPts').textContent=G.buf.length;$('#gpsKm').textContent=routeKm(G.buf).toFixed(1).replace('.',',')+' km';$('#liveRoute').innerHTML=routeSVG(G.buf,240,true)}
+setInterval(()=>{const t=myTrip(),e=$('#tripDur');if(t&&e)e.textContent=dur(t.saida)},20000);
+
+/* ---------- UI helpers ---------- */
+function toast(t,err){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast'+(err?' e':'');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),err?5000:2600)}
+const errMsg=e=>e?.code==='quota_exceeded'?'Limite do banco atingido. Apague registros antigos.':e?.code==='invalid_argument'?'Você não tem permissão para salvar isto.':(e?.message||'Não foi possível salvar. Tente de novo.');
+const col=n=>db.collection(n);
+function opts(list,sel){return list.map(o=>{const[v,l]=Array.isArray(o)?o:[o,o];return `<option value="${esc(v)}"${String(sel??'')===String(v)?' selected':''}>${esc(l)}</option>`}).join('')}
+function openSheet(html){const ov=document.createElement('div');ov.className='ov';ov.innerHTML=html;document.body.appendChild(ov);const close=()=>{ov.remove();document.removeEventListener('keydown',k)};const k=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',k);
+ ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('[data-x]'))close()});return{ov,close}}
+function openInfo(title,body){openSheet(`<div class="sheet"><div class="sh-h"><h3>${esc(title)}</h3><button class="x" data-x aria-label="Fechar">×</button></div>${body}</div>`)}
+function openForm(o){const vals=Object.assign({},o.values||{});
+ const fh=f=>{const v=vals[f.k]??f.def??'';const id='f_'+f.k;const cls=f.full||f.type==='textarea'||f.type==='file'?' full':'';
+  if(f.type==='person')return `<div class="f full" data-k="${f.k}" style="display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:500"><span>${esc(f.label)}${f.req?' *':''}</span><input type="hidden" name="${f.k}" value="${esc(v)}"><input type="search" class="pq" placeholder="Digite o nome ou e-mail" autocomplete="off" style="font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px"><div class="pres row" style="gap:6px"></div>${f.hint?`<span class="mut sm" style="font-weight:400">${esc(f.hint)}</span>`:''}</div>`;
+  if(f.type==='checks'){const sel=Array.isArray(v)?v:[];return `<fieldset class="f full" data-k="${f.k}" style="border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin:0"><legend style="font-size:14px;font-weight:500;padding:0 4px">${esc(f.label)}</legend>${f.options.length?f.options.map(([ov,ol])=>`<label class="f ck"><input type="checkbox" name="${f.k}" value="${esc(ov)}"${sel.includes(ov)?' checked':''}>${esc(ol)}</label>`).join(''):`<p class="mut sm">${esc(f.empty||'Nenhuma opção.')}</p>`}</fieldset>`}
+  if(f.type==='checkbox')return `<label class="f ck${cls}" data-k="${f.k}"><input type="checkbox" name="${f.k}" id="${id}"${v?' checked':''}>${esc(f.label)}</label>`;
+  const req=f.req?' *':'';let inp;
+  if(f.type==='select')inp=`<select name="${f.k}" id="${id}">${opts(f.options,v)}</select>`;
+  else if(f.type==='textarea')inp=`<textarea name="${f.k}" id="${id}" rows="${f.rows||3}"${f.ph?` placeholder="${esc(f.ph)}"`:''}>${esc(v)}</textarea>`;
+  else if(f.type==='file')inp=`<input type="file" name="${f.k}" id="${id}" accept="${f.accept||''}">`;
+  else{const t=f.type==='datetime'?'datetime-local':(f.type||'text');const vv=f.type==='datetime'&&v?localDT(pd(v)):v;inp=`<input type="${t}" name="${f.k}" id="${id}" value="${esc(vv)}"${f.type==='number'?' inputmode="decimal" step="any"':''}${f.ph?` placeholder="${esc(f.ph)}"`:''}${f.list?` list="dl_${f.k}"`:''}>${f.list?`<datalist id="dl_${f.k}">${f.list.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:''}`}
+  return `<label class="f${cls}" data-k="${f.k}"><span class="nw">${esc(f.label)}${req}</span>${inp}${f.hint?`<span class="mut sm">${esc(f.hint)}</span>`:''}</label>`};
+ const {ov,close}=openSheet(`<form class="sheet" novalidate><div class="sh-h"><h3>${esc(o.title)}</h3><button type="button" class="x" data-x aria-label="Fechar">×</button></div>${o.note?`<p class="note">${esc(o.note)}</p>`:''}<div class="fields">${o.fields.map(fh).join('')}</div><p class="err" hidden></p><div class="sh-f">${o.del?'<button type="button" class="btn danger" data-del>Excluir</button>':''}<button type="button" class="btn ghost" data-x>Cancelar</button><button class="btn pri">${esc(o.submit||'Salvar')}</button></div></form>`);
+ const fm=ov.querySelector('form');
+ const read=()=>{const r={};for(const f of o.fields){if(f.type==='checks'){r[f.k]=[...fm.querySelectorAll(`[name="${f.k}"]:checked`)].map(e=>e.value);continue}const el=fm.querySelector(`[name="${f.k}"]`);if(!el)continue;if(f.type==='checkbox')r[f.k]=el.checked;else if(f.type==='file')r[f.k]=el.files[0]||null;else if(f.type==='number')r[f.k]=el.value===''?'':num(el.value);else if(f.type==='datetime')r[f.k]=el.value?new Date(el.value).toISOString():'';else r[f.k]=el.value.trim()}return r};
+ const vis=()=>{const r=read();for(const f of o.fields)if(f.when){const w=fm.querySelector(`[data-k="${f.k}"]`);if(w)w.hidden=!f.when(r)}};vis();fm.addEventListener('input',vis);fm.addEventListener('change',vis);
+ const er=fm.querySelector('.err');const fail=t=>{er.textContent=t;er.hidden=false};
+ const F={get:k=>fm.querySelector(`[name="${k}"]`)?.value||'',set:(k,v)=>{const el=fm.querySelector(`[name="${k}"]`);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v}};
+ for(const f of o.fields)if(f.type==='person'){const w=fm.querySelector(`[data-k="${f.k}"]`),h=w.querySelector('input[type=hidden]'),q=w.querySelector('.pq'),res=w.querySelector('.pres');
+  if(h.value&&user)user.profiles([h.value]).then(ps=>{q.value=ps[h.value]?.name||''}).catch(()=>{});
+  const show=async t=>{if(!user)return;const hits=await user.search(t);res.replaceChildren(...hits.map(p=>{const b=document.createElement('button');b.type='button';b.className='btn sm';b.textContent=p.name+(p.email?' · '+p.email:'');b.onclick=()=>{h.value=p.id;q.value=p.name;res.replaceChildren();f.onPick2?.(p,F)};return b}))};
+  q.addEventListener('focus',()=>show(q.value));q.addEventListener('input',()=>{h.value='';show(q.value)})}
+ for(const f of o.fields)if(f.onChange){const el=fm.querySelector(`[name="${f.k}"]`);el?.addEventListener('change',()=>f.onChange(el.value,F))}
+ for(const f of o.fields)if(f.onPick){const el=fm.querySelector(`[name="${f.k}"]`);const st=fm.querySelector(`[data-k="${f.k}"] .mut.sm`);el?.addEventListener('change',()=>{const fl=el.files[0];if(fl&&st)f.onPick(fl,F,st)})}
+ fm.addEventListener('submit',async e=>{e.preventDefault();const r=read();
+  for(const f of o.fields)if(f.req&&(!f.when||f.when(r))&&(r[f.k]===''||r[f.k]===null))return fail(`Preencha: ${f.label}`);
+  const b=fm.querySelector('.btn.pri');b.disabled=true;try{const res=await o.onSubmit(r);if(typeof res==='string'){b.disabled=false;return fail(res)}close();toast(o.ok||'Salvo')}catch(x){b.disabled=false;fail(errMsg(x))}});
+ const d=fm.querySelector('[data-del]');if(d)d.addEventListener('click',async()=>{if(d.dataset.c!=='1'){d.dataset.c='1';d.textContent='Confirmar exclusão';return}try{await o.del();close();toast('Excluído')}catch(x){fail(errMsg(x))}})}
+const vOpts=(filter)=>S.veiculos.filter(filter||(()=>true)).map(v=>[v.id,vName(v)]);
+const mOpts=()=>[['','— não informado —'],...S.motoristas.map(m=>[m.id,m.nome||'Motorista'])];
+
+/* ---------- render ---------- */
+const TABS=[['painel','Painel'],['veiculos','Veículos'],['viagens','Viagens'],['emprestimos','Empréstimos'],['multas','Multas'],['combustivel','Combustível'],['custos','Custos'],['motoristas','Motoristas'],['usuarios','Usuários e acessos']];
+const FIN_TABS=['combustivel','custos','usuarios'];
+function render(){const g=view()==='gestao';avisoLogin();
+ $('#who').textContent=S.me?`${S.myName||mName(S.me)} · ${PAPEL[papel()]}`:(db?'Visitante':'Modo sem conexão');
+ const mo=$('#mode');mo.hidden=!S.gestor;for(const b of mo.children)b.setAttribute('aria-pressed',String(b.dataset.v===view()));
+ const tb=$('#tabs');tb.hidden=!g;if(g&&!fin()&&FIN_TABS.includes(S.tab))S.tab='painel';if(g)tb.innerHTML=TABS.filter(([k])=>fin()||!FIN_TABS.includes(k)).map(([k,l])=>`<button data-act="tab" data-v="${k}" aria-current="${S.tab===k}">${l}</button>`).join('');
+ const app=$('#app');app.className=g?'':'drv';
+ let pre='';if(!db)pre=`<div class="banner">Sem conexão com o servidor. Verifique a internet e recarregue a página.</div>`;
+ else if(S.stale)pre=`<div class="banner">Ainda não foi possível carregar os dados. Verifique a conexão.</div>`;
+ app.innerHTML=pre+(g?({usuarios:vUsuarios,emprestimos:vEmp,painel:vPainel,veiculos:vVeiculos,viagens:vViagens,multas:vMultas,combustivel:vComb,custos:vCustos,motoristas:vMot}[S.tab]||vPainel)():vDriver());
+ if(!g)gpsUI();else fillNomes()}
+
+/* ---------- motorista ---------- */
+function avisoLogin(){if(S.avShown||!S.me||!S.loaded.veiculos||!S.loaded.viagens||view()!=='motorista')return;const av=meusVeic().flatMap(v=>avisosVeic(v).map(a=>({...a,v})));S.avShown=true;if(!av.length)return;
+ setTimeout(()=>openInfo('Avisos dos seus veículos',`<div>${av.map(a=>`<div class="alert">${pill(a.st,a.st==='bad'?'Vencido':'Atenção')}<div><span class="plate">${esc(a.v.placa)}</span> ${esc(a.t)}</div></div>`).join('')}</div><div class="sh-f"><button class="btn pri" data-x>Entendi</button></div>`),50)}
+function vDriver(){if(!S.me)return `<div class="card stack-v"><h2>Entre para usar o app</h2><p class="mut">Faça login para registrar suas viagens.</p></div>`;
+ const me=M(S.me),t=myTrip();let h='<div class="stack-v">';
+ if(!me)h+=`<div class="card stack-v"><h2>Complete seu cadastro</h2><p class="mut">Informe nome e CNH uma única vez. O gestor usa esses dados para multas e controle.</p><button class="btn pri big" data-act="cadastro">Fazer cadastro</button></div>`;
+ const av=meusVeic().flatMap(v=>avisosVeic(v).map(a=>({...a,v})));
+ const avH=av.length?`<section class="card stack-v"><div class="row"><h2>Avisos dos seus veículos</h2><span class="sp pill p-${av.some(a=>a.st==='bad')?'bad':'warn'}">${av.length}</span></div><div>${av.map(a=>`<div class="alert">${pill(a.st,a.st==='bad'?'Vencido':'Atenção')}<div><span class="plate">${esc(a.v.placa)}</span> ${esc(a.t)}</div></div>`).join('')}</div><p class="mut sm" style="margin:0">Avisos a partir de ${CFG().avisoDias} dias ou ${fkm(CFG().avisoKm)} antes do vencimento. Combine com o gestor a ida à oficina.</p></section>`:'';
+ if(!t&&me)h+=avH;
+ if(t){const v=V(t.veiculoId);h+=`<section class="card hero stack-v"><div class="row"><span class="plate">${esc(v?.placa||'')}</span><span>${esc(v?.modelo||'')}</span><span class="sp pill p-ok">Em viagem</span></div>
+  <div class="row" style="align-items:flex-end;gap:22px"><div><div class="mut sm">Tempo de uso</div><div class="big" id="tripDur">${dur(t.saida)}</div></div><div><div class="mut sm">Trajeto GPS</div><div class="big" style="font-size:30px" id="gpsKm">0 km</div></div></div>
+  <div class="mut sm">Saída ${fDT(t.saida)} · KM ${esc(Math.round(num(t.kmSaida)).toLocaleString('pt-BR'))} · Destino: ${esc(t.destino||'—')}</div>
+  <div class="fig" id="liveRoute"></div>
+  <div class="row"><span class="pill p-warn"><span class="dot"></span><span id="gpsSt"></span></span><span class="sm mut"><span id="gpsPts">0</span> pontos</span></div>
+  <p class="sm mut" style="margin:0">Mantenha o app aberto durante o trajeto para gravar a rota. Se o GPS não estiver disponível, a viagem é registrada com horário e KM.</p>
+  ${isEV(v)?'':`<button class="btn" data-act="abastDrv" style="background:#ffffff1f;color:#fff;border-color:#ffffff40;width:100%">Registrar abastecimento (foto da nota)</button>`}
+  <div class="row"><button class="btn lime" data-act="verDoc" style="flex:1">Documento do veículo</button><button class="btn" data-act="encerrar" style="flex:1;background:#fff;color:#00463c">Encerrar viagem</button></div></section>`+avH}
+ else if(me){const mv=meusVeic();
+  h+=`<section class="stack-v"><h1>Iniciar viagem</h1><p class="mut" style="margin:0">Seus veículos autorizados.</p>${mv.length?mv.map(v=>{const tt=openTripOf(v.id);const ok=(v.status||'Disponível')==='Disponível'&&!tt;const a=avisosVeic(v);const sx=a.some(x=>x.st==='bad')?'bad':a.length?'warn':'';
+   return `<button class="vt" ${ok?`data-act="iniciar" data-id="${esc(v.id)}"`:'disabled style="opacity:.55;cursor:default"'}><div class="row"><span class="plate">${esc(v.placa)}</span><b>${esc(v.modelo)}</b><span class="sp pill p-n">${esc(tipoTxt[v.tipo]||'')}</span></div><div class="mut sm" style="margin-top:8px">${ok?'Último KM: '+fkm(kmAtual(v))+(v.cor?' · '+esc(v.cor):''):tt?(tt.terceiro?'Emprestado a terceiro':'Em uso por '+esc(mName(tt.motoristaId))):esc(v.status||'')}</div>${sx?`<div style="margin-top:8px">${pill(sx,a.length+' aviso'+(a.length>1?'s':''))}</div>`:''}</button>`}).join(''):'<div class="card empty">Nenhum veículo foi atribuído a você ainda. Peça ao gestor para liberar os veículos que você pode usar.</div>'}</section>`}
+ const mine=S.viagens.filter(x=>x.motoristaId===S.me&&x.status!=='aberta').slice(0,15);
+ if(me){const nv=meusVeic().filter(v=>!isEV(v));const mn=S.abastecimentos.filter(a=>a.motoristaId===S.me).sort((a,b)=>String(b.data).localeCompare(String(a.data))).slice(0,10);
+  if(nv.length||mn.length)h+=`<section class="card stack-v"><div class="row"><h2>Notas de combustível</h2>${nv.length&&!t?'<button class="btn pri sp" data-act="notaDrv">Lançar nota</button>':''}</div>${mn.length?`<table class="stack"><thead><tr><th>Data</th><th>Veículo</th><th class="r">Valor</th><th>Nota</th><th>Situação</th></tr></thead><tbody>${mn.map(a=>`<tr><td class="nw">${fD(a.data)}</td><td>${esc(V(a.veiculoId)?.placa||'—')}</td><td class="r num">${brl(a.valor)}</td><td>${notaCell(a)}</td><td>${concCell(a)}</td></tr>`).join('')}</tbody></table>`:'<p class="mut">Abasteceu? Lance a nota com a foto do cupom. Ela é conferida automaticamente com a fatura do posto.</p>'}</section>`}
+ h+=`<section class="card stack-v"><h2>Minhas viagens</h2>${mine.length?`<table class="stack"><thead><tr><th>Data</th><th>Veículo</th><th class="r">Rodado</th><th>Duração</th></tr></thead><tbody>${mine.map(x=>`<tr class="click" data-act="trip" data-id="${esc(x.id)}"><td class="nw">${fDT(x.saida)}</td><td>${esc(V(x.veiculoId)?.placa||'—')}</td><td class="r num">${fkm(num(x.kmChegada)-num(x.kmSaida))}</td><td class="nw">${dur(x.saida,x.chegada)}</td></tr>`).join('')}</tbody></table>`:'<p class="mut">Suas viagens encerradas aparecem aqui.</p>'}</section>`;
+ return h+'</div>'}
+function fCadastro(){const me=M(S.me)||{};openForm({title:'Cadastro do motorista',values:{nome:me.nome||S.myName,...me},fields:[{k:'nome',label:'Nome completo',req:1,full:1},{k:'telefone',label:'Telefone'},{k:'cnh',label:'Nº da CNH',req:1},{k:'cnhCat',label:'Categoria',type:'select',options:['B','AB','C','D','E']},{k:'cnhVenc',label:'Validade da CNH',type:'date',req:1}],
+ onSubmit:async r=>{await col('motoristas').doc(S.me).set({...r,atualizadoEm:new Date().toISOString()})}})}
+function fIniciar(vid){const v=V(vid);if(!autorizado(v,S.me))return toast('Você não está autorizado a usar este veículo',1);if(openTripOf(vid))return toast('Este veículo já está em uso ou emprestado',1);const k=kmAtual(v);
+ openForm({title:`Saída · ${vName(v)}`,submit:'Iniciar viagem',ok:'Viagem iniciada',note:`Último KM registrado: ${fkm(k)}. Confira no painel do carro.`,values:{kmSaida:k||'',saida:new Date().toISOString()},
+ fields:[{k:'kmSaida',label:'KM de saída',type:'number',req:1},{k:'saida',label:'Horário de saída',type:'datetime',req:1},{k:'destino',label:'Destino',req:1,full:1},{k:'finalidade',label:'Finalidade',type:'select',options:['Visita a cliente','Entrega / coleta','Serviço externo','Administrativo','Outro'],full:1},{k:'obsSaida',label:'Observações na saída (avarias, nível de combustível/bateria)',type:'textarea'}],
+ onSubmit:async r=>{if(r.kmSaida<k-1)return `O KM informado é menor que o último registrado (${fkm(k)}). Confira o painel.`;
+  const ref=await tcol(S.me).add({veiculoId:vid,motoristaId:S.me,saida:r.saida,kmSaida:r.kmSaida,destino:r.destino,finalidade:r.finalidade,obsSaida:r.obsSaida,status:'aberta',rota:[],gps:'aguardando',criadoEm:new Date().toISOString()});try{await col('uso').doc(vid).set({motoristaId:S.me,viagemId:ref.id,desde:r.saida,criadoEm:new Date().toISOString()})}catch(e){}}})}
+function fEncerrar(){const t=myTrip();if(!t)return;const v=V(t.veiculoId);
+ openForm({title:`Chegada · ${vName(v)}`,submit:'Encerrar viagem',ok:'Viagem encerrada',note:`Saída ${fDT(t.saida)} com ${fkm(t.kmSaida)}.`,values:{chegada:new Date().toISOString()},
+ fields:[{k:'kmChegada',label:'KM de chegada',type:'number',req:1},{k:'chegada',label:'Horário de chegada',type:'datetime',req:1},{k:'precisaLavar',label:'O veículo precisa ser lavado',type:'checkbox',full:1},{k:'obsChegada',label:'Ocorrências (avarias, ruídos, luz no painel)',type:'textarea'}],
+ onSubmit:async r=>{if(r.kmChegada<num(t.kmSaida))return 'O KM de chegada não pode ser menor que o de saída.';if(r.chegada<t.saida)return 'A chegada não pode ser antes da saída.';if(num(r.kmChegada)-num(t.kmSaida)>3000)return 'Diferença de KM acima de 3.000 km. Confira o valor.';
+  const rota=G.trip===t.id?G.buf.slice():(t.rota||[]);const gs=G.trip===t.id?G.st:(t.gps||'');stopGPS();
+  await tcol(S.me).doc(t.id).update({kmChegada:r.kmChegada,chegada:r.chegada,precisaLavar:r.precisaLavar,obsChegada:r.obsChegada,status:'fechada',rota,gps:gs});try{await col('uso').doc(t.veiculoId).delete()}catch(e){}}})}
+function docView(v,showFields){const d=v.docId?String(v.docId):'';const url=d?'/_blob/'+encodeURIComponent(d):'';const isImg=String(v.docTipo||'').startsWith('image/');
+ return `<dl class="dl"><dt>Placa</dt><dd><span class="plate">${esc(v.placa)}</span></dd><dt>Veículo</dt><dd>${esc([v.marca,v.modelo,v.ano].filter(Boolean).join(' '))}</dd><dt>RENAVAM</dt><dd>${esc(v.renavam||'—')}</dd><dt>Chassi</dt><dd>${esc(v.chassi||'—')}</dd><dt>Licenciamento</dt><dd>${pill(dueSt(v.licVenc).st,dueSt(v.licVenc).t)}</dd>${showFields?`<dt>Seguro</dt><dd>${esc(v.seguradora||'—')}${v.apolice?' · apólice '+esc(v.apolice):''}</dd><dt>Assistência 24h</dt><dd>${esc(v.assistencia||'—')}</dd>`:''}</dl>
+ ${d?(isImg?`<img class="docimg" src="${url}" alt="CRLV do veículo ${esc(v.placa)}">`:'')+`<p><a class="btn pri" href="${url}" target="_blank" rel="noopener">Abrir CRLV digital${v.docNome?' ('+esc(v.docNome)+')':''}</a></p><p class="mut sm">Atualizado em ${fD(v.docEm)}</p>`:'<p class="banner">O CRLV digital deste veículo ainda não foi anexado pelo gestor.</p>'}`}
+
+/* ---------- gestão: painel ---------- */
+function vPainel(){const A=alerts(),uso=S.viagens.filter(t=>t.status==='aberta'),emp=S.emprestimos.filter(e=>e.status==='aberto');const R=costRows();const ym=today().slice(0,7);const mes=R.filter(r=>String(r.data).startsWith(ym)).reduce((s,r)=>s+r.valor,0);
+ const months=[];for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const k=ymd(d).slice(0,7);months.push([k,d.toLocaleDateString('pt-BR',{month:'short'}).replace('.',''),R.filter(r=>String(r.data).startsWith(k)).reduce((s,r)=>s+r.valor,0)])}
+ const mx=Math.max(1,...months.map(m=>m[2]));const ex=S.veiculos.some(v=>v.exemplo);
+ return `<div class="stack-v"><div class="row"><h1>Painel da frota</h1>${ex?'<span class="sp mut sm">Contém dados de exemplo <button class="btn ghost sm" data-act="limparEx">Apagar exemplos</button></span>':''}</div>
+ <div class="kpis"><div class="kpi"><b>${S.veiculos.filter(v=>v.status!=='Inativo').length}</b><span>veículos ativos</span></div><div class="kpi"><b>${uso.length+emp.length}</b><span>em uso agora${emp.length?` (${emp.length} emprestado${emp.length>1?'s':''})`:''}</span></div><div class="kpi"><b style="color:${A.some(a=>a.st==='bad')?'var(--bad)':'inherit'}">${A.length}</b><span>alertas (${A.filter(a=>a.st==='bad').length} vencidos)</span></div>${fin()?`<div class="kpi"><b class="num">${brl(mes)}</b><span>custos no mês</span></div>`:`<div class="kpi"><b>${S.motoristas.length}</b><span>motoristas cadastrados</span></div>`}</div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))"><section class="card"><h2>O que precisa de atenção</h2>${A.length?A.slice(0,40).map(a=>`<div class="alert">${pill(a.st,a.st==='bad'?'Vencido':'Em breve')}<div style="flex:1">${a.v?`<button class="btn ghost sm" style="padding:0;min-height:0;border:0" data-act="veic" data-id="${esc(a.v.id)}"><span class="plate">${esc(a.v.placa)}</span></button> `:''}${esc(a.t)}</div></div>`).join(''):'<p class="mut">Nada pendente. Tudo em dia.</p>'}</section>
+ <div class="stack-v"><section class="card"><h2>Em uso agora</h2>${emp.map(e=>`<div class="alert click" data-act="empE" data-id="${esc(e.id)}" style="cursor:pointer"><span class="plate">${esc(V(e.veiculoId)?.placa||'?')}</span><div style="flex:1">${esc(e.nome)} ${pill('n','terceiro')}<div class="mut sm">desde ${fDT(e.saida)} · ${esc(e.telefone||'')}</div></div><span class="pill p-warn nw">${dur(e.saida)}</span></div>`).join('')}${uso.length?uso.map(t=>`<div class="alert click" data-act="trip" data-id="${esc(t.id)}" style="cursor:pointer"><span class="plate">${esc(V(t.veiculoId)?.placa||'?')}</span><div style="flex:1">${esc(mName(t.motoristaId))}<div class="mut sm">desde ${fDT(t.saida)} · ${esc(t.destino||'')}</div></div><span class="pill p-ok nw">${dur(t.saida)}</span></div>`).join(''):(emp.length?'':'<p class="mut">Nenhum veículo em uso.</p>')}</section>
+ ${fin()?'':'<!--'}<section class="card"><h2>Custos dos últimos 6 meses</h2><div class="cols">${months.map(m=>`<div><span class="num">${m[2]?brl(m[2]).replace(/,\d\d$/,''):''}</span><i style="height:${(m[2]/mx*100).toFixed(1)}%"></i><span>${esc(m[1])}</span></div>`).join('')}</div></section>${fin()?'':'-->'}</div></div></div>`}
+
+/* ---------- veículos ---------- */
+function vVeiculos(){if(S.sel&&V(S.sel))return vVeiculo(V(S.sel));
+ return `<div class="stack-v"><div class="row"><h1>Veículos</h1><button class="btn pri sp" data-act="novoVeic">Novo veículo</button></div>${S.veiculos.length?`<div class="grid">${S.veiculos.map(v=>{const it=(v.plano||[]).map(i=>itemSt(v,i));const ms=it.some(s=>s.st==='bad')?'bad':it.some(s=>s.st==='warn')?'warn':'ok';const l=lavSt(v);const ds=['ipvaVenc','licVenc','seguroVenc'].map(k=>dueSt(v[k]).st);const dsx=ds.includes('bad')?'bad':ds.includes('warn')||!v.docId?'warn':'ok';const t=openTripOf(v.id);
+  return `<button class="vt" data-act="veic" data-id="${esc(v.id)}"><div class="row"><span class="plate">${esc(v.placa)}</span><span class="sp pill ${t?'p-ok':v.status==='Disponível'||!v.status?'p-n':'p-warn'}">${t?'Em uso':esc(v.status||'Disponível')}</span></div><h3 style="margin-top:10px">${esc(v.marca||'')} ${esc(v.modelo)}</h3><div class="mut sm">${esc(tipoTxt[v.tipo]||'')} · ${fkm(kmAtual(v))} · ${(v.autorizados||[]).length} motorista${(v.autorizados||[]).length===1?'':'s'}</div><div class="row" style="margin-top:12px;gap:6px">${pill(ms,'Manutenção')}${pill(l.st,'Lavagem')}${pill(dsx,'Documentos')}</div></button>`}).join('')}</div>`:'<div class="card empty">Cadastre o primeiro veículo da frota.</div>'}</div>`}
+function vVeiculo(v){const k=kmAtual(v),ev=isEV(v),l=lavSt(v);const yr=S.fy;const R=costRows().filter(r=>r.vid===v.id);const Ry=R.filter(r=>String(r.data).startsWith(yr));const tot=Ry.reduce((s,r)=>s+r.valor,0);
+ const cats={};for(const r of Ry)cats[r.cat]=(cats[r.cat]||0)+r.valor;const cm=Math.max(1,...Object.values(cats));const trips=S.viagens.filter(t=>t.veiculoId===v.id);
+ const kmAno=[...trips,...S.emprestimos.filter(e=>e.veiculoId===v.id)].filter(t=>String(t.saida).startsWith(yr)&&t.kmChegada).reduce((s,t)=>s+num(t.kmChegada)-num(t.kmSaida),0);const cons=consumo(v.id);const avg=cons.length?cons.reduce((s,c)=>s+c.kml,0)/cons.length:0;
+ const due=[['IPVA','ipvaVenc','ipvaValor'],['Licenciamento / CRLV','licVenc','licValor'],['Seguro','seguroVenc','seguroValor']];
+ return `<div class="stack-v"><button class="btn ghost" data-act="back">← Todos os veículos</button>
+ <div class="row"><span class="plate" style="font-size:20px">${esc(v.placa)}</span><h1>${esc(v.marca||'')} ${esc(v.modelo)} ${esc(v.ano||'')}</h1></div>
+ <div class="row"><button class="btn" data-act="editVeic" data-id="${esc(v.id)}">Editar dados</button><button class="btn" data-act="crlv" data-id="${esc(v.id)}">Atualizar CRLV</button>${fin()?`<button class="btn" data-act="pagar" data-id="${esc(v.id)}">Registrar pagamento</button>`:''}<button class="btn" data-act="servico" data-id="${esc(v.id)}">Registrar serviço</button><button class="btn" data-act="lavar" data-id="${esc(v.id)}">Registrar lavagem</button>${ev||!fin()?'':`<button class="btn" data-act="abast" data-id="${esc(v.id)}">Abastecimento</button>`}${fin()?`<button class="btn" data-act="custo" data-id="${esc(v.id)}">Outro custo</button>`:''}</div>
+ <div class="kpis"><div class="kpi"><b class="num">${fkm(k)}</b><span>KM atual</span></div>${fin()?`<div class="kpi"><b class="num">${brl(tot)}</b><span>custo em ${esc(yr)}</span></div><div class="kpi"><b class="num">${kmAno?brl(tot/kmAno):'—'}</b><span>custo por km rodado</span></div>`:`<div class="kpi"><b class="num">${fkm(kmAno)}</b><span>rodados em ${esc(yr)}</span></div>`}<div class="kpi"><b class="num">${ev?'Elétrico':avg?avg.toFixed(1).replace('.',',')+' km/L':'—'}</b><span>${ev?'sem combustível':'consumo médio'}</span></div></div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
+ <section class="card stack-v"><h2>Documentos e impostos</h2><table><tbody>${due.map(([n,kv,kval])=>{const d=dueSt(v[kv]);return `<tr><td>${n}</td><td class="num">${fin()&&v[kval]?brl(v[kval]):''}</td><td class="r">${pill(d.st,d.t)}</td></tr>`}).join('')}</tbody></table>${docView(v,true)}</section>
+ <section class="card stack-v"><div class="row"><h2>Motoristas autorizados</h2><button class="btn sp sm" data-act="editVeic" data-id="${esc(v.id)}">Alterar</button></div><p style="margin:0">${(v.autorizados||[]).length?(v.autorizados||[]).map(id=>esc(mName(id))).join(", "):'<span style="color:var(--warn)">Nenhum motorista autorizado.</span>'}</p>
+ ${fin()?`<h2 style="margin-top:12px">Custos em ${esc(yr)}</h2>`+(Object.keys(cats).length?`<div class="bars">${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,x])=>`<div class="b"><span>${esc(c)}</span><i style="width:${(x/cm*100).toFixed(1)}%"></i><span class="num">${brl(x)}</span></div>`).join('')}</div>`:'<p class="mut">Sem custos lançados neste ano.</p>'):''}</section></div>
+ <section class="card stack-v"><div class="row"><h2>Manutenção e lavagem</h2><span class="mut sm">Avisos com ${CFG().avisoDias} dias ou ${fkm(CFG().avisoKm)} de antecedência</span><span class="sp row"><button class="btn sm" data-act="cfg">Ajustar avisos</button><button class="btn sm" data-act="addItem" data-id="${esc(v.id)}">Adicionar item</button></span></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Intervalo</th><th>Última vez</th><th>Próxima</th><th>Situação</th><th></th></tr></thead><tbody>
+ <tr><td><b>Lavagem</b>${l.pedido?'<div class="sm" style="color:var(--warn)">motorista sinalizou que precisa lavar</div>':''}</td><td class="nw">a cada ${l.lim} dias</td><td class="nw">${fD(v.ultimaLavagem)}</td><td class="nw">${v.ultimaLavagem?fD(ymd(new Date(pd(v.ultimaLavagem).getTime()+l.lim*864e5))):'—'}</td><td>${pill(l.st,l.st==='ok'?'Em dia':l.pedido?'Precisa lavar':l.d===null?'Sem registro':l.d>l.lim?'Atrasada '+(l.d-l.lim)+' dias':'Faltam '+(l.lim-l.d)+' dias')}</td><td class="r"><button class="btn sm" data-act="lavar" data-id="${esc(v.id)}">Marcar lavagem</button> <button class="btn ghost sm" data-act="editLav" data-id="${esc(v.id)}">Editar</button></td></tr>
+ ${(v.plano||[]).map(it=>{const s=itemSt(v,it);return `<tr><td><b>${esc(it.nome)}</b></td><td class="nw">${[num(it.intervaloKm)?fkm(it.intervaloKm):'',num(it.intervaloMeses)?it.intervaloMeses+' meses':''].filter(Boolean).join(' ou ')||'—'}</td><td class="nw">${fD(it.ultimaData)} · ${fkm(it.ultimaKm)}</td><td class="nw">${[s.dd?fD(s.dd):'',s.dk!==null?fkm(s.dk):''].filter(Boolean).join(' ou ')||'—'}${num(it.proximaKm)||pd(it.proximaData)?'<div class="mut sm">definida manualmente</div>':''}</td><td>${pill(s.st,s.st==='ok'?'Em dia':avisoTxt('',s))}</td><td class="r"><button class="btn sm" data-act="servico" data-id="${esc(v.id)}" data-it="${esc(it.id)}">Feito</button> <button class="btn ghost sm" data-act="editItem" data-id="${esc(v.id)}" data-it="${esc(it.id)}">Editar</button></td></tr>`}).join('')}</tbody></table></div>
+ <p class="mut sm" style="margin:0">Situação: o que vencer primeiro (data ou KM). Ao marcar "Feito", a próxima é recalculada pelo intervalo do manual.</p></section>
+ ${ev||!fin()?'':`<section class="card stack-v"><div class="row"><h2>Notas de combustível</h2><button class="btn sp" data-act="abast" data-id="${esc(v.id)}">Lançar abastecimento</button></div>${abTable(S.abastecimentos.filter(a=>a.veiculoId===v.id).sort((a,b)=>String(b.data).localeCompare(a.data)),true)}</section>`}
+ <section class="card stack-v"><h2>Histórico de serviços</h2>${tbl(S.servicos.filter(s=>s.veiculoId===v.id).sort((a,b)=>String(b.data).localeCompare(a.data)),['Data','Serviço','KM','Oficina',...(fin()?['Valor']:[])],s=>[fD(s.data),esc(s.nome),fkm(s.km),esc(s.oficina||''),...(fin()?[brl(s.valor)]:[])],'Nenhum serviço registrado.',[2,4])}</section>
+ <section class="card stack-v"><h2>Viagens recentes</h2>${tripTable(trips.slice(0,10))}</section>
+ <section class="card stack-v"><div class="row"><h2>Empréstimos a terceiros</h2>${openTripOf(v.id)?'':`<button class="btn sp" data-act="novoEmp" data-id="${esc(v.id)}">Emprestar este veículo</button>`}</div>${empTable(S.emprestimos.filter(e=>e.veiculoId===v.id))}</section></div>`}
+function tbl(rows,heads,fn,empty,right,act){if(!rows.length)return `<p class="mut">${empty}</p>`;right=right||[];return `<div class="scroll"><table class="stack"><thead><tr>${heads.map((h,i)=>`<th${right.includes(i)?' class="r"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr${act?` class="click" data-act="${act}" data-id="${esc(r.id)}"`:''}>${fn(r).map((c,i)=>`<td class="${right.includes(i)?'r num':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+function tripTable(L){return tbl(L,['Saída','Veículo','Motorista','KM saída → chegada','Rodado','Duração','GPS'],t=>[fDT(t.saida),esc(V(t.veiculoId)?.placa||'—'),esc(mName(t.motoristaId)),`<span class="num">${Math.round(num(t.kmSaida)).toLocaleString('pt-BR')} → ${t.kmChegada?Math.round(num(t.kmChegada)).toLocaleString('pt-BR'):'…'}</span>`,t.kmChegada?fkm(num(t.kmChegada)-num(t.kmSaida)):pill('ok','Em uso'),dur(t.saida,t.chegada),(t.rota||[]).length>1?pill('ok',routeKm(t.rota).toFixed(1).replace('.',',')+' km'):pill('n','sem rota')],'Nenhuma viagem registrada.',[4],'trip')}
+function fVeic(v){const n=!v;v=v||{tipo:'combustao',status:'Disponível',lavagemDias:15};
+ openForm({title:n?'Novo veículo':'Editar veículo',values:v,del:n?null:async()=>{await col('veiculos').doc(v.id).delete();S.sel=null},
+ fields:[{k:'placa',label:'Placa',req:1},{k:'tipo',label:'Motorização',type:'select',options:[['combustao','Combustão'],['eletrico','Elétrico'],['hibrido','Híbrido']]},{k:'marca',label:'Marca'},{k:'modelo',label:'Modelo',req:1},{k:'ano',label:'Ano',type:'number'},{k:'cor',label:'Cor'},
+ {k:'combustivel',label:'Combustível',type:'select',options:['Flex','Gasolina','Etanol','Diesel','GNV'],when:r=>r.tipo!=='eletrico'},{k:'kmAtual',label:'KM atual',type:'number'},{k:'renavam',label:'RENAVAM'},{k:'chassi',label:'Chassi'},{k:'status',label:'Situação',type:'select',options:['Disponível','Em manutenção','Reservado','Inativo']},
+ {k:'ipvaVenc',label:'Próximo vencimento do IPVA',type:'date'},{k:'ipvaValor',label:'Valor do IPVA (R$)',type:'number',when:()=>fin()},{k:'licVenc',label:'Vencimento do licenciamento',type:'date'},{k:'licValor',label:'Valor do licenciamento (R$)',type:'number',when:()=>fin()},
+ {k:'seguroVenc',label:'Vencimento do seguro',type:'date'},{k:'seguroValor',label:'Valor do seguro (R$)',type:'number',when:()=>fin()},{k:'seguradora',label:'Seguradora'},{k:'apolice',label:'Nº da apólice'},{k:'assistencia',label:'Telefone da assistência 24h',full:1},
+ {k:'lavagemDias',label:'Lavar a cada (dias)',type:'number'},{k:'ultimaLavagem',label:'Última lavagem',type:'date'},
+ {k:'autorizados',label:'Motoristas autorizados a usar',type:'checks',options:S.motoristas.map(m=>[m.id,m.nome||'Motorista']),empty:'Nenhum motorista cadastrado ainda. Eles aparecem aqui depois do primeiro acesso ao app.'}],
+ onSubmit:async r=>{r.placa=r.placa.toUpperCase();if(S.veiculos.some(x=>x.placa===r.placa&&x.id!==v.id))return 'Já existe um veículo com esta placa.';
+  if(n){const ref=await col('veiculos').add({...r,plano:mkPlano(r.tipo,num(r.kmAtual)),criadoEm:new Date().toISOString()});S.sel=ref.id}
+  else{const u={...r};if(r.tipo!==v.tipo&&(r.tipo==='eletrico'||v.tipo==='eletrico'))u.plano=mkPlano(r.tipo,kmAtual(v));await col('veiculos').doc(v.id).update(u)}}})}
+function fCrlv(v){if(!assets)return toast('Somente gestores com permissão de edição podem anexar documentos',1);
+ openForm({title:`CRLV · ${vName(v)}`,submit:'Salvar documento',note:'Anexe o CRLV digital (PDF ou foto). Ele fica visível para o motorista que estiver usando o veículo.',values:{licVenc:v.licVenc?plusYear(v.licVenc):'',licAno:new Date().getFullYear()},
+ fields:[{k:'arq',label:'Arquivo do CRLV',type:'file',accept:'application/pdf,image/*',req:1},{k:'licAno',label:'Exercício',type:'number'},{k:'licVenc',label:'Próximo vencimento do licenciamento',type:'date'},{k:'licPagoValor',label:'Valor pago no licenciamento (R$)',type:'number',hint:'Se informado, entra nos custos',when:()=>fin()}],
+ onSubmit:async r=>{if(r.arq.size>20*1024*1024)return 'Arquivo acima de 20 MB.';const up=await assets.upload(r.arq);
+  const u={docId:up.id,docTipo:up.contentType||r.arq.type,docNome:r.arq.name,docEm:today(),licAno:r.licAno};if(r.licVenc)u.licVenc=r.licVenc;await col('veiculos').doc(v.id).update(u);
+  if(num(r.licPagoValor)>0)await col('custos').add({veiculoId:v.id,data:today(),categoria:'Licenciamento',valor:r.licPagoValor,descricao:`Licenciamento ${r.licAno||''}`})}})}
+function fPagar(v){openForm({title:`Pagamento · ${vName(v)}`,note:'Registra o custo e já agenda o próximo vencimento.',values:{data:today()},
+ fields:[{k:'tipo',label:'O que foi pago',type:'select',options:[['ipva','IPVA'],['lic','Licenciamento'],['seguro','Seguro'],['outro','Outra taxa / documento']]},{k:'valor',label:'Valor (R$)',type:'number',req:1},{k:'data',label:'Data do pagamento',type:'date',req:1},{k:'prox',label:'Próximo vencimento',type:'date',hint:'Deixe vazio para somar 1 ano ao vencimento atual'},{k:'descricao',label:'Descrição',full:1}],
+ onSubmit:async r=>{const map={ipva:['IPVA','ipvaVenc'],lic:['Licenciamento','licVenc'],seguro:['Seguro','seguroVenc'],outro:['Documentação','']};const[cat,key]=map[r.tipo];
+  await col('custos').add({veiculoId:v.id,data:r.data,categoria:cat,valor:r.valor,descricao:r.descricao||cat});if(key)await col('veiculos').doc(v.id).update({[key]:r.prox||plusYear(v[key]||r.data)})}})}
+function fServico(v,itId){const items=v.plano||[];openForm({title:`Serviço · ${vName(v)}`,values:{item:itId||(items[0]?.id||'__o'),data:today(),km:kmAtual(v)},
+ fields:[{k:'item',label:'Serviço realizado',type:'select',options:[...items.map(i=>[i.id,i.nome]),['__o','Outro (corretiva, peça, pneu…)']],full:1},{k:'nome',label:'Descrição do serviço',req:1,when:r=>r.item==='__o',full:1},{k:'data',label:'Data',type:'date',req:1},{k:'km',label:'KM no serviço',type:'number',req:1},{k:'valor',label:'Valor (R$)',type:'number',when:()=>fin()},{k:'oficina',label:'Oficina / concessionária'},{k:'proxData',label:'Próxima (data), se a oficina indicou',type:'date',when:r=>r.item!=='__o'},{k:'proxKm',label:'Próxima (KM), se a oficina indicou',type:'number',when:r=>r.item!=='__o',hint:'Vazio = calcula pelo intervalo'},{k:'obs',label:'Observações',type:'textarea'}],
+ onSubmit:async r=>{const it=items.find(i=>i.id===r.item);await col('servicos').add({veiculoId:v.id,itemId:it?.id||'',nome:it?it.nome:r.nome,data:r.data,km:r.km,valor:r.valor||0,oficina:r.oficina,obs:r.obs});
+  if(it)await col('veiculos').doc(v.id).update({plano:items.map(i=>i.id===it.id?{...i,ultimaKm:r.km,ultimaData:r.data,proximaKm:r.proxKm||'',proximaData:r.proxData||''}:i)})}})}
+function fItem(v,itId){const items=v.plano||[];const it=items.find(i=>i.id===itId);
+ openForm({title:it?'Editar item do plano':'Novo item do plano',note:`Informe o intervalo do manual e, se quiser, a data ou KM exatos da próxima. O aviso aparece ${CFG().avisoDias} dias ou ${fkm(CFG().avisoKm)} antes, o que vier primeiro.`,values:it||{ultimaKm:kmAtual(v),ultimaData:today()},del:it?async()=>{await col('veiculos').doc(v.id).update({plano:items.filter(i=>i.id!==itId)})}:null,
+ fields:[{k:'nome',label:'Item',req:1,full:1},{k:'intervaloKm',label:'A cada (km)',type:'number',hint:'0 = não usa KM'},{k:'intervaloMeses',label:'Ou a cada (meses)',type:'number',hint:'0 = não usa tempo'},{k:'ultimaKm',label:'KM da última vez',type:'number'},{k:'ultimaData',label:'Data da última vez',type:'date'},{k:'proximaData',label:'Próxima em (data)',type:'date',hint:'Opcional: data indicada no manual ou pela concessionária'},{k:'proximaKm',label:'Próxima em (KM)',type:'number',hint:'Opcional: vazio = calcula pelo intervalo'}],
+ onSubmit:async r=>{const n={...(it||{id:'i'+Date.now().toString(36)}),...r,intervaloKm:num(r.intervaloKm),intervaloMeses:num(r.intervaloMeses)};await col('veiculos').doc(v.id).update({plano:it?items.map(i=>i.id===itId?n:i):[...items,n]})}})}
+function fCfg(){openForm({title:'Prazos dos avisos',values:CFG(),note:'Vale para todos os veículos e para os avisos que os motoristas veem ao entrar.',fields:[{k:'avisoDias',label:'Avisar manutenção com (dias) de antecedência',type:'number',req:1},{k:'avisoKm',label:'ou com (km) de antecedência',type:'number',req:1},{k:'avisoDocs',label:'Avisar IPVA, licenciamento, seguro e CNH com (dias)',type:'number',req:1}],
+ onSubmit:async r=>{if(r.avisoDias<0||r.avisoKm<0||r.avisoDocs<0)return 'Use valores positivos.';await db.doc('config/geral').set({avisoDias:r.avisoDias,avisoKm:r.avisoKm,avisoDocs:r.avisoDocs})}})}
+function fLavCfg(v){openForm({title:`Lavagem · ${vName(v)}`,values:v,fields:[{k:'lavagemDias',label:'Lavar a cada (dias)',type:'number',req:1},{k:'ultimaLavagem',label:'Última lavagem',type:'date'}],onSubmit:async r=>{await col('veiculos').doc(v.id).update({lavagemDias:r.lavagemDias,ultimaLavagem:r.ultimaLavagem})}})}
+function fMotAut(m){const cur=S.veiculos.filter(v=>autorizado(v,m.id)).map(v=>v.id);
+ openForm({title:`Veículos de ${m.nome||'motorista'}`,values:{veics:cur},note:'Marque os veículos que este motorista pode usar. Só eles aparecem no app dele, com os avisos de manutenção e lavagem.',fields:[{k:'veics',label:'Veículos autorizados',type:'checks',options:S.veiculos.filter(v=>v.status!=='Inativo').map(v=>[v.id,vName(v)]),empty:'Nenhum veículo cadastrado.'}],
+ onSubmit:async r=>{for(const v of S.veiculos){const has=autorizado(v,m.id),want=r.veics.includes(v.id);if(has!==want){const a=(v.autorizados||[]).filter(x=>x!==m.id);if(want)a.push(m.id);await col('veiculos').doc(v.id).update({autorizados:a})}}}})}
+function fLavar(v){openForm({title:`Lavagem · ${vName(v)}`,values:{data:today()},fields:[{k:'data',label:'Data',type:'date',req:1},{k:'tipo',label:'Tipo',type:'select',options:['Simples','Completa','Higienização interna','Polimento']},{k:'valor',label:'Valor (R$)',type:'number',when:()=>fin()},{k:'local',label:'Local'}],
+ onSubmit:async r=>{if(fin())await col('custos').add({veiculoId:v.id,data:r.data,categoria:'Lavagem',valor:r.valor||0,descricao:r.tipo+(r.local?' · '+r.local:'')});if(!v.ultimaLavagem||r.data>=v.ultimaLavagem)await col('veiculos').doc(v.id).update({ultimaLavagem:r.data})}})}
+const blob=id=>'/_blob/'+encodeURIComponent(String(id));
+const notaCell=a=>a.notaId?`<a href="${blob(a.notaId)}" target="_blank" rel="noopener">${esc(a.nota?'Nota '+a.nota:'Ver nota')}</a>`:(a.nota?`<span class="nw">${esc('Nota '+a.nota)}</span> ${pill('warn','sem arquivo')}`:pill('bad','sem nota'));
+const concCell=a=>{const f=a.faturaId&&FT(a.faturaId);return a.faturaId?pill('ok','Conciliado'+(f?' · fatura '+(f.numero||''):'')):pill('n','Aguardando fatura')};
+const FT=id=>S.faturas.find(f=>f.id===id);
+const postos=()=>[...new Set([...S.abastecimentos.map(a=>a.posto),...S.faturas.map(f=>f.posto)].filter(Boolean).map(String))];
+function abTable(L,noVeic){return tbl(L,['Data',...(noVeic?[]:['Veículo']),'KM','Litros','Valor','R$/L','Posto','Nota','Conciliação'],a=>[fD(a.data),...(noVeic?[]:[esc(V(a.veiculoId)?.placa||'—')]),num(a.km)?fkm(a.km):'—',num(a.litros).toLocaleString('pt-BR')+' L',brl(a.valor),num(a.litros)?brl(num(a.valor)/num(a.litros)):'—',esc(a.posto||'')+(a.origem==='motorista'?`<div class="mut sm">por ${esc(mName(a.motoristaId))}</div>`:a.origem==='fatura'?'<div class="mut sm">lançado pela fatura</div>':''),notaCell(a),concCell(a)],'Nenhum abastecimento registrado.',noVeic?[1,2,3,4]:[2,3,4,5],'abastE')}
+async function aiJSON(prompt,file){const t=await sample(prompt,{images:[file],modelTier:'default'});const s=String(t?.text||'');const i=s.indexOf('{'),j=s.lastIndexOf('}');if(i<0||j<i)throw new Error('sem JSON');return JSON.parse(s.slice(i,j+1))}
+async function notaAI(file,F,st){if(!sample||!String(file.type).startsWith('image/'))return;st.textContent='Lendo a nota com IA…';
+ try{const r=await aiJSON('Esta é a foto de um cupom ou nota fiscal de abastecimento de combustível no Brasil. Extraia os dados e responda SOMENTE com JSON, sem texto extra: {"data":"AAAA-MM-DD","litros":0,"valor":0,"nota":"número da nota ou do cupom","posto":"nome do posto","combustivel":"Gasolina|Etanol|Diesel|GNV"}. valor é o total pago em reais. Use null no que não conseguir ler.',file);
+  if(typeof r.data==='string'&&/^\d{4}-\d\d-\d\d$/.test(r.data))F.set('data',r.data);if(num(r.litros)>0)F.set('litros',num(r.litros));if(num(r.valor)>0)F.set('valor',num(r.valor));if(r.nota)F.set('nota',String(r.nota).slice(0,40));if(r.posto&&!F.get('posto'))F.set('posto',String(r.posto).slice(0,80));
+  if(['Gasolina','Etanol','Diesel','GNV'].includes(r.combustivel))F.set('combustivel',r.combustivel);st.textContent='Campos preenchidos pela leitura da nota. Confira antes de salvar.'}
+ catch(e){st.textContent='Não consegui ler a nota automaticamente. Preencha os campos.'}}
+function fAbast(a,vid,trip,drv){const mot=!!trip||!!drv;const n=!a;const evs=mot?meusVeic().filter(v=>!isEV(v)).map(v=>[v.id,vName(v)]):vOpts(v=>!isEV(v));if(!evs.length)return toast(mot?'Nenhum veículo a combustão autorizado para você':'Nenhum veículo a combustão cadastrado',1);
+ a=a||{veiculoId:vid||evs[0][0],data:today(),cheio:true};const v0=V(a.veiculoId);
+ openForm({title:trip?`Abastecimento · ${vName(v0)}`:mot?'Lançar nota de combustível':n?'Novo abastecimento':'Editar abastecimento',submit:mot?'Enviar nota':'Salvar',ok:mot?'Nota enviada. Ela será conferida com a fatura do posto.':'Salvo',values:{...a,km:a.km||(mot&&v0?kmAtual(v0):''),combustivel:a.combustivel||(v0?.combustivel==='Flex'?'Gasolina':v0?.combustivel)},del:n||mot?null:()=>col('abastecimentos').doc(a.id).delete(),
+ note:mot?'Tire a foto do cupom ou nota fiscal inteiro e legível. Ela fica guardada no veículo e é conferida automaticamente quando a fatura do posto chegar.':'Veículos elétricos não aparecem aqui. Recargas podem ser lançadas em Custos.',
+ fields:[...(trip?[]:[{k:'veiculoId',label:'Veículo',type:'select',options:evs,full:1}]),
+  {k:'arq',label:a.notaId?'Substituir foto/PDF da nota':'Foto da nota fiscal',type:'file',accept:'image/*,application/pdf',req:mot,full:1,hint:sample?'Ao escolher a foto, a IA lê a nota e preenche os campos.':'Fotografe o cupom inteiro, legível.',onPick:notaAI},
+  {k:'data',label:'Data',type:'date',req:1},{k:'km',label:'KM no abastecimento',type:'number',req:mot},{k:'litros',label:'Litros',type:'number',req:1},{k:'valor',label:'Valor total (R$)',type:'number',req:1},
+  {k:'nota',label:'Nº da nota / cupom',req:mot,hint:mot?'Usado para bater com a fatura do posto':''},{k:'combustivel',label:'Combustível',type:'select',options:['Gasolina','Etanol','Diesel','GNV']},{k:'posto',label:'Posto',list:postos(),req:mot},
+  ...(mot?[]:[{k:'motoristaId',label:'Motorista',type:'select',options:mOpts()}]),{k:'cheio',label:'Tanque cheio',type:'checkbox'}],
+ onSubmit:async r=>{const d={...r};delete d.arq;if(trip){d.veiculoId=trip.veiculoId;d.viagemId=trip.id;if(num(d.km)<num(trip.kmSaida))return 'O KM não pode ser menor que o KM de saída desta viagem.'}if(mot){d.motoristaId=S.me;d.origem='motorista';if(!autorizado(V(d.veiculoId),S.me))return 'Veículo não autorizado para você.'}
+  if(num(d.valor)<=0||num(d.litros)<=0)return 'Informe litros e valor maiores que zero.';
+  if(r.arq){if(!assets)return 'Você não tem permissão para anexar arquivos.';if(r.arq.size>20*1024*1024)return 'Arquivo acima de 20 MB.';const up=await assets.upload(r.arq);d.notaId=up.id;d.notaTipo=up.contentType||r.arq.type;d.notaNome=r.arq.name}
+  if(n)await col('abastecimentos').add({...d,criadoEm:new Date().toISOString()});else{const{id,...rest}=a;await col('abastecimentos').doc(a.id).set({...rest,...d})}}})}
+const CATS=['IPVA','Licenciamento','Seguro','Lavagem','Pneus','Peças','Pedágio','Estacionamento','Recarga elétrica','Documentação','Rastreador','Outros'];
+function fCusto(c,vid){const n=!c;c=c||{veiculoId:vid||S.veiculos[0]?.id,data:today(),categoria:'Outros'};if(!S.veiculos.length)return toast('Cadastre um veículo primeiro',1);
+ openForm({title:n?'Novo custo':'Editar custo',values:c,del:n?null:()=>col('custos').doc(c.id).delete(),fields:[{k:'veiculoId',label:'Veículo',type:'select',options:vOpts(),full:1},{k:'data',label:'Data',type:'date',req:1},{k:'categoria',label:'Categoria',type:'select',options:CATS},{k:'valor',label:'Valor (R$)',type:'number',req:1},{k:'descricao',label:'Descrição'}],
+ onSubmit:async r=>{n?await col('custos').add(r):await col('custos').doc(c.id).set(r)}})}
+function fMulta(m){const n=!m;m=m||{veiculoId:S.veiculos[0]?.id,status:'Pendente',pontos:'4'};if(!S.veiculos.length)return toast('Cadastre um veículo primeiro',1);
+ openForm({title:n?'Nova multa':'Editar multa',values:m,del:n?null:()=>col('multas').doc(m.id).delete(),note:'Deixe o condutor em branco: o sistema identifica quem estava com o carro pela viagem registrada no horário da infração.',
+ fields:[{k:'veiculoId',label:'Veículo',type:'select',options:vOpts(),full:1},{k:'dataHora',label:'Data e hora da infração',type:'datetime',req:1},{k:'auto',label:'Nº do auto de infração'},{k:'descricao',label:'Infração',req:1,full:1},{k:'local',label:'Local',full:1},{k:'valor',label:'Valor (R$)',type:'number',req:1},{k:'pontos',label:'Pontos na CNH',type:'select',options:['3','4','5','7']},{k:'venc',label:'Vencimento',type:'date'},{k:'prazoIndicacao',label:'Prazo p/ indicar condutor',type:'date'},{k:'status',label:'Situação',type:'select',options:['Pendente','Indicar condutor','Condutor indicado','Paga','Recorrida (em análise)','Recorrida (deferida)']},{k:'motoristaId',label:'Condutor',type:'select',options:mOpts()}],
+ onSubmit:async r=>{const d={...r};delete d.id;d.emprestimoId='';d.terceiroNome='';d.terceiroTel='';d.viagemId='';if(!d.motoristaId){const t=findDriver(d.veiculoId,d.dataHora);if(t){if(t.terceiro){d.emprestimoId=t.id;d.terceiroNome=t.nome;d.terceiroTel=t.telefone}else{d.motoristaId=t.motoristaId;d.viagemId=t.id}d.autoIdent=true}}else d.autoIdent=false;
+  n?await col('multas').add(d):await col('multas').doc(m.id).set(d)}})}
+
+/* ---------- usuários e acessos (Administrativo) ---------- */
+function vUsuarios(){if(!S.equipe){carregarEquipe();return '<div class="empty">Carregando usuários…</div>'}const L=S.equipe;
+ return `<div class="stack-v"><div class="row"><h1>Usuários e acessos</h1><span class="sp row"><button class="btn" data-act="backup">Baixar cópia de segurança</button><button class="btn pri" data-act="convidar">Novo usuário</button></span></div>
+ <section class="card stack-v"><h2>Perfis</h2><table><tbody>
+ <tr><td><b>Administrativo</b></td><td>Acesso total: veículos, manutenção, viagens, empréstimos, multas, combustível, notas e conciliação, custos e financeiro, usuários e motoristas.</td></tr>
+ <tr><td><b>Gestor de frota</b></td><td>Operação: veículos, manutenção e lavagem, viagens, empréstimos, multas e veículos autorizados de cada motorista. Não vê valores, custos, combustível nem faturas.</td></tr>
+ <tr><td><b>Motorista</b></td><td>Só o app: carros autorizados, viagens, avisos, documento do carro e notas de combustível.</td></tr></tbody></table>
+ <p class="mut sm" style="margin:0">Ao criar um usuário você define uma senha provisória e passa para a pessoa (WhatsApp, por exemplo). No primeiro acesso ela cria a senha dela. Se alguém esquecer a senha, abra o usuário e gere uma nova senha provisória. Baixe a cópia de segurança de vez em quando: o plano grátis do banco não faz backup automático.</p></section>
+ <section class="card">${tbl(L.map(u=>({...u,id:u.user_id})),['Nome','E-mail','Perfil','Situação'],u=>[esc(u.nome||'—')+(u.user_id===S.me?' '+pill('n','você'):''),esc(u.email||''),pill(u.papel==='administrativo'?'ok':'n',PAPEL[u.papel]||u.papel),u.ativo?pill('ok','Ativo'):pill('bad','Desativado')],'Nenhum usuário.',[],'usuE')}</section></div>`}
+let carregandoEq=false;
+async function carregarEquipe(){if(carregandoEq||!window.SCAdmin)return;carregandoEq=true;try{S.equipe=await SCAdmin.listar()}catch(e){S.equipe=[];toast(errMsg(e),1)}carregandoEq=false;render()}
+async function fillNomes(){}
+const vOptsAtivos=()=>S.veiculos.filter(v=>v.status!=='Inativo').map(v=>[v.id,vName(v)]);
+async function gravarMotorista(id,dados,veics,novo){const m=M(id)||{};const{id:_,...rest}=m;
+ await col('motoristas').doc(id).set({...rest,...dados,atualizadoEm:new Date().toISOString(),...(novo?{criadoPor:S.me||''}:{})});
+ for(const v of S.veiculos){const has=autorizado(v,id),want=veics.includes(v.id);if(has!==want){const a=(v.autorizados||[]).filter(x=>x!==id);if(want)a.push(id);await col('veiculos').doc(v.id).update({autorizados:a})}}}
+const senhaProv=()=>{const c='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';const a=new Uint32Array(10);crypto.getRandomValues(a);return [...a].map(x=>c[x%c.length]).join('')};
+function mostrarAcesso(nome,email,senha){openInfo('Acesso criado',`<div class="stack-v"><p style="margin:0">Envie estes dados para <b>${esc(nome)}</b>. No primeiro acesso, o sistema pede para criar uma senha pessoal.</p>
+ <dl class="dl"><dt>Endereço</dt><dd>${esc(location.origin+location.pathname)}</dd><dt>E-mail</dt><dd>${esc(email)}</dd><dt>Senha provisória</dt><dd><b style="font-size:20px;letter-spacing:.04em">${esc(senha)}</b></dd></dl>
+ <button class="btn pri" id="copiarAcesso">Copiar mensagem</button><p class="mut sm" style="margin:0">Esta senha não aparece de novo. Se perder, gere outra na lista de usuários.</p></div>`);
+ const msg=`Olá, ${nome}! Seu acesso ao SC Gestão de Veículos:\n${location.origin+location.pathname}\nE-mail: ${email}\nSenha provisória: ${senha}\nNo primeiro acesso você vai criar sua senha pessoal.`;
+ document.getElementById('copiarAcesso').onclick=async e=>{try{await navigator.clipboard.writeText(msg);e.target.textContent='Copiado!'}catch(x){e.target.textContent='Não foi possível copiar'}}}
+function fConvidar(papelIni){openForm({title:papelIni==='motorista'?'Novo motorista':'Novo usuário',submit:'Criar acesso',ok:'Acesso criado',values:{papel:papelIni||'gestor',cnhCat:'B',senha:senhaProv()},
+ note:'Você define uma senha provisória e passa para a pessoa. No primeiro acesso ela cria a senha dela.',
+ fields:[{k:'nome',label:'Nome completo',req:1,full:1},{k:'email',label:'E-mail (usado para entrar)',type:'email',req:1,full:1},{k:'papel',label:'Perfil',type:'select',options:[['motorista','Motorista'],['gestor','Gestor de frota'],['administrativo','Administrativo']]},{k:'senha',label:'Senha provisória',req:1,hint:'Mínimo de 8 caracteres'},
+  {k:'telefone',label:'Telefone',type:'tel',when:r=>r.papel==='motorista'},{k:'cnh',label:'Nº da CNH',req:1,when:r=>r.papel==='motorista'},{k:'cnhCat',label:'Categoria',type:'select',options:['B','AB','C','D','E'],when:r=>r.papel==='motorista'},{k:'cnhVenc',label:'Validade da CNH',type:'date',req:1,when:r=>r.papel==='motorista'},
+  {k:'veics',label:'Veículos autorizados',type:'checks',options:vOptsAtivos(),empty:'Nenhum veículo cadastrado ainda.',when:r=>r.papel==='motorista'}],
+ onSubmit:async r=>{if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email))return 'E-mail inválido.';if(String(r.senha).length<8)return 'A senha provisória precisa ter pelo menos 8 caracteres.';
+  if(r.papel==='motorista'){const cn=String(r.cnh).replace(/\D/g,'');if(S.motoristas.some(x=>String(x.cnh||'').replace(/\D/g,'')===cn))return 'Já existe um motorista com esta CNH.'}
+  const{id}=await SCAdmin.criar({email:r.email.toLowerCase(),nome:r.nome,papel:r.papel,senha:r.senha});
+  if(r.papel==='motorista')await gravarMotorista(id,{nome:r.nome,telefone:r.telefone,cnh:r.cnh,cnhCat:r.cnhCat,cnhVenc:r.cnhVenc},r.veics||[],true);
+  S.equipe=null;render();setTimeout(()=>mostrarAcesso(r.nome,r.email.toLowerCase(),r.senha),300)}})}
+function fNovaSenha(u){openForm({title:`Nova senha provisória · ${u.nome||u.email}`,submit:'Gerar senha',values:{senha:senhaProv()},note:'A senha atual deixa de funcionar. No próximo acesso a pessoa cria uma senha pessoal.',
+ fields:[{k:'senha',label:'Senha provisória',req:1,full:1}],onSubmit:async r=>{if(String(r.senha).length<8)return 'Use pelo menos 8 caracteres.';await SCAdmin.novaSenha(u.user_id,r.senha);setTimeout(()=>mostrarAcesso(u.nome||'',u.email,r.senha),300)}})}
+function fUsuario(u){const eu=u.user_id===S.me;if(!eu)setTimeout(()=>{const f=document.querySelector('.ov .sh-f');if(f){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Gerar nova senha';b.onclick=()=>{document.querySelector('.ov')?.remove();fNovaSenha(u)};f.prepend(b)}},0);openForm({title:`Acesso · ${u.nome||u.email}`,values:{nome:u.nome,papel:u.papel,ativo:u.ativo},
+ note:eu?'Você não pode mudar o seu próprio perfil nem desativar a si mesmo.':'Desativar bloqueia o login na hora e mantém o histórico. Excluir apaga o usuário de vez (as viagens e notas dele continuam no sistema).',
+ del:eu?null:async()=>{await SCAdmin.remover(u.user_id);S.equipe=null;render()},
+ fields:[{k:'nome',label:'Nome',req:1,full:1},...(eu?[]:[{k:'papel',label:'Perfil',type:'select',options:[['motorista','Motorista'],['gestor','Gestor de frota'],['administrativo','Administrativo']],full:1},{k:'ativo',label:'Acesso ativo',type:'checkbox',full:1}])],
+ onSubmit:async r=>{await SCAdmin.alterar(u.user_id,eu?{nome:r.nome}:{nome:r.nome,papel:r.papel,ativo:r.ativo});
+  if(!eu&&!r.ativo)for(const v of S.veiculos)if(autorizado(v,u.user_id))await col('veiculos').doc(v.id).update({autorizados:(v.autorizados||[]).filter(x=>x!==u.user_id)});
+  S.equipe=null;render()}})}
+function fMotorista(m){if(!m)return fConvidar('motorista');const cur=S.veiculos.filter(v=>autorizado(v,m.id)).map(v=>v.id);
+ openForm({title:`Motorista · ${m.nome||''}`,values:{...m,veics:cur},note:'Para bloquear o login deste motorista, use Usuários e acessos.',
+ fields:[{k:'nome',label:'Nome completo',req:1,full:1},{k:'telefone',label:'Telefone',type:'tel'},{k:'cnh',label:'Nº da CNH',req:1},{k:'cnhCat',label:'Categoria',type:'select',options:['B','AB','C','D','E']},{k:'cnhVenc',label:'Validade da CNH',type:'date',req:1},
+  {k:'veics',label:'Veículos autorizados',type:'checks',options:vOptsAtivos(),empty:'Nenhum veículo cadastrado.'}],
+ onSubmit:async r=>{const cn=String(r.cnh).replace(/\D/g,'');if(S.motoristas.some(x=>x.id!==m.id&&String(x.cnh||'').replace(/\D/g,'')===cn))return 'Já existe um motorista com esta CNH.';
+  const{veics,...dados}=r;await gravarMotorista(m.id,dados,veics,false)}})}
+
+/* ---------- empréstimos a terceiros ---------- */
+const empMultas=e=>S.multas.filter(m=>m.emprestimoId===e.id);
+function empTable(L){return tbl(L,['Saída','Veículo','Emprestado para','KM saída → devolução','Rodado','Duração','Multas',''],e=>[fDT(e.saida),esc(V(e.veiculoId)?.placa||'—'),`<b>${esc(e.nome)}</b><div class="mut sm">${esc(e.telefone||'')}${e.empresa?' · '+esc(e.empresa):''}</div>`,`<span class="num">${Math.round(num(e.kmSaida)).toLocaleString('pt-BR')} → ${e.kmChegada?Math.round(num(e.kmChegada)).toLocaleString('pt-BR'):'…'}</span>`,e.kmChegada?fkm(num(e.kmChegada)-num(e.kmSaida)):pill('warn','Emprestado'),dur(e.saida,e.chegada),empMultas(e).length?pill('bad',empMultas(e).length+' · '+brl(empMultas(e).reduce((s,m)=>s+num(m.valor),0))):'—',e.status==='aberto'?`<button class="btn sm pri" data-act="devolver" data-id="${esc(e.id)}">Registrar devolução</button>`:''],'Nenhum empréstimo registrado.',[4],'empE')}
+function vEmp(){const L=S.emprestimos.filter(e=>!S.fv||e.veiculoId===S.fv);const ab=L.filter(e=>e.status==='aberto');const y=String(new Date().getFullYear());const kmA=L.filter(e=>String(e.saida).startsWith(y)&&e.kmChegada).reduce((s,e)=>s+num(e.kmChegada)-num(e.kmSaida),0);const mu=S.multas.filter(m=>m.emprestimoId&&L.some(e=>e.id===m.emprestimoId));
+ return `<div class="stack-v"><div class="row"><h1>Empréstimos a terceiros</h1><span class="sp row">${vSel(S.fv)}<button class="btn pri" data-act="novoEmp">Novo empréstimo</button></span></div>
+ <p class="mut" style="margin:0">Para emprestar um veículo a alguém de fora (terceirizado, prestador, visitante). Registre nome e telefone na saída e o KM na devolução. Multas no período são ligadas automaticamente a quem estava com o carro.</p>
+ <div class="kpis"><div class="kpi"><b>${ab.length}</b><span>emprestados agora</span></div><div class="kpi"><b class="num">${fkm(kmA)}</b><span>rodados por terceiros em ${y}</span></div><div class="kpi"><b style="color:${mu.length?'var(--bad)':'inherit'}">${mu.length}</b><span>multas de terceiros · ${brl(mu.reduce((s,m)=>s+num(m.valor),0))}</span></div></div>
+ <section class="card">${empTable(L)}</section></div>`}
+function fEmp(e,vid){const n=!e;const livres=S.veiculos.filter(v=>v.status!=='Inativo'&&(!n||!openTripOf(v.id)));if(n&&!livres.length)return toast('Nenhum veículo disponível para empréstimo',1);
+ e=e||{veiculoId:vid&&livres.some(v=>v.id===vid)?vid:livres[0].id,saida:new Date().toISOString()};const v0=V(e.veiculoId);
+ openForm({title:n?'Novo empréstimo a terceiro':'Editar empréstimo',submit:n?'Registrar saída':'Salvar',ok:n?'Empréstimo registrado':'Salvo',values:{...e,kmSaida:e.kmSaida??(v0?kmAtual(v0):'')},del:n?null:async()=>{await col('emprestimos').doc(e.id).delete();try{await col('uso').doc(e.veiculoId).delete()}catch(x){}},
+ note:n?'O veículo fica bloqueado para os motoristas até a devolução.':'',
+ fields:[{k:'veiculoId',label:'Veículo',type:'select',options:(n?livres:S.veiculos).map(v=>[v.id,vName(v)]),full:1,onChange:n?(id,F)=>{const vv=V(id);if(vv)F.set('kmSaida',kmAtual(vv))}:null},{k:'nome',label:'Nome de quem pegou',req:1},{k:'telefone',label:'Telefone',req:1,type:'tel'},{k:'documento',label:'CPF ou CNH (opcional)'},{k:'empresa',label:'Empresa (opcional)'},
+  {k:'saida',label:'Data e hora da saída',type:'datetime',req:1},{k:'kmSaida',label:'KM na saída',type:'number',req:1},{k:'previsao',label:'Previsão de devolução',type:'datetime'},{k:'motivo',label:'Motivo / destino'},
+  ...(n||e.status==='aberto'?[]:[{k:'chegada',label:'Data e hora da devolução',type:'datetime',req:1},{k:'kmChegada',label:'KM na devolução',type:'number',req:1}]),{k:'obs',label:'Observações (estado do veículo, combustível)',type:'textarea'}],
+ onSubmit:async r=>{if(r.kmChegada!==undefined&&r.kmChegada!==''&&r.kmChegada<r.kmSaida)return 'O KM de devolução não pode ser menor que o de saída.';
+  if(n){const tt=openTripOf(r.veiculoId);if(tt)return 'Este veículo está em uso ou já emprestado.';const ref=await col('emprestimos').add({...r,status:'aberto',criadoEm:new Date().toISOString(),registradoPor:S.me||''});
+   try{await col('uso').doc(r.veiculoId).set({terceiro:true,motoristaId:'terceiro',emprestimoId:ref.id,desde:r.saida,criadoEm:new Date().toISOString()})}catch(x){}}
+  else{const{id,...rest}=e;await col('emprestimos').doc(e.id).set({...rest,...r})}}})}
+function fDevolver(e){openForm({title:`Devolução · ${vName(V(e.veiculoId))}`,submit:'Registrar devolução',ok:'Devolução registrada',note:`Emprestado para ${e.nome} (${e.telefone||'sem telefone'}) em ${fDT(e.saida)} com ${fkm(e.kmSaida)}.`,values:{chegada:new Date().toISOString()},
+ fields:[{k:'kmChegada',label:'KM na devolução',type:'number',req:1},{k:'chegada',label:'Data e hora da devolução',type:'datetime',req:1},{k:'precisaLavar',label:'O veículo precisa ser lavado',type:'checkbox',full:1},{k:'obsChegada',label:'Ocorrências na devolução (avarias, combustível)',type:'textarea'}],
+ onSubmit:async r=>{if(r.kmChegada<num(e.kmSaida))return 'O KM de devolução não pode ser menor que o de saída.';if(r.chegada<e.saida)return 'A devolução não pode ser antes da saída.';
+  await col('emprestimos').doc(e.id).update({...r,status:'fechado'});try{await col('uso').doc(e.veiculoId).delete()}catch(x){}}})}
+
+/* ---------- viagens / multas / combustível / custos / motoristas ---------- */
+const vSel=(cur,filter)=>`<select class="fsel" data-f="fv" aria-label="Filtrar veículo"><option value="">Todos os veículos</option>${opts(vOpts(filter),cur)}</select>`;
+function vViagens(){const L=S.viagens.filter(t=>!S.fv||t.veiculoId===S.fv);const kmT=L.reduce((s,t)=>s+(t.kmChegada?num(t.kmChegada)-num(t.kmSaida):0),0);
+ return `<div class="stack-v"><div class="row"><h1>Viagens</h1><span class="sp">${vSel(S.fv)}</span></div><div class="kpis"><div class="kpi"><b>${L.length}</b><span>viagens</span></div><div class="kpi"><b class="num">${fkm(kmT)}</b><span>rodados</span></div><div class="kpi"><b>${L.filter(t=>(t.rota||[]).length>1).length}</b><span>com trajeto GPS</span></div></div><section class="card">${tripTable(L)}</section></div>`}
+function tripDetail(t){const v=V(t.veiculoId),gm=gmaps(t.rota);
+ openInfo(`Viagem · ${v?.placa||''}`,`<div class="stack-v"><div class="fig">${routeSVG(t.rota,300)}</div>${gm?`<a class="btn" href="${gm}" target="_blank" rel="noopener">Abrir trajeto no Google Maps</a>`:''}
+ <dl class="dl"><dt>Motorista</dt><dd>${esc(mName(t.motoristaId))}</dd><dt>Veículo</dt><dd>${esc(vName(v))}</dd><dt>Saída</dt><dd>${fDT(t.saida)} · ${fkm(t.kmSaida)}</dd><dt>Chegada</dt><dd>${t.chegada?fDT(t.chegada)+' · '+fkm(t.kmChegada):'em andamento'}</dd><dt>Rodado (hodômetro)</dt><dd>${t.kmChegada?fkm(num(t.kmChegada)-num(t.kmSaida)):'—'}</dd><dt>Trajeto GPS</dt><dd>${(t.rota||[]).length>1?routeKm(t.rota).toFixed(1).replace('.',',')+' km · '+t.rota.length+' pontos':'não registrado'}</dd><dt>Duração</dt><dd>${dur(t.saida,t.chegada)}</dd><dt>Destino</dt><dd>${esc(t.destino||'—')}</dd><dt>Finalidade</dt><dd>${esc(t.finalidade||'—')}</dd><dt>Obs. saída</dt><dd>${esc(t.obsSaida||'—')}</dd><dt>Ocorrências</dt><dd>${esc(t.obsChegada||'—')}</dd><dt>Precisa lavar</dt><dd>${t.precisaLavar?'Sim':'Não'}</dd></dl></div>`)}
+function vMultas(){const L=S.multas.filter(m=>!S.fv||m.veiculoId===S.fv).sort((a,b)=>String(b.dataHora).localeCompare(a.dataHora));const pend=L.filter(m=>m.status==='Pendente'||m.status==='Indicar condutor');
+ return `<div class="stack-v"><div class="row"><h1>Multas</h1><span class="sp row">${vSel(S.fv)}<button class="btn pri" data-act="multa">Nova multa</button></span></div><div class="kpis"><div class="kpi"><b>${L.length}</b><span>multas</span></div><div class="kpi"><b class="num">${brl(pend.reduce((s,m)=>s+num(m.valor),0))}</b><span>em aberto (${pend.length})</span></div><div class="kpi"><b>${L.reduce((s,m)=>s+num(m.pontos),0)}</b><span>pontos no total</span></div></div>
+ <section class="card">${tbl(L,['Infração','Veículo','Descrição','Condutor','Valor','Vencimento','Situação'],m=>[fDT(m.dataHora),esc(V(m.veiculoId)?.placa||'—'),esc(m.descricao)+(m.auto?`<div class="mut sm">Auto ${esc(m.auto)}</div>`:''),m.emprestimoId?esc(m.terceiroNome||'Terceiro')+` ${pill('n','terceiro')}<div class="mut sm">${esc(m.terceiroTel||'')} · identificado pelo empréstimo</div>`:m.motoristaId?esc(mName(m.motoristaId))+(m.autoIdent?'<div class="mut sm">identificado pela viagem</div>':''):pill('warn','Não identificado'),brl(m.valor),fD(m.venc),pill(m.status==='Paga'||m.status==='Recorrida (deferida)'?'ok':m.status==='Pendente'||m.status==='Indicar condutor'?'warn':'n',m.status||'')],'Nenhuma multa registrada.',[4],'multaE')}</section></div>`}
+function vComb(){const sub=`<div class="row">${[['notas','Abastecimentos e notas'],['conc','Conciliação com o posto'],['cons','Consumo']].map(([k,l])=>`<button class="btn${S.ctab===k?' pri':''}" data-act="ctab" data-v="${k}">${l}</button>`).join('')}</div>`;
+ if(S.ctab==='conc'){const f=S.fat&&FT(S.fat);return `<div class="stack-v">${f?'':`<div class="row"><h1>Combustível</h1><button class="btn pri sp" data-act="novaFat">Nova fatura do posto</button></div>`+sub}${f?vFatura(f):vFaturas()}</div>`}
+ const L=S.abastecimentos.filter(a=>!S.fv||a.veiculoId===S.fv).sort((a,b)=>String(b.data).localeCompare(a.data));const lit=L.reduce((s,a)=>s+num(a.litros),0),val=L.reduce((s,a)=>s+num(a.valor),0);
+ const head=`<div class="row"><h1>Combustível</h1><span class="sp row">${vSel(S.fv,v=>!isEV(v))}<button class="btn pri" data-act="abast">Novo abastecimento</button></span></div>${sub}`;
+ if(S.ctab==='cons'){const per=S.veiculos.filter(v=>!isEV(v)&&(!S.fv||v.id===S.fv)).map(v=>{const c=consumo(v.id);return{v,avg:c.length?c.reduce((s,x)=>s+x.kml,0)/c.length:0}}).filter(x=>x.avg);const mx=Math.max(1,...per.map(p=>p.avg));
+  return `<div class="stack-v">${head}<section class="card"><h2>Consumo médio por veículo</h2>${per.length?`<div class="bars">${per.map(p=>`<div class="b"><span>${esc(p.v.placa)}</span><i style="width:${(p.avg/mx*100).toFixed(1)}%"></i><span class="num">${p.avg.toFixed(1).replace('.',',')} km/L</span></div>`).join('')}</div>`:'<p class="mut">São necessários pelo menos dois abastecimentos com KM para calcular.</p>'}<p class="mut sm">Calculado entre abastecimentos consecutivos pela diferença de KM. Veículos elétricos não entram.</p></section></div>`}
+ const sem=L.filter(a=>!a.notaId).length,pend=L.filter(a=>!a.faturaId);
+ return `<div class="stack-v">${head}<div class="kpis"><div class="kpi"><b class="num">${lit.toLocaleString('pt-BR',{maximumFractionDigits:1})} L</b><span>abastecidos · ${brl(val)}</span></div><div class="kpi"><b class="num">${lit?brl(val/lit):'—'}</b><span>preço médio por litro</span></div><div class="kpi"><b style="color:${sem?'var(--bad)':'inherit'}">${sem}</b><span>sem nota anexada</span></div><div class="kpi"><b>${pend.length}</b><span>aguardando conciliação (${brl(pend.reduce((s,a)=>s+num(a.valor),0))})</span></div></div>
+ <section class="card"><p class="mut sm" style="margin-top:0">Cada abastecimento guarda a nota (foto ou PDF) no veículo. Use o filtro para ver as notas de um carro. Clique numa linha para editar ou anexar a nota.</p>${abTable(L)}</section></div>`}
+
+/* ---------- faturas do posto / conciliação ---------- */
+const nP=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const nT=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
+const nNota=s=>String(s||'').replace(/\D/g,'').replace(/^0+/,'');
+const bnum=s=>{s=String(s??'').replace(/R\$|\s|L$/gi,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:NaN};
+function pDate(s){s=String(s||'').trim();let m=s.match(/^(\d{4})-(\d\d)-(\d\d)/);if(m)return `${m[1]}-${m[2]}-${m[3]}`;m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);if(!m)return null;let y=+m[3];if(y<100)y+=2000;const d=`${y}-${p2(+m[2])}-${p2(+m[1])}`;return pd(d)?d:null}
+function parseLinhas(txt){const out=[],bad=[];for(const raw of String(txt||'').split(/\r?\n/)){const s=raw.trim();if(!s)continue;const c=s.split(s.includes('\t')?'\t':';').map(x=>x.trim());const d=pDate(c[0]);
+  if(!d){if(out.length||bad.length)bad.push(s);continue}const litros=bnum(c[2]),valor=bnum(c[3]);if(!nP(c[1])||!(litros>0)||!(valor>0)){bad.push(s);continue}
+  out.push({data:d,placa:nP(c[1]),litros:+litros.toFixed(3),valor:+valor.toFixed(2),nota:(c[4]||'').slice(0,40),combustivel:(c[5]||'').slice(0,20)})}return{out,bad}}
+const linhasTxt=L=>(L||[]).map(l=>[fD(l.data),l.placa,String(l.litros).replace('.',','),String(l.valor).replace('.',','),l.nota||'',l.combustivel||''].join(';')).join('\n');
+const dDiff=(a,b)=>Math.abs(Math.round((pd(a)-pd(b))/864e5));
+function conciliar(f){const pn=nT(f.posto);const cand=S.abastecimentos.filter(a=>String(a.data)>=(f.periodoIni||'')&&String(a.data)<=(f.periodoFim||'9999')&&(!a.faturaId||a.faturaId===f.id)&&(!pn||!a.posto||nT(a.posto).includes(pn)||pn.includes(nT(a.posto))));
+ const used=new Set(),ac=f.aceitas||[];const res=(f.linhas||[]).map((l,i)=>{const v=S.veiculos.find(v=>nP(v.placa)===l.placa);let best=null,bs=1e9;
+  if(v)for(const a of cand){if(used.has(a.id)||a.veiculoId!==v.id||dDiff(a.data,l.data)>1)continue;const sc=(l.nota&&a.nota&&nNota(l.nota)===nNota(a.nota))?-1:dDiff(a.data,l.data)*10+Math.abs(num(a.valor)-l.valor)+Math.abs(num(a.litros)-l.litros);if(sc<bs){bs=sc;best=a}}
+  if(best)used.add(best.id);const dv=best?+(l.valor-num(best.valor)).toFixed(2):0,dl=best?+(l.litros-num(best.litros)).toFixed(3):0;
+  let st=!v?'placa':!best?'fatura':(Math.abs(dv)<=0.05&&Math.abs(dl)<=0.05?'ok':'div');if(st==='div'&&ac.includes(i))st='aceita';return{i,l,v,a:best,st,dv,dl}});
+ return{res,sobra:cand.filter(a=>!used.has(a.id))}}
+const stTxt={ok:['ok','Conferido'],aceita:['ok','Diferença aceita'],div:['bad','Valor diferente'],fatura:['warn','Sem registro no sistema'],placa:['bad','Placa não cadastrada']};
+function vFaturas(){const L=S.faturas.slice().sort((a,b)=>String(b.periodoFim).localeCompare(String(a.periodoFim)));
+ return `<section class="card stack-v"><p class="mut sm" style="margin:0">Os motoristas lançam cada abastecimento com a foto da nota. Quando a fatura do posto chegar, cadastre-a aqui e cole as linhas (ou importe de uma foto). A conferência é automática: o que bate com as notas é conciliado sozinho, a fatura fecha sozinha quando não sobra pendência e notas lançadas depois também entram automaticamente. Só as diferenças ficam para você decidir.</p>
+ ${tbl(L.map(f=>({...f,c:conciliar(f)})),['Posto','Fatura','Período','Linhas','Valor','Vencimento','Situação'],f=>{const pr=f.c.res.filter(r=>r.st==='div'||r.st==='fatura'||r.st==='placa').length;return [esc(f.posto||'—'),esc(f.numero||'—'),`<span class="nw">${fD(f.periodoIni)} a ${fD(f.periodoFim)}</span>`,(f.linhas||[]).length,brl((f.linhas||[]).reduce((s,l)=>s+l.valor,0)),fD(f.venc),f.status==='Conciliada'?pill('ok','Conciliada'):pr?pill('warn',pr+' pendência'+(pr>1?'s':'')):pill('n','Pronta para fechar')]},'Nenhuma fatura cadastrada ainda.',[3,4],'fat')}</section>`}
+function vFatura(f){const{res,sobra}=conciliar(f);const sum=(L,fn)=>L.reduce((s,x)=>s+fn(x),0);const tl=sum(res,r=>r.l.valor);const g=k=>res.filter(r=>r.st===k);
+ const ok=[...g('ok'),...g('aceita')],dv=g('div'),sf=[...g('fatura'),...g('placa')];const fechada=f.status==='Conciliada';const pend=dv.length+sf.length;
+ const difTot=sum(dv,r=>r.dv);const vt=num(f.valorTotal);
+ return `<button class="btn ghost" data-act="fatBack">← Faturas do posto</button>
+ <div class="row"><h1>Fatura ${esc(f.numero||'')} · ${esc(f.posto||'')}</h1><span class="sp">${fechada?pill('ok',(f.automatica?'Conciliada automaticamente em ':'Conciliada em ')+fD(f.conciliadaEm)):pill(pend?'warn':'n',pend?pend+' pendências':'Pronta para fechar')}</span></div>
+ <p class="mut" style="margin:0">Período ${fD(f.periodoIni)} a ${fD(f.periodoFim)}${f.venc?' · vencimento '+fD(f.venc):''}${f.anexoId?` · <a href="${blob(f.anexoId)}" target="_blank" rel="noopener">abrir fatura original</a>`:''}</p>
+ <div class="row">${fechada?`<button class="btn" data-act="fatReabrir" data-id="${esc(f.id)}">Reabrir conciliação</button>`:`<button class="btn pri" data-act="fatFechar" data-id="${esc(f.id)}">Fechar conciliação</button><button class="btn" data-act="editFat" data-id="${esc(f.id)}">Editar fatura / colar linhas</button>${sample?`<button class="btn" data-act="fatImg" data-id="${esc(f.id)}">Importar linhas de uma foto</button>`:''}`}</div>
+ <div class="kpis"><div class="kpi"><b class="num">${brl(tl)}</b><span>${res.length} linhas na fatura${vt&&Math.abs(vt-tl)>0.05?` · <b style="color:var(--bad);font:inherit;display:inline">total informado ${brl(vt)}</b>`:''}</span></div>
+ <div class="kpi"><b>${ok.length}</b><span>conferidas · ${brl(sum(ok,r=>r.l.valor))}</span></div>
+ <div class="kpi"><b style="color:${dv.length?'var(--bad)':'inherit'}">${dv.length}</b><span>com valor diferente · ${difTot>=0?'posto cobrou ':'posto cobrou menos '}${brl(Math.abs(difTot))}${difTot>=0?' a mais':''}</span></div>
+ <div class="kpi"><b style="color:${sf.length?'var(--warn)':'inherit'}">${sf.length}</b><span>cobradas sem registro · ${brl(sum(sf,r=>r.l.valor))}</span></div></div>
+ <section class="card stack-v"><h2>Linhas da fatura</h2>${res.length?`<div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Placa</th><th class="r">Litros posto / nota</th><th class="r">Valor posto / nota</th><th>Nota</th><th>Situação</th><th></th></tr></thead><tbody>${res.map(r=>`<tr${r.a?` class="click" data-act="abastE" data-id="${esc(r.a.id)}"`:''}><td class="nw">${fD(r.l.data)}</td><td>${esc(r.l.placa)}</td>
+  <td class="r num">${String(r.l.litros).replace('.',',')}${r.a?' / '+String(num(r.a.litros)).replace('.',','):''}</td><td class="r num">${brl(r.l.valor)}${r.a?' / '+brl(r.a.valor):''}${r.st==='div'||r.st==='aceita'?`<div class="sm" style="color:var(--bad)">${r.dv>0?'+':''}${brl(r.dv)}${r.dl?` · ${r.dl>0?'+':''}${String(r.dl).replace('.',',')} L`:''}</div>`:''}</td>
+  <td>${esc(r.l.nota||'')}${r.a?'<div class="sm">'+notaCell(r.a)+'</div>':''}</td><td>${pill(...stTxt[r.st])}</td>
+  <td class="r nw">${fechada?'':r.st==='fatura'?`<button class="btn sm" data-act="fatLanc" data-id="${esc(f.id)}" data-i="${r.i}">Lançar abastecimento</button>`:r.st==='div'?`<button class="btn sm" data-act="fatAc" data-id="${esc(f.id)}" data-i="${r.i}">Aceitar diferença</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">Nenhuma linha ainda. Use "Editar fatura / colar linhas".</p>'}
+ <p class="mut sm" style="margin:0">${f.autoOff?"<b>Conferência automática pausada</b> (conciliação reaberta). Salve a fatura para retomar. ":"Conferência automática ativa: linhas que batem são conciliadas sozinhas. "}Uma linha é ligada ao abastecimento do mesmo veículo com até 1 dia de diferença, priorizando o mesmo nº de nota. Diferenças acima de R$ 0,05 ou 0,05 L aparecem como divergência. "Sem registro" significa que o posto cobrou e ninguém lançou a nota: cobre a nota do motorista ou conteste com o posto.</p></section>
+ <section class="card stack-v"><h2>Registrados no sistema e não cobrados nesta fatura</h2><p class="mut sm" style="margin:0">Abastecimentos deste posto no período que não aparecem na fatura. Podem estar em outra fatura ou ter sido pagos à parte.</p>${abTable(sobra)}</section>`}
+function fFatura(f){const n=!f;f=f||{periodoIni:ymd(new Date(new Date().getFullYear(),new Date().getMonth(),1)),periodoFim:today()};
+ openForm({title:n?'Nova fatura do posto':'Editar fatura',values:{...f,linhasTxt:linhasTxt(f.linhas)},del:n?null:async()=>{for(const a of S.abastecimentos)if(a.faturaId===f.id)await col('abastecimentos').doc(a.id).update({faturaId:''});await col('faturas').doc(f.id).delete();S.fat=null},
+ fields:[{k:'posto',label:'Posto',req:1,list:postos()},{k:'numero',label:'Nº da fatura'},{k:'periodoIni',label:'Período de',type:'date',req:1},{k:'periodoFim',label:'até',type:'date',req:1},{k:'venc',label:'Vencimento',type:'date'},{k:'valorTotal',label:'Valor total da fatura (R$)',type:'number'},
+  ...(assets?[{k:'arq',label:'Arquivo da fatura (PDF ou foto)',type:'file',accept:'application/pdf,image/*'}]:[]),
+  {k:'linhasTxt',label:'Linhas da fatura',type:'textarea',rows:8,full:1,ph:'24/11/2026;RLM2A34;33,8;219,90;118702;Gasolina',hint:'Uma linha por abastecimento: data; placa; litros; valor; nº da nota; combustível. Pode copiar direto do Excel ou do relatório do posto (colunas separadas por tabulação também funcionam).'}],
+ onSubmit:async r=>{if(r.periodoFim<r.periodoIni)return 'O fim do período é antes do início.';const{out,bad}=parseLinhas(r.linhasTxt);if(bad.length)return `Não entendi ${bad.length} linha(s). Ex.: "${bad[0].slice(0,60)}". Formato: data; placa; litros; valor; nota.`;
+  const d={posto:r.posto,numero:r.numero,periodoIni:r.periodoIni,periodoFim:r.periodoFim,venc:r.venc,valorTotal:r.valorTotal,linhas:out,status:f.status||'Aberta',autoOff:false,aceitas:n?[]:(JSON.stringify(out)===JSON.stringify(f.linhas)?(f.aceitas||[]):[])};
+  if(r.arq){if(r.arq.size>20*1024*1024)return 'Arquivo acima de 20 MB.';const up=await assets.upload(r.arq);d.anexoId=up.id;d.anexoNome=r.arq.name}
+  if(n){const ref=await col('faturas').add({...d,criadoEm:new Date().toISOString()});S.ctab='conc';S.fat=ref.id}else await col('faturas').doc(f.id).update(d)}})}
+function fFatImg(f){openForm({title:'Importar linhas de uma foto',submit:'Ler e importar',ok:'Linhas importadas. Confira na tabela.',note:'Envie uma foto ou print legível da fatura ou do relatório do posto. A IA lê as linhas e elas são somadas às que já existem. Confira o resultado antes de fechar a conciliação.',
+ fields:[{k:'img',label:'Foto ou print da fatura',type:'file',accept:'image/*',req:1,full:1}],
+ onSubmit:async r=>{if(!String(r.img.type).startsWith('image/'))return 'Envie uma imagem (para PDF, copie as linhas e cole em "Editar fatura").';let j;
+  try{j=await aiJSON('Esta imagem é uma fatura ou relatório de abastecimentos de um posto de combustível no Brasil. Liste TODAS as linhas de abastecimento. Responda SOMENTE com JSON, sem texto extra: {"linhas":[{"data":"AAAA-MM-DD","placa":"ABC1D23","litros":0,"valor":0,"nota":"","combustivel":""}]}. valor é o total da linha em reais.',r.img)}catch(e){return 'Não consegui ler a imagem. Tente uma foto mais nítida ou cole as linhas.'}
+  const out=(Array.isArray(j?.linhas)?j.linhas:[]).map(l=>({data:pDate(l.data),placa:nP(l.placa),litros:+num(l.litros).toFixed(3),valor:+num(l.valor).toFixed(2),nota:String(l.nota||'').slice(0,40),combustivel:String(l.combustivel||'').slice(0,20)})).filter(l=>l.data&&l.placa&&l.litros>0&&l.valor>0);
+  if(!out.length)return 'Nenhuma linha reconhecida na imagem.';await col('faturas').doc(f.id).update({linhas:[...(f.linhas||[]),...out]})}})}
+async function fatLanc(f,i){const l=f?.linhas?.[i];const v=l&&S.veiculos.find(v=>nP(v.placa)===l.placa);if(!v)return;
+ try{await col('abastecimentos').add({veiculoId:v.id,data:l.data,km:'',litros:l.litros,valor:l.valor,nota:l.nota,combustivel:l.combustivel||'Gasolina',posto:f.posto,origem:'fatura',motoristaId:'',criadoEm:new Date().toISOString()});toast('Abastecimento lançado. Anexe a nota quando o motorista entregar.')}catch(e){toast(errMsg(e),1)}}
+async function fatAc(f,i){if(!f)return;try{await col('faturas').doc(f.id).update({aceitas:[...new Set([...(f.aceitas||[]),i])]});toast('Diferença aceita')}catch(e){toast(errMsg(e),1)}}
+async function fatFechar(f,b){if(!f)return;const{res}=conciliar(f);const pend=res.filter(r=>r.st==='div'||r.st==='fatura'||r.st==='placa').length;
+ if(pend&&b.dataset.c!=='1'){b.dataset.c='1';b.textContent=`Há ${pend} pendências — fechar mesmo assim?`;return}
+ try{b.disabled=true;for(const r of res)if(r.a&&r.a.faturaId!==f.id)await col('abastecimentos').doc(r.a.id).update({faturaId:f.id});
+  await col('faturas').doc(f.id).update({status:'Conciliada',autoOff:false,conciliadaEm:today(),resumo:{linhas:res.length,conferidas:res.filter(r=>r.st==='ok'||r.st==='aceita').length,pendencias:pend}});toast('Conciliação fechada')}catch(e){b.disabled=false;toast(errMsg(e),1)}}
+async function fatReabrir(f,b){if(!f)return;try{b.disabled=true;for(const a of S.abastecimentos)if(a.faturaId===f.id)await col('abastecimentos').doc(a.id).update({faturaId:''});await col('faturas').doc(f.id).update({status:'Aberta',autoOff:true,automatica:false});toast('Conciliação reaberta. A conferência automática fica pausada até você salvar a fatura.')}catch(e){b.disabled=false;toast(errMsg(e),1)}}
+function vCustos(){const R=costRows().filter(r=>(!S.fv||r.vid===S.fv)&&String(r.data).startsWith(S.fy));const tot=R.reduce((s,r)=>s+r.valor,0);const cats={};for(const r of R)cats[r.cat]=(cats[r.cat]||0)+r.valor;const cm=Math.max(1,...Object.values(cats));
+ const years=[...new Set([String(new Date().getFullYear()),...costRows().map(r=>String(r.data).slice(0,4)).filter(y=>/^\d{4}$/.test(y))])].sort().reverse();
+ const per=S.veiculos.map(v=>{const t=R.filter(r=>r.vid===v.id).reduce((s,r)=>s+r.valor,0);const k=S.viagens.filter(x=>x.veiculoId===v.id&&String(x.saida).startsWith(S.fy)&&x.kmChegada).reduce((s,x)=>s+num(x.kmChegada)-num(x.kmSaida),0);return{id:v.id,v,t,k}}).filter(p=>!S.fv||p.v.id===S.fv);
+ return `<div class="stack-v"><div class="row"><h1>Custos da frota</h1><span class="sp row"><select class="fsel" data-f="fy" aria-label="Ano">${opts(years,S.fy)}</select>${vSel(S.fv)}<button class="btn pri" data-act="custo">Novo custo</button></span></div>
+ <div class="kpis"><div class="kpi"><b class="num">${brl(tot)}</b><span>total em ${esc(S.fy)}</span></div><div class="kpi"><b class="num">${brl(tot/Math.max(1,per.length))}</b><span>média por veículo</span></div><div class="kpi"><b class="num">${brl(cats['Combustível']||0)}</b><span>combustível</span></div><div class="kpi"><b class="num">${brl(cats['Manutenção']||0)}</b><span>manutenção</span></div></div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))"><section class="card"><h2>Por categoria</h2>${Object.keys(cats).length?`<div class="bars">${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,x])=>`<div class="b"><span>${esc(c)}</span><i style="width:${(x/cm*100).toFixed(1)}%"></i><span class="num">${brl(x)}</span></div>`).join('')}</div>`:'<p class="mut">Sem lançamentos.</p>'}</section>
+ <section class="card"><h2>Por veículo</h2>${tbl(per,['Veículo','Total','KM rodado','R$/km'],p=>[`<span class="plate">${esc(p.v.placa)}</span>`,brl(p.t),fkm(p.k),p.k?brl(p.t/p.k):'—'],'Sem veículos.',[1,2,3],'veic')}</section></div>
+ <section class="card"><h2>Lançamentos</h2><p class="mut sm">Inclui combustível, serviços de manutenção e multas lançados nas outras telas.</p>${tbl(R.map(r=>({...r,id:r.src+':'+r.id})),['Data','Veículo','Categoria','Descrição','Valor'],r=>[fD(r.data),esc(V(r.vid)?.placa||'—'),esc(r.cat),esc(r.desc),brl(r.valor)],'Sem lançamentos neste período.',[4],'lanc')}</section></div>`}
+function vMot(){const L=S.motoristas;
+ return `<div class="stack-v"><div class="row"><h1>Motoristas</h1><span class="sp row">${fin()?'<button class="btn" data-act="cfg">Prazos dos avisos</button><button class="btn pri" data-act="novoMot">Novo motorista</button>':''}</span></div><p class="mut" style="margin:0">${fin()?'Cadastre o motorista com o e-mail dele e uma senha provisória. Clique num motorista para editar os dados e os veículos autorizados.':'Clique num motorista para escolher os veículos que ele pode usar. Novos motoristas são cadastrados pelo Administrativo.'}</p><section class="card">${tbl(L,['Nome','CNH','Validade','Veículos autorizados','Viagens','KM rodado','Multas','Pontos'],m=>{const t=S.viagens.filter(x=>x.motoristaId===m.id);const mu=S.multas.filter(x=>x.motoristaId===m.id);const d=dueSt(m.cnhVenc);const vs=S.veiculos.filter(v=>autorizado(v,m.id));
+  return [esc(m.nome||'—')+(m.telefone?`<div class="mut sm">${esc(m.telefone)}</div>`:''),esc((m.cnh||'—')+' '+(m.cnhCat||'')),pill(d.st,d.t),vs.length?vs.map(v=>`<span class="plate" style="font-size:12px;margin:2px">${esc(v.placa)}</span>`).join(' '):pill('warn','nenhum'),t.length,fkm(t.reduce((s,x)=>s+(x.kmChegada?num(x.kmChegada)-num(x.kmSaida):0),0)),mu.length,mu.reduce((s,x)=>s+num(x.pontos),0)]},'Nenhum motorista cadastrado ainda.',[4,5,6,7],'motE')}</section></div>`}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',e=>{if(e.target.closest('a'))return;const b=e.target.closest('[data-act]');if(!b||b.closest('.ov'))return;const a=b.dataset.act,id=b.dataset.id,v=id&&V(id);
+ const need=()=>{if(!db){toast('Sem conexão com o banco de dados',1);return false}return true};
+ switch(a){case 'mode':location.hash=b.dataset.v;break;case 'tab':S.tab=b.dataset.v;S.sel=null;render();scrollTo(0,0);break;
+ case 'veic':S.tab='veiculos';S.sel=id;render();scrollTo(0,0);break;case 'back':S.sel=null;render();break;
+ case 'trip':{const t=S.viagens.find(x=>x.id===id);if(t)tripDetail(t);break}
+ case 'cadastro':need()&&fCadastro();break;case 'iniciar':need()&&fIniciar(id);break;case 'encerrar':need()&&fEncerrar();break;
+ case 'verDoc':{const t=myTrip();const vv=t&&V(t.veiculoId);if(vv)openInfo('Documento do veículo',docView(vv,true));break}
+ case 'novoVeic':need()&&fVeic();break;case 'editVeic':v&&fVeic(v);break;case 'crlv':v&&fCrlv(v);break;case 'pagar':v&&fPagar(v);break;
+ case 'servico':v&&fServico(v,b.dataset.it);break;case 'editItem':v&&fItem(v,b.dataset.it);break;case 'addItem':v&&fItem(v);break;case 'lavar':v&&fLavar(v);break;
+ case 'abast':need()&&fAbast(null,id);break;case 'abastE':fAbast(S.abastecimentos.find(x=>x.id===id));break;
+ case 'custo':need()&&fCusto(null,id);break;case 'multa':need()&&fMulta();break;case 'multaE':fMulta(S.multas.find(x=>x.id===id));break;
+ case 'lanc':{const[src,rid]=id.split(':');if(src==='custos')fCusto(S.custos.find(x=>x.id===rid));else if(src==='abastecimentos')fAbast(S.abastecimentos.find(x=>x.id===rid));else if(src==='multas')fMulta(S.multas.find(x=>x.id===rid));else{const s=S.servicos.find(x=>x.id===rid);if(s){S.tab='veiculos';S.sel=s.veiculoId;render()}}break}
+ case 'abastDrv':{const t=myTrip();if(t&&need())fAbast(null,t.veiculoId,t);break}
+ case 'notaDrv':need()&&fAbast(null,null,null,true);break;
+ case 'novoEmp':need()&&fEmp(null,id);break;case 'empE':{const e=S.emprestimos.find(x=>x.id===id);e&&fEmp(e);break}case 'devolver':{const e=S.emprestimos.find(x=>x.id===id);e&&fDevolver(e);break}
+ case 'ctab':S.ctab=b.dataset.v;S.fat=null;render();break;case 'fat':S.ctab='conc';S.fat=id;render();scrollTo(0,0);break;case 'fatBack':S.fat=null;render();break;
+ case 'novaFat':need()&&fFatura();break;case 'editFat':{const f=FT(id);f&&fFatura(f);break}case 'fatImg':{const f=FT(id);f&&fFatImg(f);break}
+ case 'fatLanc':fatLanc(FT(id),+b.dataset.i);break;case 'fatAc':fatAc(FT(id),+b.dataset.i);break;case 'fatFechar':fatFechar(FT(id),b);break;case 'fatReabrir':fatReabrir(FT(id),b);break;
+ case 'cfg':need()&&fCfg();break;case 'editLav':v&&fLavCfg(v);break;case 'motE':{const m=M(id);m&&(fin()?fMotorista(m):fMotAut(m));break}case 'novoMot':fin()&&need()&&fMotorista();break;case 'convidar':fin()&&fConvidar();break;case 'backup':if(fin())SCAdmin.backup().then(n=>toast(`Cópia de segurança baixada (${n} registros)`)).catch(e=>toast(errMsg(e),1));break;case 'usuE':{const u=(S.equipe||[]).find(x=>x.user_id===id);u&&fUsuario(u);break}case 'sair':window.SCAdmin?.sair();break;case 'senha':window.SCAdmin?.trocarSenha();break;
+ case 'limparEx':limparEx(b);break}});
+document.addEventListener('change',e=>{const f=e.target.dataset?.f;if(f){S[f]=e.target.value;render()}});
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+async function limparEx(b){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Confirmar: apagar exemplos';return}
+ try{for(const c of ['veiculos','viagens','multas','abastecimentos','custos','servicos','motoristas','faturas','emprestimos'])for(const x of S[c])if(x.exemplo)await (c==='viagens'?tcol(x.motoristaId):col(c)).doc(x.id).delete();toast('Dados de exemplo apagados')}catch(x){toast(errMsg(x),1)}}
+
+/* ---------- início ---------- */
+/* espelho: cada motorista só recebe os veículos autorizados (acesso/<id>/veiculos) */
+const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
+const ESP=['placa','marca','modelo','ano','cor','tipo','combustivel','renavam','chassi','status','licVenc','licAno','seguradora','apolice','assistencia','docId','docTipo','docNome','docEm','lavagemDias','ultimaLavagem','plano','exemplo'];
+function espelho(v,uid){const o={autorizados:[uid],kmAtual:kmAtual(v),lavPedido:lavSt(v).pedido};for(const k of ESP)if(v[k]!==undefined)o[k]=v[k];return o}
+let syncT=0,syncing=false,syncAgain=false;
+function schedSync(){clearTimeout(syncT);syncT=setTimeout(syncAcesso,2000)}
+async function autoConc(){if(!S.loaded.faturas||!S.loaded.abastecimentos)return;
+ for(const f of S.faturas){if(f.status==='Conciliada'||f.autoOff||!(f.linhas||[]).length)continue;const{res}=conciliar(f);
+  for(const r of res)if((r.st==='ok'||r.st==='aceita')&&r.a&&r.a.faturaId!==f.id)await col('abastecimentos').doc(r.a.id).update({faturaId:f.id});
+  const pend=res.filter(r=>r.st==='div'||r.st==='fatura'||r.st==='placa').length;
+  if(!pend)await col('faturas').doc(f.id).update({status:'Conciliada',conciliadaEm:today(),automatica:true,resumo:{linhas:res.length,conferidas:res.length,pendencias:0}})}}
+async function syncAcesso(){if(!S.gestor||!db||!S.loaded.veiculos||!S.loaded.motoristas)return;if(syncing){syncAgain=true;return}syncing=true;
+ try{const want={};for(const v of S.veiculos)if(v.status!=='Inativo')for(const uid of v.autorizados||[])(want[uid]=want[uid]||{})[v.id]=espelho(v,uid);
+  const uids=new Set([...Object.keys(want),...S.motoristas.map(m=>m.id),...Object.keys(S.mirrorCache)]);
+  for(const uid of uids){const c=col('acesso/'+uid+'/veiculos');let cur=S.mirrorCache[uid];if(!cur){cur={};const sn=await c.get();for(const d of sn.docs)cur[d.id]=canon(d.data());S.mirrorCache[uid]=cur}
+   const w=want[uid]||{};for(const[vid,data]of Object.entries(w)){const js=canon(data);if(cur[vid]!==js){await c.doc(vid).set(data);cur[vid]=js}}
+   for(const vid of Object.keys(cur))if(!w[vid]){await c.doc(vid).delete();delete cur[vid]}}
+  await autoConc();
+  for(const pre of S.motoristas.filter(x=>String(x.id).startsWith('pre-'))){const cn=String(pre.cnh||'').replace(/\D/g,'');if(!cn)continue;const real=S.motoristas.find(x=>!String(x.id).startsWith('pre-')&&String(x.cnh||'').replace(/\D/g,'')===cn);if(!real)continue;
+   for(const v of S.veiculos)if(autorizado(v,pre.id)){const a=(v.autorizados||[]).filter(x=>x!==pre.id);if(!a.includes(real.id))a.push(real.id);await col('veiculos').doc(v.id).update({autorizados:a})}
+   const extra={};for(const k of ['telefone','cnhCat','cnhVenc'])if(!real[k]&&pre[k])extra[k]=pre[k];if(Object.keys(extra).length)await col('motoristas').doc(real.id).update(extra);await col('motoristas').doc(pre.id).delete()}
+  for(const u of S.uso){if(u.terceiro){if(S.loaded.emprestimos&&Date.now()-(pd(u.criadoEm)?.getTime()||0)>6e5&&!S.emprestimos.some(e=>e.id===u.emprestimoId&&e.status==='aberto'))await col('uso').doc(u.id).delete();continue}if(!S.tripLoaded[u.motoristaId]||Date.now()-(pd(u.criadoEm)?.getTime()||0)<6e5)continue;if(!S.viagens.some(t=>t.id===u.viagemId&&t.status==='aberta'))await col('uso').doc(u.id).delete()}
+ }catch(e){console.warn('sync',e)}syncing=false;if(syncAgain){syncAgain=false;schedSync()}}
+async function lookupNames(){if(!user)return;const ids=[...new Set([...S.viagens.map(t=>t.motoristaId),...S.uso.map(u=>u.motoristaId)])].filter(id=>id&&!M(id)&&!(id in S.names));if(!ids.length)return;for(const id of ids)S.names[id]='';
+ try{const ps=await user.profiles(ids);for(const id of ids)S.names[id]=ps?.[id]?.name||'';render()}catch(e){}}
+(async()=>{render();
+ const cl=window.claude;if(!cl||!cl.use){S.gestor=true;render();return}
+ [db,user,assets,sample]=await Promise.all([cl.use('db'),cl.use('user'),cl.use('assets'),cl.use('sample')].map(p=>p.catch(()=>null)));
+ if(user){try{S.me=await user.id();const ce=await user.canEdit();S.gestor=!!ce;S.owner=!!(await user.isOwner());const me=await user.me();S.myName=me?.name||''}catch(e){}}else S.gestor=true;
+ if(!db){render();return}
+ const tm=setTimeout(()=>{S.stale=true;render()},10000);let rq=0;const sched=()=>{if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})};
+ const done=k=>{S.loaded[k]=1;if(S.stale||Object.keys(S.loaded).length>=need){clearTimeout(tm);S.stale=false}};
+ const onTrips=()=>{const t=myTrip();if(t)startGPS(t);else if(G.trip)stopGPS();lookupNames()};
+ const subs=S.gestor?{veiculos:col('veiculos'),multas:col('multas'),abastecimentos:col('abastecimentos'),custos:col('custos'),servicos:col('servicos'),motoristas:col('motoristas'),faturas:col('faturas'),uso:col('uso'),emprestimos:col('emprestimos')}
+  :S.me?{veiculos:col('acesso/'+S.me+'/veiculos'),motoristas:col('motoristas'),uso:col('uso'),abastecimentos:col('abastecimentos').where('motoristaId','==',S.me)}:{};
+ const need=Object.keys(subs).length+1;
+ try{db.doc('config/geral').onSnapshot(d=>{S.cfg=d.exists?(d.data()||{}):{};sched()},()=>{})}catch(e){}
+ const tripSubs={};const mapTrips=(s,uid)=>s.docs.map(d=>{const x=d.data();return{...x,id:d.id,motoristaId:x.motoristaId||uid}});
+ function ensureTrips(){const ids=new Set([...S.motoristas.map(m=>m.id),...S.veiculos.flatMap(v=>v.autorizados||[]),S.me].filter(Boolean));if(!ids.size)done('viagens');
+  for(const uid of ids){if(tripSubs[uid])continue;if(Object.keys(tripSubs).length>=50){toast('Há mais de 50 motoristas: parte das viagens não será carregada ao vivo',1);break}
+   tripSubs[uid]=tcol(uid).orderBy('saida','desc').limit(500).onSnapshot(s=>{S.tripsBy[uid]=mapTrips(s,uid);S.viagens=Object.values(S.tripsBy).flat().sort((a,b)=>String(b.saida).localeCompare(String(a.saida)));if(!s.metadata.fromCache){S.tripLoaded[uid]=1;done('viagens')}onTrips();sched();schedSync()},()=>{})}}
+ if(S.gestor)ensureTrips();else if(S.me)tcol(S.me).orderBy('saida','desc').limit(300).onSnapshot(s=>{S.viagens=mapTrips(s,S.me);if(!s.metadata.fromCache)done('viagens');onTrips();sched()},err=>toast('Erro ao carregar viagens',1));
+ for(const[k,q]of Object.entries(subs))q.onSnapshot(s=>{S[k]=s.docs.map(d=>({...d.data(),id:d.id}));if(!s.metadata.fromCache)done(k);
+  if(S.gestor){if(k==='veiculos'||k==='motoristas')ensureTrips();schedSync()}if(k==='uso')lookupNames();sched()},err=>{clearTimeout(tm);S.stale=false;toast('Erro ao carregar '+k+': '+(err?.message||err?.code||''),1)});
+})();
+}
+</script>
+</body>
+</html>
