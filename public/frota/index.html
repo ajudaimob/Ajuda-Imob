@@ -794,8 +794,7 @@ function fConvidar(papelIni){openForm({title:papelIni==='motorista'?'Novo motori
   if(r.papel==='motorista'){const cn=String(r.cnh).replace(/\D/g,'');if(S.motoristas.some(x=>String(x.cnh||'').replace(/\D/g,'')===cn))return 'Já existe um motorista com esta CNH.'}
   const ja=(S.equipe||await SCAdmin.listar()).find(u=>String(u.email||'').toLowerCase()===r.email.toLowerCase());
   if(ja){if(r.papel!=='motorista')return 'Este e-mail já tem acesso. Para mudar o perfil, abra a pessoa na lista de usuários.';
-   if(M(ja.user_id))return 'Esta pessoa já está cadastrada como motorista.';
-   await gravarMotorista(ja.user_id,{nome:ja.nome||r.nome,telefone:r.telefone,cnh:r.cnh,cnhCat:r.cnhCat,cnhVenc:r.cnhVenc},r.veics||[],true);S.equipe=null;render();
+   await gravarMotorista(ja.user_id,{nome:r.nome||ja.nome,telefone:r.telefone,cnh:r.cnh,cnhCat:r.cnhCat,cnhVenc:r.cnhVenc},r.veics||[],true);S.equipe=null;render();
    setTimeout(()=>openInfo('Motorista cadastrado',`<p style="margin:0">${esc(ja.nome||r.nome)} já tinha acesso ao sistema e continua com o mesmo login e perfil (${esc(PAPEL[ja.papel]||ja.papel)}). Agora também está cadastrado como motorista, com os veículos autorizados que você marcou.${ja.user_id===S.me?' Para registrar viagens, use o botão <b>Motorista</b> no topo da tela.':''}</p>`),300);return}
   const{id}=await SCAdmin.criar({email:r.email.toLowerCase(),nome:r.nome,papel:r.papel,senha:r.senha});
   if(r.papel==='motorista')await gravarMotorista(id,{nome:r.nome,telefone:r.telefone,cnh:r.cnh,cnhCat:r.cnhCat,cnhVenc:r.cnhVenc},r.veics||[],true);
