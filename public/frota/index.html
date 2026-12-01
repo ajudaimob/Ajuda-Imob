@@ -551,13 +551,13 @@ const CRLV_CORES=['BRANCA','PRETA','PRATA','CINZA','VERMELHA','AZUL','VERDE','AM
 const CRLV_MARCAS={VW:'Volkswagen',GM:'Chevrolet',CHEV:'Chevrolet',CHEVROLET:'Chevrolet',FIAT:'Fiat',FORD:'Ford',TOYOTA:'Toyota',HONDA:'Honda',HYUNDAI:'Hyundai',RENAULT:'Renault',NISSAN:'Nissan',JEEP:'Jeep',PEUGEOT:'Peugeot',CITROEN:'Citroën',MMC:'Mitsubishi',MITSUBISHI:'Mitsubishi',BYD:'BYD',GWM:'GWM',KIA:'Kia',BMW:'BMW',AUDI:'Audi',MERCEDES:'Mercedes-Benz',MB:'Mercedes-Benz','M.BENZ':'Mercedes-Benz',VOLVO:'Volvo',CAOA:'Caoa Chery',CHERY:'Chery',JAC:'JAC',SUZUKI:'Suzuki',RAM:'RAM',YAMAHA:'Yamaha',IVECO:'Iveco',LR:'Land Rover',PORSCHE:'Porsche'};
 const CRLV_FIM=/\s(?:ESPECIE|TIPO|PLACA|CATEGORIA|COR|COMBUSTIVEL|ANO|CAPACIDADE|POTENCIA|PESO|MOTOR|CMT|EIXOS|LOTACAO|CARROCERIA|NOME|CPF|CNPJ|LOCAL|DATA|OBSERVACOES|CODIGO|RENAVAM|CHASSI|EXERCICIO|NUMERO|MARCA)\b.*$/;
 function crlvParse(raw){
- const t=' '+String(raw||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ')+' ';const r={};
+ const t=' '+String(raw||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[ \t\r\f\v]+/g,' ').replace(/ ?\n ?/g,'\n')+' ';const r={};
  const near=(lab,re,w)=>{let m;const g=new RegExp(lab.source,'g');while((m=g.exec(t))){const s=t.slice(m.index+m[0].length,m.index+m[0].length+(w||160));const v=re.exec(s);if(v)return v[1]||v[0]}return null};
  const PL=/\b([A-Z]{3}-?[0-9][A-Z0-9][0-9]{2})\b/;
  const pl=near(/PLACA(?! ANTERIOR)/,PL)||(PL.exec(t)||[])[1];if(pl)r.placa=pl.replace('-','');
  const rv=near(/RENAVAM/,/\b(\d{9,11})\b/);if(rv)r.renavam=rv.padStart(11,'0');
  const VIN=/\b([A-HJ-NPR-Z0-9]{17})\b/;const ch=near(/CHASSI/,VIN)||[...t.matchAll(new RegExp(VIN.source,'g'))].map(m=>m[1]).find(x=>/[A-Z]/.test(x)&&/\d/.test(x));if(ch)r.chassi=ch;
- let mm=near(/MARCA ?\/ ?MODELO(?: ?\/ ?VERSAO)?/,/\b((?:I ?\/ ?)?[A-Z][A-Z0-9.]{0,11} ?\/ ?[A-Z0-9][^]{1,50})/);
+ let mm=near(/MARCA ?\/ ?MODELO(?: ?\/ ?VERSAO)?/,/\b((?:I ?\/ ?)?[A-Z][A-Z0-9.]{0,11} ?\/ ?[A-Z0-9][^\n]{1,50})/);
  if(mm){mm=mm.replace(CRLV_FIM,'').trim();const p=mm.split('/').map(s=>s.trim()).filter(Boolean);if(p[0]==='I'){p.shift();if(p.length===1){const i=p[0].indexOf(' ');if(i>0)p.splice(0,1,p[0].slice(0,i),p[0].slice(i+1))}}
   if(p.length>=2){const k=p[0];r.marca=CRLV_MARCAS[k]||k.charAt(0)+k.slice(1).toLowerCase();r.modelo=p.slice(1).join(' ').replace(/\s+/g,' ').trim()}}
  const am=near(/ANO MODELO/,/\b((?:19|20)\d\d)\b/,60)||near(/ANO FABRICACAO/,/\b(?:19|20)\d\d\b\D{0,40}\b((?:19|20)\d\d)\b/,80)||near(/ANO FABRICACAO/,/\b((?:19|20)\d\d)\b/,60);if(am)r.ano=+am;
@@ -572,12 +572,19 @@ function crlvScript(src){return new Promise((ok,no)=>{const s=document.createEle
 async function crlvOCR(img,st){st.textContent='Lendo a imagem do documento… na primeira vez pode levar até 1 minuto.';
  if(!window.Tesseract)await crlvScript('https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js');
  const w=await Tesseract.createWorker('por');try{const {data}=await w.recognize(img);return data.text||''}finally{w.terminate()}}
+function crlvPares(items){const it=items.filter(i=>(i.str||'').trim()).map(i=>({s:i.str.trim(),x:i.transform[4],y:i.transform[5]}));let out='';
+ for(const l of it){if(!/[A-ZÀ-Ú]{3}/.test(l.s)||/\d/.test(l.s))continue;
+  const viz=it.filter(o=>Math.abs(o.y-l.y)<2&&o.x>l.x+2).map(o=>o.x);const fim=viz.length?Math.min(...viz)-2:(l.x<300?300:9999);
+  const cand=it.filter(o=>o!==l&&l.y-o.y>3&&l.y-o.y<32&&o.x>=l.x-4&&o.x<fim);if(!cand.length)continue;
+  const yv=Math.max(...cand.map(o=>o.y));const v=cand.filter(o=>Math.abs(o.y-yv)<2).sort((a,b)=>a.x-b.x).map(o=>o.s).join(' ');
+  out+=l.s+' '+v+'\n'}
+ return out}
 async function crlvTexto(file,st){
  if(file.type==='application/pdf'||/\.pdf$/i.test(file.name||'')){st.textContent='Lendo o PDF do documento…';
   const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.worker.min.mjs';
   const doc=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;let out='';
-  for(let p=1;p<=Math.min(doc.numPages,2);p++){const tc=await (await doc.getPage(p)).getTextContent();out+=tc.items.map(i=>(i.str||'')+(i.hasEOL?'\n':' ')).join('')+'\n'}
+  for(let p=1;p<=Math.min(doc.numPages,2);p++){const tc=await (await doc.getPage(p)).getTextContent();out+=crlvPares(tc.items)+'\n'+tc.items.map(i=>(i.str||'')+(i.hasEOL?'\n':' ')).join('')+'\n'}
   if(out.replace(/\s/g,'').length>60)return out;
   const pg=await doc.getPage(1),vp=pg.getViewport({scale:2.5}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
   await pg.render({canvas:c,canvasContext:c.getContext('2d'),viewport:vp}).promise;return crlvOCR(c,st)}
