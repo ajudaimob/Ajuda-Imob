@@ -355,15 +355,15 @@ window.SC_CONFIG = {
     }
     sb = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     window.SB = sb;
-    let entrou = false, recuperando = false;
+    let entrou = false, recuperando = false, iniciando = false;
     async function aposLogin(s) {
-      if (entrou) { sessao = s; return; }
-      sessao = s;
+      if (entrou || iniciando) { sessao = s; return; }
+      iniciando = true; sessao = s;
       if (tipoHash === 'invite' || tipoHash === 'recovery' || recuperando) { await telaSenha(tipoHash === 'invite' ? 'Bem-vindo! Crie sua senha' : 'Crie uma nova senha'); history.replaceState(null, '', location.pathname); }
       const { data } = await sb.from('perfis').select('nome,papel,ativo,trocar_senha').eq('user_id', s.user.id).maybeSingle();
       if (!data || !data.ativo || !PAPEIS.includes(data.papel)) {
         tela(`<h2>Acesso não liberado</h2><p class="mut">O e-mail ${esc(s.user.email)} não tem acesso ao SC Gestão de Veículos ou foi desativado. Fale com o Administrativo.</p><button class="btn" id="sairX">Sair</button>`);
-        document.getElementById('sairX').onclick = () => window.SCAdmin.sair(); return;
+        document.getElementById('sairX').onclick = () => window.SCAdmin.sair(); iniciando = false; return;
       }
       if (data.trocar_senha) { await telaSenha('Crie sua senha pessoal'); await sb.rpc('senha_trocada'); }
       entrou = true; perfil = data; fecharTela();
