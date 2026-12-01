@@ -535,7 +535,7 @@ function openForm(o){const vals=Object.assign({},o.values||{});
  const read=()=>{const r={};for(const f of o.fields){if(f.type==='checks'){r[f.k]=[...fm.querySelectorAll(`[name="${f.k}"]:checked`)].map(e=>e.value);continue}const el=fm.querySelector(`[name="${f.k}"]`);if(!el)continue;if(f.type==='checkbox')r[f.k]=el.checked;else if(f.type==='file')r[f.k]=el.files[0]||null;else if(f.type==='number')r[f.k]=el.value===''?'':num(el.value);else if(f.type==='datetime')r[f.k]=el.value?new Date(el.value).toISOString():'';else r[f.k]=el.value.trim()}return r};
  const vis=()=>{const r=read();for(const f of o.fields)if(f.when){const w=fm.querySelector(`[data-k="${f.k}"]`);if(w)w.hidden=!f.when(r)}};vis();fm.addEventListener('input',vis);fm.addEventListener('change',vis);
  const er=fm.querySelector('.err');const fail=t=>{er.textContent=t;er.hidden=false};
- const F={get:k=>fm.querySelector(`[name="${k}"]`)?.value||'',set:(k,v)=>{const el=fm.querySelector(`[name="${k}"]`);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v}};
+ const F={get:k=>fm.querySelector(`[name="${k}"]`)?.value||'',set:(k,v)=>{const el=fm.querySelector(`[name="${k}"]`);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}};
  for(const f of o.fields)if(f.type==='person'){const w=fm.querySelector(`[data-k="${f.k}"]`),h=w.querySelector('input[type=hidden]'),q=w.querySelector('.pq'),res=w.querySelector('.pres');
   if(h.value&&user)user.profiles([h.value]).then(ps=>{q.value=ps[h.value]?.name||''}).catch(()=>{});
   const show=async t=>{if(!user)return;const hits=await user.search(t);res.replaceChildren(...hits.map(p=>{const b=document.createElement('button');b.type='button';b.className='btn sm';b.textContent=p.name+(p.email?' · '+p.email:'');b.onclick=()=>{h.value=p.id;q.value=p.name;res.replaceChildren();f.onPick2?.(p,F)};return b}))};
@@ -546,6 +546,48 @@ function openForm(o){const vals=Object.assign({},o.values||{});
   for(const f of o.fields)if(f.req&&(!f.when||f.when(r))&&(r[f.k]===''||r[f.k]===null))return fail(`Preencha: ${f.label}`);
   const b=fm.querySelector('.btn.pri');b.disabled=true;try{const res=await o.onSubmit(r);if(typeof res==='string'){b.disabled=false;return fail(res)}close();toast(o.ok||'Salvo')}catch(x){b.disabled=false;fail(errMsg(x))}});
  const d=fm.querySelector('[data-del]');if(d)d.addEventListener('click',async()=>{if(d.dataset.c!=='1'){d.dataset.c='1';d.textContent='Confirmar exclusão';return}try{await o.del();close();toast('Excluído')}catch(x){fail(errMsg(x))}})}
+/* ---------- leitura do CRLV (gratuita, no navegador) ---------- */
+const CRLV_CORES=['BRANCA','PRETA','PRATA','CINZA','VERMELHA','AZUL','VERDE','AMARELA','MARROM','BEGE','DOURADA','LARANJA','ROXA','ROSA','GRENA','FANTASIA'];
+const CRLV_MARCAS={VW:'Volkswagen',GM:'Chevrolet',CHEV:'Chevrolet',CHEVROLET:'Chevrolet',FIAT:'Fiat',FORD:'Ford',TOYOTA:'Toyota',HONDA:'Honda',HYUNDAI:'Hyundai',RENAULT:'Renault',NISSAN:'Nissan',JEEP:'Jeep',PEUGEOT:'Peugeot',CITROEN:'Citroën',MMC:'Mitsubishi',MITSUBISHI:'Mitsubishi',BYD:'BYD',GWM:'GWM',KIA:'Kia',BMW:'BMW',AUDI:'Audi',MERCEDES:'Mercedes-Benz',MB:'Mercedes-Benz','M.BENZ':'Mercedes-Benz',VOLVO:'Volvo',CAOA:'Caoa Chery',CHERY:'Chery',JAC:'JAC',SUZUKI:'Suzuki',RAM:'RAM',YAMAHA:'Yamaha',IVECO:'Iveco',LR:'Land Rover',PORSCHE:'Porsche'};
+const CRLV_FIM=/\s(?:ESPECIE|TIPO|PLACA|CATEGORIA|COR|COMBUSTIVEL|ANO|CAPACIDADE|POTENCIA|PESO|MOTOR|CMT|EIXOS|LOTACAO|CARROCERIA|NOME|CPF|CNPJ|LOCAL|DATA|OBSERVACOES|CODIGO|RENAVAM|CHASSI|EXERCICIO|NUMERO|MARCA)\b.*$/;
+function crlvParse(raw){
+ const t=' '+String(raw||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ')+' ';const r={};
+ const near=(lab,re,w)=>{let m;const g=new RegExp(lab.source,'g');while((m=g.exec(t))){const s=t.slice(m.index+m[0].length,m.index+m[0].length+(w||160));const v=re.exec(s);if(v)return v[1]||v[0]}return null};
+ const PL=/\b([A-Z]{3}-?[0-9][A-Z0-9][0-9]{2})\b/;
+ const pl=near(/PLACA(?! ANTERIOR)/,PL)||(PL.exec(t)||[])[1];if(pl)r.placa=pl.replace('-','');
+ const rv=near(/RENAVAM/,/\b(\d{9,11})\b/);if(rv)r.renavam=rv.padStart(11,'0');
+ const VIN=/\b([A-HJ-NPR-Z0-9]{17})\b/;const ch=near(/CHASSI/,VIN)||[...t.matchAll(new RegExp(VIN.source,'g'))].map(m=>m[1]).find(x=>/[A-Z]/.test(x)&&/\d/.test(x));if(ch)r.chassi=ch;
+ let mm=near(/MARCA ?\/ ?MODELO(?: ?\/ ?VERSAO)?/,/\b((?:I ?\/ ?)?[A-Z][A-Z0-9.]{0,11} ?\/ ?[A-Z0-9][^]{1,50})/);
+ if(mm){mm=mm.replace(CRLV_FIM,'').trim();const p=mm.split('/').map(s=>s.trim()).filter(Boolean);if(p[0]==='I'){p.shift();if(p.length===1){const i=p[0].indexOf(' ');if(i>0)p.splice(0,1,p[0].slice(0,i),p[0].slice(i+1))}}
+  if(p.length>=2){const k=p[0];r.marca=CRLV_MARCAS[k]||k.charAt(0)+k.slice(1).toLowerCase();r.modelo=p.slice(1).join(' ').replace(/\s+/g,' ').trim()}}
+ const am=near(/ANO MODELO/,/\b((?:19|20)\d\d)\b/,60)||near(/ANO FABRICACAO/,/\b(?:19|20)\d\d\b\D{0,40}\b((?:19|20)\d\d)\b/,80)||near(/ANO FABRICACAO/,/\b((?:19|20)\d\d)\b/,60);if(am)r.ano=+am;
+ const ex=near(/EXERCICIO/,/\b(20\d\d)\b/,60);if(ex)r.licAno=+ex;
+ const CR=new RegExp('\\b('+CRLV_CORES.join('|')+')\\b');const cor=near(/COR PREDOMINANTE|COR\b/,CR,80)||(CR.exec(t)||[])[1];if(cor)r.cor=cor.charAt(0)+cor.slice(1).toLowerCase();
+ const cb=near(/COMBUSTIVEL/,/\b((?:ALCOOL|GASOLINA|ETANOL|DIESEL|ELETRICO|ELETRICA|HIBRIDO|GAS NATURAL|GNV)(?: ?\/ ?(?:ALCOOL|GASOLINA|ETANOL|DIESEL|ELETRICO|ELETRICA|GAS NATURAL|GNV))*)/,80);
+ if(cb){const el=/ELETRIC/.test(cb),q=/ALCOOL|GASOLINA|ETANOL|DIESEL|GAS/.test(cb);
+  if(/HIBRIDO/.test(cb)||(el&&q))r.tipo='hibrido';else if(el)r.tipo='eletrico';else r.tipo='combustao';
+  if(q)r.combustivel=/ALCOOL|ETANOL/.test(cb)&&/GASOLINA/.test(cb)?'Flex':/DIESEL/.test(cb)?'Diesel':/GAS NATURAL|GNV/.test(cb)?'GNV':/GASOLINA/.test(cb)?'Gasolina':'Etanol'}
+ return r}
+function crlvScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Não foi possível carregar o leitor de documentos'));document.head.appendChild(s)})}
+async function crlvOCR(img,st){st.textContent='Lendo a imagem do documento… na primeira vez pode levar até 1 minuto.';
+ if(!window.Tesseract)await crlvScript('https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js');
+ const w=await Tesseract.createWorker('por');try{const {data}=await w.recognize(img);return data.text||''}finally{w.terminate()}}
+async function crlvTexto(file,st){
+ if(file.type==='application/pdf'||/\.pdf$/i.test(file.name||'')){st.textContent='Lendo o PDF do documento…';
+  const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.worker.min.mjs';
+  const doc=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;let out='';
+  for(let p=1;p<=Math.min(doc.numPages,2);p++){const tc=await (await doc.getPage(p)).getTextContent();out+=tc.items.map(i=>(i.str||'')+(i.hasEOL?'\n':' ')).join('')+'\n'}
+  if(out.replace(/\s/g,'').length>60)return out;
+  const pg=await doc.getPage(1),vp=pg.getViewport({scale:2.5}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+  await pg.render({canvas:c,canvasContext:c.getContext('2d'),viewport:vp}).promise;return crlvOCR(c,st)}
+ return crlvOCR(file,st)}
+async function crlvLer(file,F,st){const nomes={placa:'placa',modelo:'modelo',ano:'ano',cor:'cor',renavam:'RENAVAM',chassi:'chassi',combustivel:'combustível'};
+ try{const r=crlvParse(await crlvTexto(file,st));if(r.tipo)F.set('tipo',r.tipo);
+  for(const k of ['placa','marca','modelo','ano','cor','renavam','chassi','combustivel','licAno'])if(r[k]!=null&&r[k]!=='')F.set(k,r[k]);
+  const ok=Object.keys(nomes).filter(k=>r[k]);
+  st.textContent=ok.length?`Preenchido pelo documento: ${ok.map(k=>nomes[k]).join(', ')}. Confira antes de salvar.`:'Não consegui ler os dados deste arquivo. Preencha os campos; o documento será guardado mesmo assim.'}
+ catch(e){st.textContent='Não consegui ler o documento automaticamente. Preencha os campos; o arquivo será guardado mesmo assim.'}}
 const vOpts=(filter)=>S.veiculos.filter(filter||(()=>true)).map(v=>[v.id,vName(v)]);
 const mOpts=()=>[['','— não informado —'],...S.motoristas.map(m=>[m.id,m.nome||'Motorista'])];
 
@@ -643,15 +685,16 @@ function tbl(rows,heads,fn,empty,right,act){if(!rows.length)return `<p class="mu
 function tripTable(L){return tbl(L,['Saída','Veículo','Motorista','KM saída → chegada','Rodado','Duração','GPS'],t=>[fDT(t.saida),esc(V(t.veiculoId)?.placa||'—'),esc(mName(t.motoristaId)),`<span class="num">${Math.round(num(t.kmSaida)).toLocaleString('pt-BR')} → ${t.kmChegada?Math.round(num(t.kmChegada)).toLocaleString('pt-BR'):'…'}</span>`,t.kmChegada?fkm(num(t.kmChegada)-num(t.kmSaida)):pill('ok','Em uso'),dur(t.saida,t.chegada),(t.rota||[]).length>1?pill('ok',routeKm(t.rota).toFixed(1).replace('.',',')+' km'):pill('n','sem rota')],'Nenhuma viagem registrada.',[4],'trip')}
 function fVeic(v){const n=!v;v=v||{tipo:'combustao',status:'Disponível',lavagemDias:15};
  openForm({title:n?'Novo veículo':'Editar veículo',values:v,del:n?null:async()=>{await col('veiculos').doc(v.id).delete();S.sel=null},
- fields:[{k:'placa',label:'Placa',req:1},{k:'tipo',label:'Motorização',type:'select',options:[['combustao','Combustão'],['eletrico','Elétrico'],['hibrido','Híbrido']]},{k:'marca',label:'Marca'},{k:'modelo',label:'Modelo',req:1},{k:'ano',label:'Ano',type:'number'},{k:'cor',label:'Cor'},
+ fields:[...(assets?[{k:'crlvArq',label:n?'Documento do carro (CRLV)':'Substituir documento do carro (CRLV)',type:'file',accept:'application/pdf,image/*',full:1,hint:'Escolha o PDF do CRLV digital (melhor opção) ou uma foto nítida. Os campos abaixo são preenchidos sozinhos.',onPick:crlvLer}]:[]),{k:'placa',label:'Placa',req:1},{k:'tipo',label:'Motorização',type:'select',options:[['combustao','Combustão'],['eletrico','Elétrico'],['hibrido','Híbrido']]},{k:'marca',label:'Marca'},{k:'modelo',label:'Modelo',req:1},{k:'ano',label:'Ano',type:'number'},{k:'cor',label:'Cor'},
  {k:'combustivel',label:'Combustível',type:'select',options:['Flex','Gasolina','Etanol','Diesel','GNV'],when:r=>r.tipo!=='eletrico'},{k:'kmAtual',label:'KM atual',type:'number'},{k:'renavam',label:'RENAVAM'},{k:'chassi',label:'Chassi'},{k:'status',label:'Situação',type:'select',options:['Disponível','Em manutenção','Reservado','Inativo']},
- {k:'ipvaVenc',label:'Próximo vencimento do IPVA',type:'date'},{k:'ipvaValor',label:'Valor do IPVA (R$)',type:'number',when:()=>fin()},{k:'licVenc',label:'Vencimento do licenciamento',type:'date'},{k:'licValor',label:'Valor do licenciamento (R$)',type:'number',when:()=>fin()},
+ {k:'ipvaVenc',label:'Próximo vencimento do IPVA',type:'date'},{k:'ipvaValor',label:'Valor do IPVA (R$)',type:'number',when:()=>fin()},{k:'licAno',label:'Exercício do licenciamento',type:'number'},{k:'licVenc',label:'Vencimento do licenciamento',type:'date'},{k:'licValor',label:'Valor do licenciamento (R$)',type:'number',when:()=>fin()},
  {k:'seguroVenc',label:'Vencimento do seguro',type:'date'},{k:'seguroValor',label:'Valor do seguro (R$)',type:'number',when:()=>fin()},{k:'seguradora',label:'Seguradora'},{k:'apolice',label:'Nº da apólice'},{k:'assistencia',label:'Telefone da assistência 24h',full:1},
  {k:'lavagemDias',label:'Lavar a cada (dias)',type:'number'},{k:'ultimaLavagem',label:'Última lavagem',type:'date'},
  {k:'autorizados',label:'Motoristas autorizados a usar',type:'checks',options:S.motoristas.map(m=>[m.id,m.nome||'Motorista']),empty:'Nenhum motorista cadastrado ainda. Eles aparecem aqui depois do primeiro acesso ao app.'}],
- onSubmit:async r=>{r.placa=r.placa.toUpperCase();if(S.veiculos.some(x=>x.placa===r.placa&&x.id!==v.id))return 'Já existe um veículo com esta placa.';
-  if(n){const ref=await col('veiculos').add({...r,plano:mkPlano(r.tipo,num(r.kmAtual)),criadoEm:new Date().toISOString()});S.sel=ref.id}
-  else{const u={...r};if(r.tipo!==v.tipo&&(r.tipo==='eletrico'||v.tipo==='eletrico'))u.plano=mkPlano(r.tipo,kmAtual(v));await col('veiculos').doc(v.id).update(u)}}})}
+ onSubmit:async r=>{const arq=r.crlvArq;delete r.crlvArq;if(arq&&arq.size>20*1024*1024)return 'Documento acima de 20 MB.';r.placa=r.placa.toUpperCase().replace(/[^A-Z0-9]/g,'');if(S.veiculos.some(x=>x.placa===r.placa&&x.id!==v.id))return 'Já existe um veículo com esta placa.';let id=v.id;
+  if(n){const ref=await col('veiculos').add({...r,plano:mkPlano(r.tipo,num(r.kmAtual)),criadoEm:new Date().toISOString()});id=ref.id;S.sel=ref.id}
+  else{const u={...r};if(r.tipo!==v.tipo&&(r.tipo==='eletrico'||v.tipo==='eletrico'))u.plano=mkPlano(r.tipo,kmAtual(v));await col('veiculos').doc(v.id).update(u)}
+  if(arq){try{const up=await assets.upload(arq);await col('veiculos').doc(id).update({docId:up.id,docTipo:up.contentType||arq.type,docNome:arq.name,docEm:today()})}catch(x){toast('Veículo salvo, mas o documento não foi enviado: '+errMsg(x),1)}}}})}
 function fCrlv(v){if(!assets)return toast('Somente gestores com permissão de edição podem anexar documentos',1);
  openForm({title:`CRLV · ${vName(v)}`,submit:'Salvar documento',note:'Anexe o CRLV digital (PDF ou foto). Ele fica visível para o motorista que estiver usando o veículo.',values:{licVenc:v.licVenc?plusYear(v.licVenc):'',licAno:new Date().getFullYear()},
  fields:[{k:'arq',label:'Arquivo do CRLV',type:'file',accept:'application/pdf,image/*',req:1},{k:'licAno',label:'Exercício',type:'number'},{k:'licVenc',label:'Próximo vencimento do licenciamento',type:'date'},{k:'licPagoValor',label:'Valor pago no licenciamento (R$)',type:'number',hint:'Se informado, entra nos custos',when:()=>fin()}],
