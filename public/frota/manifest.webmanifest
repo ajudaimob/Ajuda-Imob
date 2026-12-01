@@ -1,0 +1,10 @@
+{
+  "name": "SC Gestão de Veículos",
+  "short_name": "SC Frota",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f5",
+  "theme_color": "#00463c",
+  "lang": "pt-BR",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
