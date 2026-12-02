@@ -1,0 +1,10 @@
+{
+  "name": "Estacionamento · Ajuda Imob",
+  "short_name": "Estacionamento",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1f2327",
+  "theme_color": "#1f2327",
+  "lang": "pt-BR",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
