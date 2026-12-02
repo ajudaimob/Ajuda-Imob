@@ -1,7 +1,7 @@
 // Leitura automática da placa para o sistema do estacionamento.
 // Recebe a foto (JPEG em base64), confere se quem pede está logado com uma conta liberada
 // na tabela estac_acesso do Supabase e pede ao Claude (API da Anthropic) para ler a placa.
-// Variável obrigatória no projeto da Vercel: ANTHROPIC_API_KEY.
+// Variável obrigatória no projeto da Vercel (ajuda-imob-estacionamento): ANTHROPIC_API_KEY.
 
 const SB_URL = process.env.ESTAC_SUPABASE_URL || 'https://uzviabnetvygqdjrlpwn.supabase.co';
 const SB_KEY = process.env.ESTAC_SUPABASE_ANON_KEY || 'sb_publishable_JNgzdVfKCGozbcLaPADVDA_U_eafWUQ';
