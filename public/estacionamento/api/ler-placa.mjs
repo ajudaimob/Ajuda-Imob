@@ -13,7 +13,7 @@ const PROMPT =
   'placa: somente letras e números, maiúsculas, sem hífen; string vazia se não for possível ler com segurança. ' +
   'modelo: marca e modelo do veículo se reconhecível, senão vazio. cor: cor do veículo em português se visível, senão vazio.';
 
-module.exports = async function handler(req, res) {
+export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ erro: 'Método não permitido' });
 
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
@@ -71,4 +71,4 @@ module.exports = async function handler(req, res) {
   } catch (e) {
     return res.status(502).json({ erro: 'Falha na leitura.' });
   }
-};
+}

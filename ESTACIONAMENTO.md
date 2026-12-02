@@ -7,7 +7,7 @@ Publicado na Vercel como projeto próprio (igual ao Frota), com **Root Directory
 Arquivos:
 
 - `public/estacionamento/index.html` — o sistema (página própria, igual ao Frota)
-- `public/estacionamento/api/ler-placa.js` — leitura da placa pela foto (usa a API do Claude)
+- `public/estacionamento/api/ler-placa.mjs` — leitura da placa pela foto (usa a API do Claude)
 - `ESTACIONAMENTO_SUPABASE.sql` — tabelas do banco (separadas das do Frota)
 
 ## Como funciona o acesso
