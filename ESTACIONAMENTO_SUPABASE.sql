@@ -1,5 +1,5 @@
 -- =====================================================================
--- Estacionamento (ajudaimob.com.br/estacionamento) — tabelas no Supabase
+-- Estacionamento — tabelas no Supabase
 -- Rode este arquivo inteiro no SQL Editor do Supabase (projeto do Frota).
 -- Pode rodar mais de uma vez sem problema. Não mexe nas tabelas do Frota.
 -- =====================================================================

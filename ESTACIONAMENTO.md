@@ -1,11 +1,13 @@
-# Estacionamento — ajudaimob.com.br/estacionamento
+# Estacionamento
 
 Sistema de pátio para estacionamento e lavação: foto da placa com leitura automática, entrada com horário automático, saída com cálculo de diárias (R$ 25,00 por 24 h, ajustável), tabela de lavação, contagem de pátio dia a dia e fechamento do mês.
+
+Publicado na Vercel como projeto próprio (igual ao Frota), com **Root Directory = `public/estacionamento`**.
 
 Arquivos:
 
 - `public/estacionamento/index.html` — o sistema (página própria, igual ao Frota)
-- `api/ler-placa.ts` — leitura da placa pela foto (usa a API do Claude)
+- `public/estacionamento/api/ler-placa.js` — leitura da placa pela foto (usa a API do Claude)
 - `ESTACIONAMENTO_SUPABASE.sql` — tabelas do banco (separadas das do Frota)
 
 ## Como funciona o acesso
@@ -25,13 +27,13 @@ Ninguém precisa ter conta no Claude.
 
 ### 2. Leitura automática da placa (Vercel)
 1. Crie uma chave em https://console.anthropic.com (menu **API Keys**) e coloque créditos na conta.
-2. Na Vercel, projeto do AjudaImob → **Settings → Environment Variables** → adicione `ANTHROPIC_API_KEY` com a chave.
+2. Na Vercel, projeto do estacionamento → **Settings → Environment Variables** → adicione `ANTHROPIC_API_KEY` com a chave.
 3. Faça um novo deploy (ou publique este código, que já gera o deploy).
 
 Sem essa chave o sistema funciona normalmente; o atendente só precisa digitar a placa.
 
 ### 3. Primeiro acesso
-1. Abra `https://ajudaimob.com.br/estacionamento` no celular.
+1. Abra o endereço do projeto do estacionamento na Vercel no celular.
 2. Entre com o e-mail e a senha da conta do estacionamento.
 3. Crie o usuário master (nome + PIN).
 4. Aba **Lavação**: cadastre os tipos e valores.
