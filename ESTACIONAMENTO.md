@@ -12,10 +12,9 @@ Arquivos:
 
 ## Como funciona o acesso
 
-1. **Conta do estacionamento (uma vez por celular):** cada celular entra com o e-mail e a senha de uma conta do Supabase liberada para o estacionamento. Fica salvo no aparelho.
-2. **Atendente (todo turno):** cada funcionário toca no próprio nome e digita o PIN. O usuário **master** cadastra funcionários, preços, despesas e vê o fechamento.
+Cada pessoa tem o próprio login (usuário e senha do Supabase Auth). Funcionários entram só com o usuário (ex.: `gustavo`), que vira `gustavo@estacionamento.ajudaimob.com.br` por trás, sem precisar de e-mail de verdade. O **master** (André) cadastra funcionários, troca senhas e desativa em **Ajustes**. Só o master altera ajustes, usuários e tabela de lavação (garantido pelas regras do banco).
 
-Ninguém precisa ter conta no Claude.
+Arquivos extras: `public/estacionamento/api/usuarios.mjs` (cadastro de logins, precisa de `SUPABASE_SECRET_KEY` na Vercel) e `ESTACIONAMENTO_SUPABASE_2_LOGINS.sql`.
 
 ## Configuração (uma vez só)
 

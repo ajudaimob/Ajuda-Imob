@@ -152,26 +152,10 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <main>
 <section id="v-load" class="band"><div class="wrap"><h2>Carregando o sistema…</h2><p class="mute" id="loadMsg">Conectando ao banco de dados.</p></div></section>
 
-<section id="v-setup" class="band" hidden><div class="wrap narrow">
-  <h2>Configuração inicial</h2>
-  <p class="mute">Primeiro acesso: crie o usuário master. Ele cadastra os funcionários, a tabela de lavação e vê o fechamento do mês.</p>
-  <form id="fSetup" class="stackf">
-    <label>Nome do estacionamento<input id="suNome" required placeholder="Estacionamento Central"></label>
-    <label>Seu nome (master)<input id="suUser" required></label>
-    <div class="row2"><label>PIN (4 a 6 números)<input id="suPin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" required></label>
-    <label>Repita o PIN<input id="suPin2" type="password" inputmode="numeric" pattern="[0-9]{4,6}" required></label></div>
-    <button class="btn primary">Criar e entrar</button>
-  </form>
-</div></section>
-
-<section id="v-login" class="band" hidden><div class="wrap narrow">
-  <h2>Quem está no balcão?</h2>
-  <p class="mute">Toque no seu nome e digite o seu PIN.</p>
-  <div class="who-list" id="loginList"></div>
-  <form id="fLogin" class="stackf" hidden>
-    <label>PIN de <span id="lgName"></span><input id="lgPin" type="password" inputmode="numeric" autocomplete="off" required></label>
-    <button class="btn primary">Entrar</button>
-  </form>
+<section id="v-semacesso" class="band" hidden><div class="wrap narrow">
+  <h2>Usuário sem cadastro</h2>
+  <p class="mute">Você entrou, mas o seu usuário ainda não está cadastrado no estacionamento ou foi desativado. Fale com o master.</p>
+  <button class="btn" id="bSair2" type="button">Sair</button>
 </div></section>
 
 <section id="v-patio" hidden>
@@ -238,13 +222,13 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   </form>
   <div class="box users"><h3>Usuários</h3><div id="uList"></div></div>
   <form id="fUser" class="stackf box">
-    <h3>Novo usuário</h3>
-    <label>Nome<input id="nuNome" required></label>
-    <div class="row2"><label>PIN (4 a 6 números)<input id="nuPin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" required></label>
-    <label>Perfil<select id="nuPapel"><option value="func">Funcionário</option><option value="master">Master</option></select></label></div>
-    <button class="btn primary">Cadastrar usuário</button>
+    <h3>Novo funcionário</h3>
+    <label>Nome<input id="nuNome" required placeholder="Ex.: Gustavo"></label>
+    <div class="row2"><label>Usuário para entrar<input id="nuUser" required autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="gustavo"></label>
+    <label>Senha inicial (mín. 8)<input id="nuSenha" type="text" minlength="8" required autocomplete="off"></label></div>
+    <p class="small mute" style="margin:0">O funcionário entra com esse usuário e essa senha. Não precisa ter e-mail. Depois ele pode trocar a senha no botão "Senha", no topo.</p>
+    <button class="btn primary">Cadastrar funcionário</button>
   </form>
-  <div class="box"><h3>Este aparelho</h3><p class="small mute" id="contaEmail"></p><button class="btn" id="bDesc" type="button">Desconectar este aparelho</button></div>
 </div></section>
 </main>
 <div class="modal" id="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -275,6 +259,7 @@ window.ESTAC_CONFIG = {
 (function () {
   'use strict';
   const TABELA = 'estac_docs';
+  const DOMINIO = 'estacionamento.ajudaimob.com.br';
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let sb = null, sessao = null, resolverPronto;
   const pronto = new Promise(r => (resolverPronto = r));
@@ -289,20 +274,21 @@ window.ESTAC_CONFIG = {
   const fecharTela = () => document.getElementById('auth')?.remove();
   function msgErro(e) {
     const m = String(e?.message || e || '');
-    if (/invalid login|invalid credentials/i.test(m)) return 'E-mail ou senha incorretos.';
-    if (/email not confirmed/i.test(m)) return 'Este e-mail ainda não foi confirmado no Supabase.';
+    if (/invalid login|invalid credentials/i.test(m)) return 'Usuário ou senha incorretos.';
+    if (/email not confirmed/i.test(m)) return 'Este usuário ainda não foi liberado.';
+    if (/password should be at least|weak/i.test(m)) return 'A senha precisa ter pelo menos 8 caracteres.';
     if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Aguarde alguns minutos.';
     return m || 'Não foi possível entrar. Tente de novo.';
   }
   function telaLogin() {
-    const el = tela(`<h2>Conectar este aparelho</h2><p class="mute small" style="margin:0 0 16px">Use o e-mail e a senha da conta do estacionamento. Isso é feito uma vez por celular; depois cada atendente entra com o próprio PIN.</p>
-      <form id="fConta" novalidate><label>E-mail<input type="email" name="email" autocomplete="username" required></label>
+    const el = tela(`<h2>Entrar</h2><p class="mute small" style="margin:0 0 16px">Use o seu usuário e a sua senha. O celular fica conectado até você tocar em Sair.</p>
+      <form id="fConta" novalidate><label>Usuário<input type="text" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label>Senha<input type="password" name="senha" autocomplete="current-password" required></label>
       <p class="err" hidden></p><button class="btn primary">Conectar</button></form>`);
     const f = el.querySelector('#fConta'), er = f.querySelector('.err');
     f.addEventListener('submit', async e => {
       e.preventDefault(); er.hidden = true; const b = f.querySelector('.btn'); b.disabled = true;
-      const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.senha.value });
+      const u = f.email.value.trim().toLowerCase(); const { error } = await sb.auth.signInWithPassword({ email: u.includes('@') ? u : u + '@' + DOMINIO, password: f.senha.value });
       b.disabled = false; if (error) { er.textContent = msgErro(error); er.hidden = false; }
     });
   }
@@ -379,7 +365,7 @@ window.ESTAC_CONFIG = {
   /* ---------- leitura da placa (servidor do AjudaImob, rota /api/ler-placa) ---------- */
   const blobB64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(b); });
   async function lerPlaca(imagem) {
-    const r = await fetch('/api/ler-placa', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + sessao.access_token }, body: JSON.stringify({ imagem: await blobB64(imagem) }) });
+    const r = await fetch('/api/ler-placa', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (await window.EstacConta.token()) }, body: JSON.stringify({ imagem: await blobB64(imagem) }) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 429) throw { code: 'rate_limited', message: 'Muitas leituras' };
     if (!r.ok) throw { code: 'unavailable', message: j.erro || 'Falha na leitura' };
@@ -389,7 +375,14 @@ window.ESTAC_CONFIG = {
   sample.json = async (prompt, opts = {}) => { const img = (opts.images || [])[0]; if (!img) throw { code: 'invalid_argument', message: 'Envie uma imagem.' }; return lerPlaca(img); };
   sample.limits = async () => ({ images: true });
 
-  window.EstacConta = { sair: async () => { await sb.auth.signOut(); location.reload(); }, email: () => sessao?.user?.email || '' };
+  window.EstacConta = {
+    sair: async () => { try { await sb.auth.signOut(); } catch (e) {} location.reload(); },
+    email: () => sessao?.user?.email || '',
+    uid: () => sessao?.user?.id || null,
+    atualizar: () => { for (const l of ouvintes) l.agendar(); },
+    token: async () => { const { data } = await sb.auth.getSession(); return data.session?.access_token || sessao?.access_token || ''; },
+    async trocarSenha(p) { const { error } = await sb.auth.updateUser({ password: p }); if (error) throw { code: 'api', message: msgErro(error) }; }
+  };
 
   /* ---------- início ---------- */
   async function iniciar() {
@@ -401,7 +394,7 @@ window.ESTAC_CONFIG = {
       sessao = s; if (entrou) return;
       const { data, error } = await sb.from('estac_acesso').select('email').limit(1);
       if (error || !data || !data.length) {
-        tela(`<h2>Acesso não liberado</h2><p class="mute">A conta ${esc(s.user.email)} não está liberada para o sistema do estacionamento.</p><button class="btn" id="sairX">Usar outra conta</button>`);
+        tela(`<h2>Acesso não liberado</h2><p class="mute">O usuário ${esc(String(s.user.email).replace('@' + DOMINIO, ''))} não tem acesso ao sistema do estacionamento ou foi desativado. Fale com o master.</p><button class="btn" id="sairX">Entrar com outro usuário</button>`);
         document.getElementById('sairX').onclick = () => window.EstacConta.sair(); return;
       }
       entrou = true; fecharTela();
@@ -458,23 +451,20 @@ const calcDiarias=(ent,sai)=>{const t=Math.max(0,sai-ent-(num(S.cfg.tolerancia)*
 
 let tt;
 function toast(msg,err){const t=$('#toast');t.textContent=msg;t.className=err?'err':'';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
-function errTxt(e){const c=e?.code;if(c==='invalid_argument')return'Sem permissão para gravar com esta conta.';if(c==='quota_exceeded')return'Limite do banco de dados atingido.';if(c==='resource_exhausted')return'Muitas operações seguidas. Aguarde alguns segundos.';return'Não foi possível salvar. Verifique a internet e tente de novo.'}
+function errTxt(e){const c=e?.code;if(c==='api')return e.message;if(c==='invalid_argument')return'Sem permissão para gravar com esta conta.';if(c==='quota_exceeded')return'Limite do banco de dados atingido.';if(c==='resource_exhausted')return'Muitas operações seguidas. Aguarde alguns segundos.';return'Não foi possível salvar. Verifique a internet e tente de novo.'}
 function openModal(html){$('#sheet').innerHTML=html;$('#sheet').onclick=null;$('#sheet').oninput=null;$('#modal').hidden=false;const f=$('#sheet').querySelector('input,select,button');f&&f.focus()}
 function closeModal(){$('#modal').hidden=true;$('#sheet').innerHTML=''}
 function ask(msg,ok='Confirmar'){return new Promise(res=>{openModal(`<p class="q">${esc(msg)}</p><div class="acts"><button class="btn" data-a="n">Cancelar</button><button class="btn primary" data-a="y">${esc(ok)}</button></div>`);$('#sheet').onclick=e=>{const a=e.target.closest('[data-a]');if(!a)return;closeModal();res(a.dataset.a==='y')}})}
 async function busy(btn,fn){if(btn)btn.disabled=true;try{return await fn()}catch(e){toast(errTxt(e),true)}finally{if(btn)btn.disabled=false}}
-async function hash(id,pin){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id+':'+pin));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 
 /* ---------- rotas ---------- */
 function show(v){$$('main>section').forEach(s=>s.hidden=s.id!=='v-'+v)}
 function route(){
   $('#bName').textContent=S.cfg.nome||'Estacionamento';
   if(!S.usersLoaded){show('load');return}
-  const ativos=S.users.filter(u=>u.ativo!==false);
-  if(!S.users.length){$('#tabs').hidden=true;$('#who').innerHTML='';show('setup');return}
-  if(S.me){const u=S.users.find(x=>x.id===S.me.id);if(!u||u.ativo===false){S.me=null;store.set('est_me',null)}else S.me=u}
-  if(!S.me){$('#tabs').hidden=true;$('#who').innerHTML='';renderLogin(ativos);show('login');return}
-  $('#who').innerHTML=`<span>${esc(S.me.nome)} · ${isMaster()?'Master':'Funcionário'}</span><button class="btn" id="bOut">Sair</button>`;
+  const u=S.users.find(x=>x.id===S.uid);S.me=u&&u.ativo!==false?u:null;
+  if(!S.me){$('#tabs').hidden=true;$('#who').innerHTML='';show('semacesso');return}
+  $('#who').innerHTML=`<span>${esc(S.me.nome)} · ${isMaster()?'Master':'Funcionário'}</span><button class="btn" id="bSenha">Senha</button><button class="btn" id="bOut">Sair</button>`;
   $('#tabs').hidden=false;
   $$('#tabs button').forEach(b=>{b.hidden=b.dataset.m&&!isMaster();b.classList.toggle('on',b.dataset.tab===S.tab)});
   if(!isMaster()&&(S.tab==='fech'||S.tab==='aj'))S.tab='patio';
@@ -487,20 +477,19 @@ function renderTab(){
   if(S.tab==='mov'||S.tab==='fech'){$$('.mPick').forEach(i=>i.value=S.repMonth);if(!S.rep||S.rep.k!==S.repMonth)loadMonth();else renderRep()}
 }
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.tab;$$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));show(S.tab);renderTab();window.scrollTo(0,0)};
-$('#who').onclick=e=>{if(e.target.id==='bOut'){S.me=null;store.set('est_me',null);S.pick=null;route()}};
+$('#who').onclick=e=>{if(e.target.id==='bOut')window.EstacConta.sair();if(e.target.id==='bSenha')trocarMinhaSenha()};
 
-/* ---------- setup e login ---------- */
-async function createUser(nome,pin,papel){const ref=S.db.collection('usuarios').doc();await ref.set({nome,papel,ativo:true,pin:await hash(ref.id,pin),criado:Date.now()});return ref.id}
-$('#fSetup').onsubmit=e=>{e.preventDefault();const p=$('#suPin').value;if(p!==$('#suPin2').value)return toast('Os PINs não conferem',true);
-  busy(e.submitter,async()=>{const nome=$('#suNome').value.trim();await S.db.doc('config/geral').set({...S.cfg,nome});const id=await createUser($('#suUser').value.trim(),p,'master');S.me={id};store.set('est_me',id);toast('Sistema configurado')})};
-function renderLogin(list){
-  $('#loginList').innerHTML=list.sort((a,b)=>a.nome.localeCompare(b.nome)).map(u=>`<button class="btn${S.pick===u.id?' on':''}" data-id="${esc(u.id)}">${esc(u.nome)}</button>`).join('');
-  $('#fLogin').hidden=!S.pick;
+/* ---------- conta e usuários (servidor) ---------- */
+async function api(acao,dados){
+  const r=await fetch('/api/usuarios',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+(await window.EstacConta.token())},body:JSON.stringify({acao,...dados})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw{code:'api',message:j.erro||'Não foi possível concluir.'};window.EstacConta.atualizar();return j}
+function trocarMinhaSenha(){
+  openModal(`<h3>Trocar minha senha</h3><form id="fMs" class="stackf"><label>Nova senha (mín. 8)<input id="ms1" type="password" minlength="8" required autocomplete="new-password"></label><label>Repita a senha<input id="ms2" type="password" minlength="8" required autocomplete="new-password"></label><div class="acts"><button type="button" class="btn" data-a="x">Cancelar</button><button class="btn primary">Salvar senha</button></div></form>`);
+  $('#sheet').onclick=ev=>{if(ev.target.closest('[data-a=x]'))closeModal()};
+  $('#fMs').onsubmit=ev=>{ev.preventDefault();if($('#ms1').value!==$('#ms2').value)return toast('As senhas não são iguais',true);
+    busy(ev.submitter,async()=>{await window.EstacConta.trocarSenha($('#ms1').value);closeModal();toast('Senha alterada')})};
 }
-$('#loginList').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.pick=b.dataset.id;const u=S.users.find(x=>x.id===S.pick);$('#lgName').textContent=u?.nome||'';renderLogin(S.users.filter(u=>u.ativo!==false));$('#lgPin').value='';$('#lgPin').focus()};
-$('#fLogin').onsubmit=async e=>{e.preventDefault();const u=S.users.find(x=>x.id===S.pick);if(!u)return;
-  if(await hash(u.id,$('#lgPin').value)!==u.pin){toast('PIN incorreto',true);$('#lgPin').select();return}
-  S.me=u;store.set('est_me',u.id);S.pick=null;$('#lgPin').value='';S.tab='patio';route()};
+$('#bSair2').onclick=()=>window.EstacConta.sair();
 
 /* ---------- pátio ---------- */
 function lavOptions(sel,fallback){let o='<option value="">Sem lavação</option>'+S.lav.map(l=>`<option value="${esc(l.id)}"${l.id===sel?' selected':''}>${esc(l.nome)} — ${brl(l.valor)}</option>`).join('');
@@ -697,21 +686,17 @@ $('#bCopy').onclick=async()=>{if(!S.rep)return;const s=stats(),L=[`Fechamento ${
 /* ---------- ajustes ---------- */
 function renderAj(){
   $('#ajPerm').hidden=S.canEdit!==false;
-  $('#contaEmail').textContent=window.EstacConta?'Conectado com a conta '+window.EstacConta.email()+'.':'';
   if(!$('#fCfg').contains(document.activeElement)){$('#cNome').value=S.cfg.nome||'';$('#cDiaria').value=num(S.cfg.diaria);$('#cTol').value=num(S.cfg.tolerancia);$('#cVagas').value=num(S.cfg.vagas)}
   const us=S.users.slice().sort((a,b)=>(a.papel==='master'?0:1)-(b.papel==='master'?0:1)||a.nome.localeCompare(b.nome));
-  $('#uList').innerHTML=us.map(u=>`<div class="lrow" data-id="${esc(u.id)}"><div><strong>${esc(u.nome)}</strong><div class="small mute">${u.papel==='master'?'Master':'Funcionário'}${u.ativo===false?' · desativado':''}${u.id===S.me.id?' · você':''}</div></div><div class="ubtns"><button class="btn sm" data-a="pin">Trocar PIN</button>${u.id!==S.me.id?`<button class="btn sm" data-a="papel">${u.papel==='master'?'Tornar funcionário':'Tornar master'}</button><button class="btn sm ghost${u.ativo===false?'':' danger'}" data-a="ativo">${u.ativo===false?'Reativar':'Desativar'}</button>`:''}</div></div>`).join('');
+  $('#uList').innerHTML=us.map(u=>`<div class="lrow" data-id="${esc(u.id)}"><div><strong>${esc(u.nome)}</strong><div class="small mute">${u.papel==='master'?'Master':'Funcionário'} · usuário: ${esc(u.login||'')}${u.ativo===false?' · desativado':''}${u.id===S.me.id?' · você':''}</div></div><div class="ubtns">${u.id!==S.me.id?`<button class="btn sm" data-a="senha">Nova senha</button><button class="btn sm ghost${u.ativo===false?'':' danger'}" data-a="ativo">${u.ativo===false?'Reativar':'Desativar'}</button>`:''}</div></div>`).join('');
 }
-$('#bDesc').onclick=async()=>{if(await ask('Desconectar este aparelho? Para usar de novo será preciso entrar com o e-mail e a senha da conta do estacionamento.','Desconectar'))window.EstacConta?.sair()};
 $('#fCfg').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{await S.db.doc('config/geral').set({nome:$('#cNome').value.trim()||'Estacionamento',diaria:num($('#cDiaria').value),tolerancia:Math.max(0,Math.round(num($('#cTol').value))),vagas:Math.max(0,Math.round(num($('#cVagas').value)))});document.activeElement.blur();toast('Ajustes salvos')})};
-$('#fUser').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{await createUser($('#nuNome').value.trim(),$('#nuPin').value,$('#nuPapel').value);$('#fUser').reset();toast('Usuário cadastrado')})};
-$('#uList').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-id]').dataset.id,u=S.users.find(x=>x.id===id),ref=S.db.doc('usuarios/'+id);if(!u)return;
-  const masters=S.users.filter(x=>x.papel==='master'&&x.ativo!==false).length;
-  if(b.dataset.a==='pin'){openModal(`<h3>Novo PIN de ${esc(u.nome)}</h3><form id="fPin" class="stackf"><label>PIN (4 a 6 números)<input id="npPin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" required></label><div class="acts"><button type="button" class="btn" data-a="x">Cancelar</button><button class="btn primary">Salvar PIN</button></div></form>`);
+$('#fUser').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{const r=await api('criar',{nome:$('#nuNome').value.trim(),usuario:$('#nuUser').value.trim(),senha:$('#nuSenha').value});$('#fUser').reset();toast(r.aviso||'Funcionário cadastrado')})};
+$('#uList').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-id]').dataset.id,u=S.users.find(x=>x.id===id);if(!u)return;
+  if(b.dataset.a==='senha'){openModal(`<h3>Nova senha de ${esc(u.nome)}</h3><form id="fNs" class="stackf"><label>Nova senha (mín. 8)<input id="nsS" type="text" minlength="8" required autocomplete="off"></label><p class="small mute" style="margin:0">Passe a senha nova para ${esc(u.nome)}. O usuário continua o mesmo: ${esc(u.login||'')}.</p><div class="acts"><button type="button" class="btn" data-a="x">Cancelar</button><button class="btn primary">Salvar senha</button></div></form>`);
     $('#sheet').onclick=ev=>{if(ev.target.closest('[data-a=x]'))closeModal()};
-    $('#fPin').onsubmit=ev=>{ev.preventDefault();busy(ev.submitter,async()=>{await ref.update({pin:await hash(id,$('#npPin').value)});closeModal();toast('PIN alterado')})};return}
-  if(b.dataset.a==='papel'){if(u.papel==='master'&&masters<=1)return toast('Precisa existir pelo menos um master',true);busy(b,()=>ref.update({papel:u.papel==='master'?'func':'master'}))}
-  if(b.dataset.a==='ativo'){if(u.ativo!==false&&u.papel==='master'&&masters<=1)return toast('Precisa existir pelo menos um master ativo',true);busy(b,()=>ref.update({ativo:u.ativo===false}))}
+    $('#fNs').onsubmit=ev=>{ev.preventDefault();busy(ev.submitter,async()=>{await api('senha',{id,senha:$('#nsS').value});closeModal();toast('Senha alterada')})};return}
+  if(b.dataset.a==='ativo'){if(u.ativo!==false&&!await ask(`Desativar ${u.nome}? Ele não vai mais conseguir entrar no sistema.`,'Desativar'))return;busy(b,()=>api('ativo',{id,ativo:u.ativo===false}))}
 };
 
 /* ---------- dados ao vivo ---------- */
@@ -734,7 +719,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden
   if(!db){clearTimeout(timer);$('#loadMsg').textContent='Não foi possível conectar ao banco de dados.';return}
   S.db=db;
   claude.use('user').then(async u=>{S.user=u;if(u){try{S.canEdit=await u.canEdit()}catch(e){}}if(S.tab==='aj')renderAj()});
-  S.me=store.get('est_me')?{id:store.get('est_me')}:null;
+  S.uid=window.EstacConta?window.EstacConta.uid():null;
   db.doc('config/geral').onSnapshot(s=>{if(s.exists)Object.assign(S.cfg,s.data());S.cfgLoaded=true;$('#bName').textContent=S.cfg.nome||'Estacionamento';if(S.me&&S.usersLoaded){renderHero();if(S.tab==='aj')renderAj()}},()=>{});
   db.collection('usuarios').onSnapshot(q=>{clearTimeout(timer);S.users=q.docs.map(d=>({id:d.id,...d.data()}));S.usersLoaded=true;route()},e=>{clearTimeout(timer);$('#loadMsg').textContent='Não foi possível ler os usuários. '+errTxt(e)});
   db.collection('lavagens').onSnapshot(q=>{S.lav=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>num(a.valor)-num(b.valor));renderLavSelect();if(S.tab==='lav')renderLav()},()=>{});
