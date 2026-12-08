@@ -139,10 +139,6 @@ async function entrar(){
   try{await carregar()}catch(e){$('#main').innerHTML='<div class="msg"><h2>Não foi possível carregar</h2><p>Atualize a página.</p></div>'}
 }
 
-async function apiUsuarios(body){const {data:{session}}=await sb.auth.getSession();
-  const r=await fetch('/api/usuarios',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify(body)});
-  let j={};try{j=await r.json()}catch(e){}if(!r.ok||j.erro){flash(j.erro||'Erro no servidor');throw new Error(j.erro)}return j}
-
 // ---------- telas ----------
 function extratoHTML(c,L,ro){
   const {rows,tot,prox}=calc(c,L,ate);
@@ -273,7 +269,7 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('button')
   if(t.id==='fCancel'){edit=null;render();return}
   if(t.dataset.ued){editU={...usuarios[+t.dataset.ued]};render();$('#ucard').scrollIntoView({behavior:'smooth'});return}
   if(t.id==='uCancel'){editU=null;render();return}
-  if(t.dataset.urm){if(t.dataset.ok){await apiUsuarios({acao:'excluir',email:usuarios[+t.dataset.urm].email});await carregar();flash('Usuário excluído')}else{t.dataset.ok=1;t.textContent='Confirmar exclusão?'}return}
+  if(t.dataset.urm){if(t.dataset.ok){ok(await sb.rpc('contas_excluir_login',{p_email:usuarios[+t.dataset.urm].email}));await carregar();flash('Usuário excluído')}else{t.dataset.ok=1;t.textContent='Confirmar exclusão?'}return}
   }catch(e){console.error(e)}
 });
 document.addEventListener('change',ev=>{const id=ev.target.id;
@@ -295,8 +291,12 @@ document.addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.tar
       ok(await sb.from('contas_contas').update({nome:$('#cNome').value.trim().slice(0,80)||'Sem nome',taxa}).eq('id',+sel));await carregar();flash('Conta salva')}
     if(f.id==='fuser'){const papel=editU&&editU.email===EU.email?'master':$('#uPapel').value,cs=[...document.querySelectorAll('.uC:checked')].map(x=>+x.value),nome=$('#uNome').value.trim(),senha=$('#uPass').value;
       if(senha&&senha.length<8){flash('A senha precisa ter pelo menos 8 caracteres');return}
-      if(editU){ok(await sb.from('contas_usuarios').update({nome,papel,contas:cs}).eq('email',editU.email));if(senha)await apiUsuarios({acao:'senha',email:editU.email,senha})}
-      else await apiUsuarios({acao:'criar',nome,usuario:$('#uUser').value,senha,papel,contas:cs});
+      if(editU){ok(await sb.from('contas_usuarios').update({nome,papel,contas:cs}).eq('email',editU.email));
+        if(senha){if(!editU.email.endsWith('@'+DOMINIO)){flash('Esse login é usado em outros sistemas; a própria pessoa troca a senha em "Minha senha".');return}ok(await sb.rpc('contas_salvar_login',{p_usuario:editU.email.split('@')[0],p_senha:senha}))}}
+      else{const u=$('#uUser').value.trim().toLowerCase();if(!nome){flash('Informe o nome');return}
+        if(usuarios.some(x=>x.email===u+'@'+DOMINIO)){flash('Esse usuário já existe');return}
+        const email=ok(await sb.rpc('contas_salvar_login',{p_usuario:u,p_senha:senha}));
+        ok(await sb.from('contas_usuarios').insert({email,nome,papel,contas:cs,ativo:true}))}
       editU=null;await carregar();flash('Usuário salvo')}
     if(f.id==='fsenha'){if($('#sNova').value!==$('#sNova2').value){flash('As senhas novas não conferem');return}
       const chk=await sb.auth.signInWithPassword({email:EU.email,password:$('#sAtual').value});if(chk.error){flash('Senha atual incorreta');return}

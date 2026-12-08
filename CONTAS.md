@@ -7,7 +7,7 @@ Publicado na Vercel como projeto próprio (igual ao Frota e ao Estacionamento), 
 Arquivos:
 
 - `public/contas/index.html` — o sistema
-- `public/contas/api/usuarios.mjs` — cadastro de logins (precisa de `SUPABASE_SECRET_KEY` na Vercel)
+- Cadastro de logins: funções `contas_salvar_login` e `contas_excluir_login` no banco (só o master usa; não precisa de chave secreta na Vercel)
 - `CONTAS_SUPABASE.sql` — tabelas `contas_*` e regras de acesso (mesmo projeto do Supabase do Frota)
 
 ## Acesso
