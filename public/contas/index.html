@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Ajuste de contas André e Maristela</title>
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3eee9);--mut:light-dark(#666,#a89f98);--line:light-dark(#e4e1de,#2e2622);--soft:light-dark(#f6f4f2,#1c1512);--acc:#ff4a1c;--acc2:light-dark(#c8320e,#ff7a55);--ok:light-dark(#0a7a45,#4fd394)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Sofia Sans Condensed",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--soft);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.lnk{border:0;background:none;padding:0 8px;color:var(--acc2);min-height:36px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left}th{font-size:13px;color:var(--mut);font-weight:600}
+.hide{display:none!important}.neg{color:var(--acc2)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px max(4vw,16px);border-bottom:3px solid var(--ink)}
+.top h1{font-size:clamp(22px,3.4vw,30px)}.top h1 b{color:var(--acc)}
+.badge{font-size:14px;padding:6px 12px;border-radius:99px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}.badge.m{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.auth{max-width:420px;margin:8vh auto;padding:0 16px}.auth h2{font-size:40px;margin-bottom:6px}.auth form{display:grid;gap:12px;margin-top:16px}
+.erro{color:var(--acc2);margin:0}
+.note{font-size:14px;color:var(--mut);margin:8px 0 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+
+.wrap{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1400px;margin:0 auto}
+.side{border-right:1px solid var(--line);padding:20px 16px;display:grid;gap:10px;align-content:start}.side h3{font-size:20px}
+.tot{background:var(--ink);color:var(--bg);border-radius:10px;padding:14px 16px;margin-bottom:6px}
+.tot span{font-size:14px;opacity:.75;display:block}.tot .big{font-size:clamp(22px,1.9vw,27px);display:block;color:var(--acc);white-space:nowrap}.tot small{display:block;font-size:13px;opacity:.75;margin-top:6px}
+.acc{display:block;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}.acc small{display:block;color:var(--mut)}
+.acc.on{border-color:var(--acc);box-shadow:inset 4px 0 0 var(--acc)}
+.main{padding:24px max(3vw,16px) 64px;display:grid;gap:28px;align-content:start}
+.msg{padding:48px 8px;max-width:560px}.msg h2{font-size:38px;margin-bottom:12px}
+.hd{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}.hd h2{font-size:clamp(34px,5vw,52px)}.hd p{margin:6px 0 0;color:var(--mut)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:20px;align-items:stretch}
+.tiles{display:grid;gap:10px}.tile{border-top:2px solid var(--ink);padding:8px 0}.tile span{font-size:14px;color:var(--mut)}.tile .big{font-size:clamp(28px,3.4vw,40px);display:block;white-space:nowrap}.tile.s .big{color:var(--acc)}
+.fig{position:relative;min-height:300px;background:var(--soft);border-radius:10px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.card{border:1px solid var(--line);border-radius:10px;padding:18px}.card h3{font-size:24px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.tag{font-size:13px;padding:2px 8px;border-radius:99px;white-space:nowrap}.tag.e{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}.tag.a{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc2)}
+tfoot td{font-weight:600;border-top:2px solid var(--ink)}
+.chk{display:flex;gap:6px;align-items:center;color:var(--ink);font-size:16px;min-height:44px}.chk input{width:20px;min-height:0}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}.side{border-right:0;border-bottom:1px solid var(--line)}.hero{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.tiles{grid-template-columns:1fr}.tile .big{font-size:30px}.tot .big{font-size:30px}}
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
+<script>
+// Conexão com o banco (Supabase, mesmo projeto do Frota). A chave pública pode ficar aqui: a segurança vem das regras do banco (RLS).
+window.CONTAS_CONFIG={url:'https://uzviabnetvygqdjrlpwn.supabase.co',anonKey:'sb_publishable_JNgzdVfKCGozbcLaPADVDA_U_eafWUQ'};
+</script>
+</head><body>
+<header class="top"><h1>Ajuste de contas <b>André e Maristela</b></h1><div class="row hide" id="topo"><span class="badge" id="who"></span><button id="sair">Sair</button></div></header>
+<div class="auth hide" id="login"><h2>Entrar</h2><p style="color:var(--mut)">Acesso restrito ao ajuste de contas.</p>
+<form id="flogin"><label>Usuário<input name="usuario" required autocomplete="username" autocapitalize="none"></label>
+<label>Senha<input name="senha" type="password" required autocomplete="current-password"></label>
+<p class="erro" id="lErro"></p><button class="pri" id="lBtn">Entrar</button></form>
+<p class="note">Esqueceu a senha? Peça ao administrador uma nova.</p></div>
+<div class="wrap hide" id="app">
+<aside class="side">
+  <div class="tot" id="totBox"></div>
+  <h3>Contas</h3><div id="accList"></div>
+  <button class="pri hide" id="btnNova">+ Nova conta</button>
+  <button class="acc hide" id="btnUsers" style="margin-top:14px">Usuários e senhas<small>Quem acessa o sistema</small></button>
+  <button class="acc" id="btnSenha">Minha senha<small>Trocar a sua senha</small></button>
+</aside>
+<main class="main" id="main"><div class="msg"><h2>Carregando…</h2></div></main>
+</div>
+<div class="msg hide" id="semAcesso" style="margin:0 auto"><h2>Sem acesso</h2><p>Este login não está liberado no ajuste de contas. Peça ao administrador.</p></div>
+<script>
+"use strict";
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const R=v=>brl.format(v||0);
+const r2=v=>Math.round(v*100)/100;
+const parseNum=s=>{s=String(s).trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:NaN};
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const nextM=m=>{let[y,mo]=m.split('-').map(Number);mo++;if(mo>12){mo=1;y++}return y+'-'+String(mo).padStart(2,'0')};
+const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const fm=m=>MES[+m.slice(5,7)-1]+'/'+m.slice(0,4);
+const fd=d=>d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+// ---- cálculo: cada entrada rende juros simples a cada aniversário mensal (de 30 em 30 dias) ----
+// sempre sobre o valor ORIGINAL da entrada; juros só são lançados quando a data chega (até "ate")
+const pad=n=>String(n).padStart(2,'0');
+function addM(d,k){const[y,m,dd]=d.split('-').map(Number);const t=m-1+k,yy=y+Math.floor(t/12),mm=t%12,last=new Date(yy,mm+1,0).getDate();return yy+'-'+pad(mm+1)+'-'+pad(Math.min(dd,last))}
+function calc(conta,lancs,ate){
+  const tx=+conta.taxa||0;ate=ate||hoje();
+  const L=lancs.filter(l=>/^\d{4}-\d{2}-\d{2}$/.test(l.data)).sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);
+  const ev={},E=d=>ev[d]||(ev[d]={d,e:0,j:0,a:0,de:[],dj:0,da:[]}),nx=[];
+  for(const l of L){if(l.data>ate)continue;
+    if(l.tipo==='entrada'){const x=E(l.data);x.e+=l.valor;x.de.push(l.descricao||'Entrada');const jv=Math.round(l.valor*tx)/100;
+      for(let k=1;k<=1200;k++){const dt=addM(l.data,k);if(dt>ate){nx.push([dt,jv]);break}const y=E(dt);y.j=r2(y.j+jv);y.dj++}}
+    else{const x=E(l.data);x.a+=l.valor;x.da.push((l.descricao||'Abatimento')+(l.forma?' · '+l.forma:''))}}
+  let prox=null;if(nx.length){const d=nx.map(n=>n[0]).sort()[0];prox={d,v:r2(nx.filter(n=>n[0]===d).reduce((s,n)=>s+n[1],0))}}
+  let eAc=0,aAc=0,jAc=0;const rows=Object.values(ev).sort((a,b)=>a.d<b.d?-1:1).map(r=>{eAc=r2(eAc+r.e);aAc=r2(aAc+r.a);jAc=r2(jAc+r.j);return{...r,base:eAc,jAc,saldo:r2(eAc+jAc-aAc)}});
+  return{rows,L,prox,tot:{e:eAc,j:jAc,a:aAc,s:r2(eAc+jAc-aAc)}};
+}
+
+
+
+const DOMINIO='contas.ajudaimob.com.br';
+const cfg=window.CONTAS_CONFIG;
+const sb=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'contas-auth'}});
+let MASTER=false,EU=null,contas={},lancs={},usuarios=[],sel=null,view='conta',ate=hoje(),edit=null,editU=null;
+function flash(t){const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:8px;z-index:9;max-width:90vw';document.body.append(d);setTimeout(()=>d.remove(),4500)}
+const lancsDe=cid=>Object.values(lancs).filter(l=>l.contaId===cid);
+const ordem=()=>Object.keys(contas).sort((a,b)=>contas[a].nome.localeCompare(contas[b].nome));
+const show=id=>{for(const x of ['login','app','semAcesso'])$('#'+x).classList.toggle('hide',x!==id);$('#topo').classList.toggle('hide',id==='login')};
+const ok=r=>{if(r.error){flash('Não foi possível salvar: '+(r.error.message||'erro'));throw r.error}return r.data};
+
+async function carregar(){
+  const [c,l,u]=await Promise.all([sb.from('contas_contas').select('id,nome,taxa').order('nome'),sb.from('contas_lancamentos').select('id,conta_id,tipo,data,centavos,descricao,forma').order('data'),sb.from('contas_usuarios').select('email,nome,papel,contas,ativo').order('nome')]);
+  if(c.error||l.error||u.error)throw (c.error||l.error||u.error);
+  const C={},L={};for(const x of c.data)C[String(x.id)]={nome:x.nome,taxa:+x.taxa};
+  for(const x of l.data){const id=String(x.id);L[id]={id,contaId:String(x.conta_id),tipo:x.tipo,data:x.data,valor:x.centavos/100,descricao:x.descricao||'',forma:x.forma||''}}
+  contas=C;lancs=L;usuarios=u.data;render()}
+
+async function entrar(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){show('login');return}
+  const email=String(session.user.email||'').toLowerCase();
+  const r=await sb.from('contas_usuarios').select('email,nome,papel,ativo').eq('email',email).maybeSingle();
+  if(r.error||!r.data||r.data.ativo===false){show('semAcesso');$('#who').textContent=email;return}
+  EU=r.data;MASTER=EU.papel==='master';
+  $('#who').textContent=(MASTER?'Master':'Leitura')+' · '+(EU.nome||email);$('#who').classList.toggle('m',MASTER);
+  show('app');
+  try{await carregar()}catch(e){$('#main').innerHTML='<div class="msg"><h2>Não foi possível carregar</h2><p>Atualize a página.</p></div>'}
+}
+
+async function apiUsuarios(body){const {data:{session}}=await sb.auth.getSession();
+  const r=await fetch('/api/usuarios',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify(body)});
+  let j={};try{j=await r.json()}catch(e){}if(!r.ok||j.erro){flash(j.erro||'Erro no servidor');throw new Error(j.erro)}return j}
+
+// ---------- telas ----------
+function extratoHTML(c,L,ro){
+  const {rows,tot,prox}=calc(c,L,ate);
+  const lrows=[...L].sort((a,b)=>a.data<b.data?1:-1).map(l=>`<tr><td>${esc(fd(l.data))}</td><td><span class="tag ${l.tipo==='entrada'?'e':'a'}">${l.tipo==='entrada'?'Entrada':'Abatimento'}</span></td><td>${esc(l.descricao||'')}${l.forma?` <small style="color:var(--mut)">· ${esc(l.forma)}</small>`:''}</td><td class="num ${l.tipo==='entrada'?'':'neg'}">${l.tipo==='entrada'?'':'− '}${R(l.valor)}</td>${ro?'':`<td class="num"><button class="lnk" data-ed="${esc(l.id)}">Editar</button><button class="lnk" data-del="${esc(l.id)}">Excluir</button></td>`}</tr>`).join('');
+  const desc=r=>[...r.de,...(r.dj?['Juros '+String(c.taxa).replace('.',',')+'%'+(r.dj>1?' ('+r.dj+' aportes)':'')]:[]),...r.da].join(' + ');
+  const mrows=rows.map(r=>`<tr><td>${fd(r.d)}</td><td>${esc(desc(r))}</td><td class="num">${r.e?R(r.e):'—'}</td><td class="num">${r.j?R(r.j):'—'}</td><td class="num neg">${r.a?'− '+R(r.a):'—'}</td><td class="num"><b>${R(r.saldo)}</b></td></tr>`).join('');
+  return `
+  <div class="hero">
+    <div class="tiles">
+      <div class="tile"><span>Total de entradas</span><b class="big">${R(tot.e)}</b></div>
+      <div class="tile"><span>Juros acumulados (${esc(String(c.taxa).replace('.',','))}% a.m.)</span><b class="big">${R(tot.j)}</b></div>
+      <div class="tile"><span>Abatimentos</span><b class="big">${R(tot.a)}</b></div>
+      <div class="tile s"><span>Saldo em ${fd(ate)}</span><b class="big">${R(tot.s)}</b></div>
+      ${prox?`<p class="note" style="margin:0">Próximo juros: <b>${R(prox.v)}</b> em ${fd(prox.d)}</p>`:''}
+    </div>
+    <div class="fig" id="fig"><svg></svg></div>
+  </div>
+  ${ro?'':formHTML()}
+  <section class="card"><div class="hd" style="margin-bottom:10px"><h3 style="margin:0">Extrato com juros a cada 30 dias</h3>
+    <div class="row"><label style="flex-direction:row">Saldo até <input type="date" id="ate" value="${ate}" style="width:auto"></label><button id="csv">Copiar tabela</button></div></div>
+    ${rows.length?`<div class="scroll"><table><thead><tr><th>Data</th><th>Descrição</th><th class="num">Entrada</th><th class="num">Juros</th><th class="num">Abatimento</th><th class="num">Saldo</th></tr></thead><tbody>${mrows}</tbody>
+    <tfoot><tr><td>Total</td><td></td><td class="num">${R(tot.e)}</td><td class="num">${R(tot.j)}</td><td class="num neg">− ${R(tot.a)}</td><td class="num">${R(tot.s)}</td></tr></tfoot></table></div>
+    <p class="note">Juros simples: a taxa incide todo mês só sobre o valor original das entradas — juros não rendem juros, e abatimentos saem do saldo sem reduzir a base. Cada entrada rende juros a cada 30 dias, no mesmo dia do mês em que entrou (em meses mais curtos, no último dia), e o juro só é lançado quando a data chega.</p>`
+    :'<p class="note">Nenhum lançamento ainda.</p>'}
+  </section>
+  <section class="card"><h3>Lançamentos</h3>${L.length?`<table class="stack"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th class="num">Valor</th>${ro?'':'<th></th>'}</tr></thead><tbody>${lrows}</tbody></table>`:'<p class="note">Sem lançamentos.</p>'}</section>`;
+}
+
+function formHTML(){const e=edit||{tipo:'entrada',data:hoje(),valor:'',descricao:'',forma:'Resgate em dinheiro'};
+  return `<section class="card" id="fcard"><h3>${edit?'Editar lançamento':'Novo lançamento'}</h3>
+  <form id="flanc" class="grid">
+    <label>Tipo<select id="fTipo"><option value="entrada"${e.tipo==='entrada'?' selected':''}>Entrada de dinheiro</option><option value="abatimento"${e.tipo==='abatimento'?' selected':''}>Abatimento</option></select></label>
+    <label>Data<input type="date" id="fData" required value="${esc(e.data)}"></label>
+    <label>Valor (R$)<input id="fValor" inputmode="decimal" required placeholder="0,00" value="${e.valor===''?'':esc(String(e.valor).replace('.',','))}"></label>
+    <label id="lForma" class="${e.tipo==='abatimento'?'':'hide'}">Forma<select id="fForma">${['Resgate em dinheiro','Compra','Outro'].map(f=>`<option${e.forma===f?' selected':''}>${f}</option>`).join('')}</select></label>
+    <label style="grid-column:span 2">Descrição<input id="fDesc" maxlength="140" placeholder="Ex.: depósito inicial, compra de material…" value="${esc(e.descricao||'')}"></label>
+    <div class="row"><button class="pri" type="submit">${edit?'Salvar':'Lançar'}</button>${edit?'<button type="button" id="fCancel">Cancelar</button>':''}</div>
+  </form></section>`}
+
+
+function contaHeadHTML(c){
+  const tx=esc(String(c.taxa).replace('.',','));
+  if(!MASTER)return `<div class="hd"><div><h2>${esc(c.nome)}</h2><p>Taxa de ${tx}% ao mês · juros simples · somente leitura</p></div></div>`;
+  return `<div class="hd"><div><h2>${esc(c.nome)}</h2><p>Taxa de ${tx}% ao mês · juros simples</p></div><button id="btnCfg">Configurar conta</button></div>
+  <section class="card hide" id="cfg"><h3>Configuração da conta</h3>
+    <form id="fconta" class="grid">
+      <label>Nome<input id="cNome" required maxlength="80" value="${esc(c.nome)}"></label>
+      <label>Taxa mensal (%)<input id="cTaxa" inputmode="decimal" required value="${tx}"></label>
+      <div class="row"><button class="pri">Salvar</button><button type="button" id="cDel">Excluir conta</button></div>
+    </form></section>`}
+
+
+function usuariosHTML(){
+  const lista=usuarios.map((u,i)=>{const cs=u.papel==='master'?'todas':(u.contas||[]).map(String).filter(c=>contas[c]).map(c=>contas[c].nome).join(', ')||'nenhuma';
+    const login=u.email.endsWith('@'+DOMINIO)?u.email.split('@')[0]:u.email;
+    return `<tr><td><b>${esc(login)}</b></td><td>${esc(u.nome)}</td><td>${u.papel==='master'?'Master':'Leitor'}${u.ativo===false?' (bloqueado)':''}</td><td>${esc(cs)}</td><td class="num"><button class="lnk" data-ued="${i}">Editar</button>${u.email===EU.email?'':`<button class="lnk" data-urm="${i}">Excluir</button>`}</td></tr>`}).join('');
+  const e=editU||{email:'',nome:'',papel:'leitor',contas:ordem().map(Number)};
+  const login=e.email?(e.email.endsWith('@'+DOMINIO)?e.email.split('@')[0]:e.email):'';
+  return `<div class="hd"><div><h2>Usuários e senhas</h2><p>Master altera tudo; leitor só vê as contas marcadas.</p></div></div>
+  <section class="card"><h3>Usuários</h3><table class="stack"><thead><tr><th>Usuário</th><th>Nome</th><th>Papel</th><th>Contas que vê</th><th></th></tr></thead><tbody>${lista}</tbody></table></section>
+  <section class="card" id="ucard"><h3>${editU?'Editar usuário':'Novo usuário'}</h3>
+  <form id="fuser" class="grid" autocomplete="off">
+    <label>Nome<input id="uNome" maxlength="80" required value="${esc(e.nome)}" placeholder="Maristela"></label>
+    <label>Usuário (login)<input id="uUser" required maxlength="80" autocapitalize="none" value="${esc(login)}" placeholder="maristela"${editU?' disabled':''}></label>
+    <label>Senha${editU?' nova (vazio = manter)':''}<input id="uPass" type="password" ${editU?'':'required'} minlength="8" autocomplete="new-password" placeholder="mínimo 8 caracteres"></label>
+    <label>Papel<select id="uPapel"${e.email===EU.email?' disabled':''}><option value="leitor"${e.papel!=='master'?' selected':''}>Leitor (só vê)</option><option value="master"${e.papel==='master'?' selected':''}>Master (altera tudo)</option></select></label>
+    <fieldset id="uContas" class="${e.papel==='master'?'hide':''}" style="grid-column:1/-1;border:1px solid var(--line);border-radius:8px;padding:10px 14px"><legend style="font-size:14px;color:var(--mut)">Contas que pode ver</legend>
+      <div class="row">${ordem().map(c=>`<label class="chk"><input type="checkbox" class="uC" value="${esc(c)}"${(e.contas||[]).map(String).includes(c)?' checked':''}>${esc(contas[c].nome)}</label>`).join('')}</div></fieldset>
+    <div class="row"><button class="pri" type="submit">${editU?'Salvar':'Criar usuário'}</button>${editU?'<button type="button" id="uCancel">Cancelar</button>':''}</div>
+  </form><p class="note">Depois de criar, passe para a pessoa o endereço https://${DOMINIO}, o usuário e a senha.</p></section>`}
+
+function senhaHTML(){return `<div class="hd"><div><h2>Minha senha</h2><p>Troque a sua senha de acesso.${EU.email.endsWith('@'+DOMINIO)?'':' Atenção: o seu login é o mesmo de outros sistemas da Ajuda Imob, então a senha muda neles também.'}</p></div></div>
+  <section class="card" style="max-width:480px"><form id="fsenha" style="display:grid;gap:12px">
+    <label>Senha atual<input id="sAtual" type="password" required autocomplete="current-password"></label>
+    <label>Nova senha (mínimo 8)<input id="sNova" type="password" required minlength="8" autocomplete="new-password"></label>
+    <label>Repita a nova senha<input id="sNova2" type="password" required minlength="8" autocomplete="new-password"></label>
+    <button class="pri">Trocar senha</button></form></section>`}
+
+function render(){
+  const ids=ordem();
+  const T={e:0,j:0,a:0,s:0};for(const id of ids){const t=calc(contas[id],lancsDe(id),ate).tot;for(const k in T)T[k]=r2(T[k]+t[k])}
+  $('#totBox').innerHTML=`<span>Saldo total da conta corrente</span><b class="big">${R(T.s)}</b><small>Crédito em ${fd(ate)} · soma de ${ids.length} ${ids.length===1?'conta':'contas'}</small><small>Entradas ${R(T.e)} · Juros ${R(T.j)}${T.a?' · Abatimentos − '+R(T.a):''}</small>`;
+  $('#accList').innerHTML=ids.map(id=>{const t=calc(contas[id],lancsDe(id),ate).tot;return `<button class="acc${id===sel&&view==='conta'?' on':''}" data-acc="${esc(id)}">${esc(contas[id].nome)}<small>Saldo ${R(t.s)}</small></button>`}).join('')||'<p class="note">Nenhuma conta.</p>';
+  $('#btnNova').classList.toggle('hide',!MASTER);$('#btnUsers').classList.toggle('hide',!MASTER);
+  $('#btnUsers').classList.toggle('on',view==='usuarios');$('#btnSenha').classList.toggle('on',view==='senha');
+  if(view==='usuarios'&&MASTER){$('#main').innerHTML=usuariosHTML();return}
+  if(view==='senha'){$('#main').innerHTML=senhaHTML();return}
+  if(sel&&!contas[sel])sel=null;if(!sel&&ids.length)sel=ids[0];
+  if(!sel){$('#main').innerHTML=MASTER?'<div class="msg"><h2>Crie a primeira conta</h2><p>Cada conta tem sua taxa mensal e seus lançamentos.</p><button class="pri" id="btnNova2">+ Nova conta</button></div>':'<div class="msg"><h2>Nenhuma conta liberada</h2><p>Peça ao administrador para liberar suas contas.</p></div>';return}
+  const c=contas[sel],open=$('#cfg')&&!$('#cfg').classList.contains('hide');
+  $('#main').innerHTML=contaHeadHTML(c)+extratoHTML(c,lancsDe(sel),!MASTER);
+  if(open&&$('#cfg'))$('#cfg').classList.remove('hide');
+  draw()}
+
+let curRows=[];
+const fig=new ResizeObserver(()=>paint());
+function draw(){const c=contas[sel];if(!c)return;curRows=calc(c,lancsDe(sel),ate).rows;const f=$('#fig');if(f){fig.disconnect();fig.observe(f)}paint()}
+function paint(){const f=$('#fig');if(!f)return;const s=f.querySelector('svg'),W=f.clientWidth,H=f.clientHeight;if(!W||!H)return;
+  const rows=curRows;if(!rows.length){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="15">O gráfico do saldo aparece após o primeiro lançamento</text>`;return}
+  const p={l:12,r:12,t:44,b:28},max=Math.max(1,...rows.map(r=>Math.max(r.saldo,r.base)));const min=Math.min(0,...rows.map(r=>r.saldo));
+  const x=i=>p.l+(rows.length<2?(W-p.l-p.r)/2:i*(W-p.l-p.r)/(rows.length-1)),y=v=>p.t+(max-v)/(max-min)*(H-p.t-p.b);
+  const pts=rows.map((r,i)=>x(i)+','+y(r.saldo)).join(' ');
+  const area=`M${x(0)},${y(0)} L${pts.split(' ').join(' L')} L${x(rows.length-1)},${y(0)}Z`;
+  const base='M'+rows.map((r,i)=>x(i)+','+y(r.base)).join(' L');
+  const nt=W<520?2:Math.min(rows.length,6),ticks=[];for(let k=0;k<nt;k++){const i=nt<2?0:Math.round(k*(rows.length-1)/(nt-1));ticks.push(`<text x="${x(i)}" y="${H-8}" font-size="13" fill="var(--mut)" text-anchor="${k===0?'start':k===nt-1?'end':'middle'}">${fd(rows[i].d).slice(0,6)+rows[i].d.slice(2,4)}</text>`)}
+  s.innerHTML=`<path d="${area}" fill="var(--acc)" opacity=".9"/><path d="${base}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4"/>${ticks.join('')}
+  <text x="14" y="22" font-size="14" fill="var(--ink)" font-weight="600">Evolução do saldo</text><text x="14" y="38" font-size="13" fill="var(--mut)">— — base dos juros (entradas)</text>`}
+
+
+async function copiarCsv(){const rows=calc(contas[sel],lancsDe(sel),ate).rows;const f=v=>v.toFixed(2).replace('.',',');
+  const txt=['Data;Descrição;Entrada;Juros;Abatimento;Saldo',...rows.map(r=>[fd(r.d),[...r.de,...(r.dj?['Juros']:[]),...r.da].join(' + '),f(r.e),f(r.j),f(r.a),f(r.saldo)].join(';'))].join('\n');
+  try{await navigator.clipboard.writeText(txt);flash('Tabela copiada — cole no Excel ou Google Planilhas')}catch(e){flash('Não foi possível copiar')}}
+
+
+document.addEventListener('click',async ev=>{const t=ev.target.closest('button');if(!t)return;
+  if(t.id==='sair'){await sb.auth.signOut();location.reload();return}
+  if(t.dataset.acc){sel=t.dataset.acc;view='conta';edit=null;render();return}
+  if(t.id==='btnSenha'){view='senha';render();return}
+  if(t.id==='csv'){copiarCsv();return}
+  if(!MASTER)return;
+  try{
+  if(t.id==='btnUsers'){view='usuarios';editU=null;render();return}
+  if(t.id==='btnNova'||t.id==='btnNova2'){const d=ok(await sb.from('contas_contas').insert({nome:'Nova conta',taxa:1.5}).select('id').single());sel=String(d.id);view='conta';await carregar();$('#cfg')?.classList.remove('hide');$('#cNome')?.select();return}
+  if(t.id==='btnCfg'){$('#cfg').classList.toggle('hide');return}
+  if(t.id==='cDel'){if(t.dataset.ok){ok(await sb.from('contas_contas').delete().eq('id',+sel));sel=null;await carregar();flash('Conta excluída')}else{t.dataset.ok=1;t.textContent='Confirmar exclusão da conta e lançamentos?';t.classList.add('pri')}return}
+  if(t.dataset.del){if(t.dataset.ok){ok(await sb.from('contas_lancamentos').delete().eq('id',+t.dataset.del));await carregar()}else{t.dataset.ok=1;t.textContent='Confirmar?'}return}
+  if(t.dataset.ed){edit={...lancs[t.dataset.ed]};render();$('#fcard').scrollIntoView({behavior:'smooth'});return}
+  if(t.id==='fCancel'){edit=null;render();return}
+  if(t.dataset.ued){editU={...usuarios[+t.dataset.ued]};render();$('#ucard').scrollIntoView({behavior:'smooth'});return}
+  if(t.id==='uCancel'){editU=null;render();return}
+  if(t.dataset.urm){if(t.dataset.ok){await apiUsuarios({acao:'excluir',email:usuarios[+t.dataset.urm].email});await carregar();flash('Usuário excluído')}else{t.dataset.ok=1;t.textContent='Confirmar exclusão?'}return}
+  }catch(e){console.error(e)}
+});
+document.addEventListener('change',ev=>{const id=ev.target.id;
+  if(id==='fTipo')$('#lForma').classList.toggle('hide',ev.target.value!=='abatimento');
+  if(id==='uPapel')$('#uContas').classList.toggle('hide',ev.target.value==='master');
+  if(id==='ate'&&ev.target.value){ate=ev.target.value;render()}});
+document.addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.target;
+  const b=f.querySelector('button[type=submit],button:not([type])');if(b)b.disabled=true;
+  try{
+    if(f.id==='flogin'){const u=f.usuario.value.trim().toLowerCase();$('#lErro').textContent='';
+      const {error}=await sb.auth.signInWithPassword({email:u.includes('@')?u:u+'@'+DOMINIO,password:f.senha.value});
+      if(error){$('#lErro').textContent=/invalid/i.test(error.message)?'Usuário ou senha incorretos.':'Não foi possível entrar: '+error.message;return}
+      await entrar();return}
+    if(!MASTER&&f.id!=='fsenha')return;
+    if(f.id==='flanc'){const valor=r2(parseNum($('#fValor').value));if(!(valor>0)){flash('Informe um valor maior que zero');return}const tipo=$('#fTipo').value;
+      const row={conta_id:+sel,tipo,data:$('#fData').value,centavos:Math.round(valor*100),descricao:$('#fDesc').value.trim().slice(0,140),forma:tipo==='abatimento'?$('#fForma').value:''};
+      ok(edit?await sb.from('contas_lancamentos').update(row).eq('id',+edit.id):await sb.from('contas_lancamentos').insert(row));edit=null;await carregar();flash('Lançamento salvo')}
+    if(f.id==='fconta'){const taxa=parseNum($('#cTaxa').value);if(!(taxa>=0&&taxa<=100)){flash('Taxa inválida');return}
+      ok(await sb.from('contas_contas').update({nome:$('#cNome').value.trim().slice(0,80)||'Sem nome',taxa}).eq('id',+sel));await carregar();flash('Conta salva')}
+    if(f.id==='fuser'){const papel=editU&&editU.email===EU.email?'master':$('#uPapel').value,cs=[...document.querySelectorAll('.uC:checked')].map(x=>+x.value),nome=$('#uNome').value.trim(),senha=$('#uPass').value;
+      if(senha&&senha.length<8){flash('A senha precisa ter pelo menos 8 caracteres');return}
+      if(editU){ok(await sb.from('contas_usuarios').update({nome,papel,contas:cs}).eq('email',editU.email));if(senha)await apiUsuarios({acao:'senha',email:editU.email,senha})}
+      else await apiUsuarios({acao:'criar',nome,usuario:$('#uUser').value,senha,papel,contas:cs});
+      editU=null;await carregar();flash('Usuário salvo')}
+    if(f.id==='fsenha'){if($('#sNova').value!==$('#sNova2').value){flash('As senhas novas não conferem');return}
+      const chk=await sb.auth.signInWithPassword({email:EU.email,password:$('#sAtual').value});if(chk.error){flash('Senha atual incorreta');return}
+      const r=await sb.auth.updateUser({password:$('#sNova').value});if(r.error){flash('Não foi possível trocar: '+r.error.message);return}f.reset();flash('Senha trocada')}
+  }catch(e){console.error(e)}finally{if(b)b.disabled=false}});
+
+entrar();
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+}
+</script>
+</body></html>
