@@ -26,6 +26,7 @@ Arquivos:
 - **Corte toda quarta às 14:00 (Brasília)**: finalizado até 14:00 → pagamento na **sexta da mesma semana**; a partir de 14:01 → **sexta seguinte**.
 - Tela **Pagamentos**: serviços liberados agrupados pela sexta de pagamento, com "Marcar pago".
 - **Toda quarta às 14:10** o Supabase (pg_cron) chama `api/semanal`, que envia por e-mail os PDFs da semana para os e-mails do "Lote semanal" (Configurações). `MANUTENCAO_SUPABASE_V3.sql` cria tudo isso.
+- **E-mail ao inquilino a cada etapa** (Aguardando orçamento, Orçamento aprovado, Agendamento do serviço, Serviço concluído, Chamado encerrado): gatilho no banco chama `api/status` (`MANUTENCAO_SUPABASE_V4.sql`). O e-mail do inquilino é obrigatório na abertura.
 - Novos colaboradores são criados pelo Administrador em **Colaboradores** (usuário + senha, login `usuário@manutencao.ajudaimob.com.br`), ou com o e-mail de quem já entra em outro sistema do ajudaimob.
 
 ## E-mail de aviso

@@ -376,7 +376,7 @@ function vAbrir() {
       <label>Nome completo *<input id="nome" maxlength="160" autocomplete="name"></label>
       <label class="col-cheia">Endereço completo do imóvel *<input id="endereco" maxlength="250" autocomplete="street-address" placeholder="Rua, número, complemento (apto/bloco), bairro e cidade"></label>
       <label>WhatsApp para contato *<input id="tel" inputmode="tel" autocomplete="tel" placeholder="(48) 99999-9999"><small>Nossa equipe vai falar com você por este número.</small></label>
-      <label>E-mail<input id="email" type="email" autocomplete="email"><small>Opcional — para receber o protocolo.</small></label></div>
+      <label>E-mail *<input id="email" type="email" autocomplete="email"><small>Você recebe aqui o protocolo e cada atualização do chamado.</small></label></div>
     <fieldset><legend>Tipo de manutenção * <span class="suave">(marque um ou mais)</span></legend><div class="opcoes">${TIPOS.map(t=>`<label class="opcao"><input type="checkbox" name="tipo" value="${esc(t)}"><span>${esc(t)}</span></label>`).join('')}</div>
       <label id="campo-outro" hidden style="margin-top:10px">Qual?<input id="outro" maxlength="200"></label></fieldset>
     <label>Descreva o problema *<textarea id="desc" rows="4" maxlength="4000" placeholder="Onde fica, desde quando acontece, se está piorando…"></textarea></label>
@@ -729,7 +729,7 @@ function bind(h) {
       mini();
       f.onsubmit=async e=>{ e.preventDefault(); const er=[]; const g=id=>$('#'+id).value.trim(); const tipos=[...f.querySelectorAll('input[name=tipo]:checked')].map(x=>x.value);
         if(!g('codigo')) er.push('Informe o código do imóvel (está no contrato assinado com a imobiliária).'); if(g('endereco').length<10) er.push('Informe o endereço completo do imóvel (rua, número, complemento, bairro e cidade).'); if(g('nome').length<5||!g('nome').includes(' ')) er.push('Informe seu nome completo.'); if(soDig(g('tel')).length<10) er.push('Informe o WhatsApp para contato, com DDD.');
-        if(g('email')&&!reEmail.test(g('email'))) er.push('O e-mail informado não é válido.');
+        if(!reEmail.test(g('email'))) er.push('Informe um e-mail válido para receber as atualizações do chamado.');
         if(!tipos.length) er.push('Selecione pelo menos um tipo de manutenção.'); if(tipos.includes('Outro')&&!g('outro')) er.push('Descreva o tipo "Outro".'); if(g('desc').length<10) er.push('Descreva o problema (mínimo 10 letras).'); if(!inq.fotos.length) er.push('Envie pelo menos uma foto do que precisa ser feito.');
         if(er.length){ $('#erros').innerHTML=`<div class="alerta alerta-erro"><strong>Confira:</strong><ul style="margin:6px 0 0;padding-left:20px">${er.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`; $('#erros').scrollIntoView({behavior:'smooth',block:'center'}); return; }
         const bt=$('#enviar'); bt.disabled=true; bt.textContent='Enviando fotos…';
