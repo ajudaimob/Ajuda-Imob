@@ -179,7 +179,7 @@ details.bloco summary{cursor:pointer;font-weight:600;color:var(--azul);min-heigh
 .ocupado{cursor:progress}.ocupado button,.ocupado .botao{pointer-events:none;opacity:.7}
 .botao:disabled{opacity:.6;cursor:wait}
 .galeria a{display:block}
-.col-cheia{grid-column:1/-1}.dica-codigo{display:block;background:var(--sol-claro);color:#5A4A00!important;padding:6px 9px;border-radius:7px;margin-top:2px}
+.col-cheia{grid-column:1/-1}.acoes-pg{display:flex;flex-direction:column;gap:6px;min-width:112px}.dica-codigo{display:block;background:var(--sol-claro);color:#5A4A00!important;padding:6px 9px;border-radius:7px;margin-top:2px}
 .folha small{font-size:.6rem;letter-spacing:.14em;color:var(--suave)}
 .folha .preencher td{border:1px solid var(--areia);padding:18px 10px 6px;font-size:.66rem;color:var(--suave);vertical-align:bottom}
 .folha .fts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.folha .fts img{width:100%;height:200px;object-fit:cover;border:1px solid var(--linha)}
@@ -234,7 +234,7 @@ const STATUS = {
 const FLUXO = ['novo','orcamento','aguardando','aprovado','execucao','concluido'];
 const ABERTOS = ['novo','orcamento','aguardando','aprovado','execucao'];
 const FIN = ['aprovado','execucao','concluido'];
-const PERFIS = {admin:'Administrador', manutencao:'Manutenção', administrativo:'Administrativo'};
+const PERFIS = {master_plus:'Master +', master:'Master', manutencao:'Manutenção', administrativo:'Administrativo'};
 const badge = s => `<span class="badge" style="--c:${STATUS[s][1]}"><i></i>${STATUS[s][0]}</span>`;
 const ICO = {
   lupa:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
@@ -259,9 +259,12 @@ function carregando(on) { $('#app').classList.toggle('ocupado', !!on); }
 const sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'manutencao-auth' } });
 let USER = null;          // {email, nome, perfil}
 let CHAMADOS = [];        // chamados carregados (equipe)
+let LOTES = [];           // lotes semanais já enviados por e-mail
 let CONF = { notificar_emails:['reservas@scimoveis.com.br'], notificar_colaboradores:false, contato_email:'reservas@scimoveis.com.br', taxa_percentual:20 };
-const opera = () => USER && USER.perfil !== 'administrativo';
-const ehAdmin = () => USER && USER.perfil === 'admin';
+const opera = () => USER && ['master_plus','master','manutencao'].includes(USER.perfil);
+const ehAdmin = () => USER && USER.perfil === 'master_plus';
+const veLucro = () => USER && USER.perfil === 'master_plus';
+const podePagar = () => USER && ['master_plus','master','administrativo'].includes(USER.perfil);
 const TAXA = () => +CONF.taxa_percentual || 20;
 
 function deLinha(r) {
@@ -271,6 +274,7 @@ function deLinha(r) {
     valorServico:r.valor_servico==null?null:+r.valor_servico, taxa:r.taxa==null?null:+r.taxa, valorTaxa:r.valor_taxa==null?null:+r.valor_taxa, valorTotal:r.valor_total==null?null:+r.valor_total,
     descritivo:r.descritivo, prazo:r.prazo, propostaEm:tsLocal(r.proposta_em), aprovMeio:r.aprov_meio, aprovData:r.aprov_data||'', aprovObs:r.aprov_obs, comprovP:r.comprovantes||[],
     aprovadoPor:r.aprovado_por, aprovadoEm:tsLocal(r.aprovado_em), recusa:r.recusa, execucaoEm:tsLocal(r.execucao_em), concluidoEm:tsLocal(r.concluido_em),
+    pagamentoPrevisto:r.pagamento_previsto||'', pagoEm:tsLocal(r.pago_em), pagoPor:r.pago_por||'',
     hist:(r.historico||[]).map(h=>({...h, q: h.q && h.q.length>16 ? tsLocal(h.q) : h.q})) };
 }
 async function carregarTudo() {
@@ -281,6 +285,7 @@ async function carregarTudo() {
   if (ch.error) throw ch.error;
   CHAMADOS = ch.data.map(deLinha);
   (cf.data||[]).forEach(r => CONF[r.chave] = r.valor);
+  const lt = await sb.from('manut_lotes').select('*'); LOTES = lt.data || [];
 }
 async function recarregarChamado(id) {
   const { data, error } = await sb.from('manut_chamados').select('*').eq('id', id).single();
@@ -329,18 +334,20 @@ function menu(h) {
   const nv = CHAMADOS.filter(c=>!c.visto).length;
   $('#menu').innerHTML = !USER ? (h==='login' ? '' : `<a href="#login" class="cadeado" title="Acesso colaborador" aria-label="Acesso colaborador">${icone('cadeado',18)}</a>`) :
     `<a href="#dashboard" class="${h==='dashboard'?'ativo':''}">Visão geral</a><a href="#painel" class="${h==='painel'||h.startsWith('chamado')?'ativo':''}">Chamados${nv&&opera()?` <span class="contador">${nv}</span>`:''}</a>
+     ${podePagar()?`<a href="#pagamentos" class="${h==='pagamentos'?'ativo':''}">Pagamentos</a>`:''}
      ${ehAdmin()?`<a href="#colaboradores" class="${h==='colaboradores'?'ativo':''}">Colaboradores</a><a href="#configuracoes" class="${h==='configuracoes'?'ativo':''}">Configurações</a>`:''}
      <a href="#senha" class="${h==='senha'?'ativo':''}">Minha senha</a><span class="menu-usuario">${esc((USER.nome||USER.email).split(' ')[0])} · ${PERFIS[USER.perfil]}</span><a href="#sair">Sair</a>`;
 }
 async function render() {
   const h = location.hash.slice(1) || 'inicio';
   if (h==='sair') { await sb.auth.signOut(); USER=null; CHAMADOS=[]; return ir('inicio'); }
-  const priv = ['painel','dashboard','configuracoes','colaboradores','senha'].includes(h) || h.startsWith('chamado-');
+  const priv = ['painel','dashboard','configuracoes','colaboradores','senha','pagamentos'].includes(h) || h.startsWith('chamado-');
   if (priv && !USER) return ir('login');
   if (h==='login' && USER) return ir(USER.perfil==='administrativo'?'dashboard':'painel');
   if ((h==='configuracoes'||h==='colaboradores') && !ehAdmin()) return ir('painel');
+  if (h==='pagamentos' && !podePagar()) return ir('painel');
   menu(h);
-  const views = {inicio:vInicio, abrir:vAbrir, acompanhar:vAcompanhar, login:vLogin, painel:vPainel, dashboard:vDashboard, configuracoes:vConfig, colaboradores:vColab, senha:vSenha};
+  const views = {inicio:vInicio, abrir:vAbrir, acompanhar:vAcompanhar, login:vLogin, painel:vPainel, dashboard:vDashboard, configuracoes:vConfig, colaboradores:vColab, senha:vSenha, pagamentos:vPagamentos};
   let html;
   if (h.startsWith('chamado-')) html = await vChamado(h.slice(8));
   else html = await (views[h] || vInicio)();
@@ -443,18 +450,18 @@ async function vChamado(id) {
     if (['orcamento','aguardando'].includes(s) && op && orcs.length) {
       const vs = s==='aguardando'?c.valorServico:esc_.valor;
       h+=`${s==='aguardando'?'<p class="alerta alerta-info">Proposta já gerada. Se precisar corrigir, altere e gere novamente.</p>':''}<form class="form" id="f-prop"><label>Orçamento escolhido<select id="p-o">${orcs.map(o=>`<option value="${esc(o.id)}" ${o.id===esc_.id?'selected':''}>${esc(o.fornecedor)} — ${moeda(o.valor)}${o===barato?' (mais barato)':''}</option>`).join('')}</select></label>
-      <div class="grade-campos"><label>Valor do serviço (R$)<input id="p-v" inputmode="numeric" value="${mascMoeda(Math.round(vs*100))}"></label><div class="calc"><span>Taxa da imobiliária (${TAXA()}%)</span><span id="p-tx">—</span><span class="total">Total ao proprietário</span><span class="total" id="p-tot">—</span></div></div>
+      <div class="grade-campos"><label>Valor do serviço (R$)<input id="p-v" inputmode="numeric" value="${mascMoeda(Math.round(vs*100))}"></label><div class="calc"><span ${veLucro()?'':'hidden'}>Taxa da imobiliária (${TAXA()}%)</span><span id="p-tx" ${veLucro()?'':'hidden'}>—</span><span class="total">Total ao proprietário${veLucro()?'':' <small style="font-weight:400">(já com a taxa)</small>'}</span><span class="total" id="p-tot">—</span></div></div>
       <label>Descritivo dos serviços *<small>Texto que o proprietário vai ler no PDF.</small><textarea id="p-d" rows="3">${esc(c.descritivo||esc_.descricao||'')}</textarea></label><label>Prazo de execução<input id="p-pz" value="${esc(c.prazo||esc_.prazo||'')}"></label>
       <div><button class="botao botao-primario">${s==='aguardando'?'Atualizar proposta':'Gerar proposta e PDF'}</button></div></form>`;
     }
-    if (c.valorTotal!=null && s!=='orcamento') h+=`<div class="calc" style="margin-top:12px"><span>Serviço (${esc((c.orcs.find(o=>o.id===c.orcId)||{}).fornecedor||'')})</span><span>${moeda(c.valorServico)}</span><span>Taxa da imobiliária (${c.taxa}%)</span><span>${moeda(c.valorTaxa)}</span><span class="total">Total ao proprietário</span><span class="total">${moeda(c.valorTotal)}</span></div>${s==='recusado'?`<p class="alerta alerta-erro" style="margin-top:12px"><strong>Recusado pelo proprietário.</strong> ${esc(c.recusa)}</p>`:''}`;
+    if (c.valorTotal!=null && s!=='orcamento') h+=`<div class="calc" style="margin-top:12px"><span>Serviço (${esc((c.orcs.find(o=>o.id===c.orcId)||{}).fornecedor||'')})</span><span>${moeda(c.valorServico)}</span>${veLucro()?`<span>Taxa da imobiliária (${c.taxa}%)</span><span>${moeda(c.valorTaxa)}</span>`:''}<span class="total">Total ao proprietário</span><span class="total">${moeda(c.valorTotal)}</span></div>${s==='recusado'?`<p class="alerta alerta-erro" style="margin-top:12px"><strong>Recusado pelo proprietário.</strong> ${esc(c.recusa)}</p>`:''}`;
     H.push(h+'</section>');
   }
   if (s==='aguardando' && op) H.push(`<section class="cartao etapa"><h2><span class="num">4</span> Resposta do proprietário</h2><form class="form" id="f-apr"><div class="grade-campos"><label>Aprovou por<select id="a-m"><option>WhatsApp</option><option>E-mail</option><option>Telefone</option><option>Presencial / assinado</option></select></label><label>Data da aprovação<input type="date" id="a-d" value="${hojeISO()}"></label></div>
-    <label>Print do WhatsApp ou e-mail (fotos ou PDF, até 6)<input type="file" id="a-f" accept="image/*,application/pdf" multiple></label><label>Texto da mensagem / observações<textarea id="a-o" rows="3" placeholder="Cole aqui a resposta do proprietário, se preferir."></textarea></label><div><button class="botao botao-primario">Marcar como aprovado</button></div></form>
+    <label>Print da aprovação do proprietário * <small>Foto da tela do WhatsApp ou do e-mail (obrigatório). Pode anexar PDF também.</small><input type="file" id="a-f" accept="image/*,application/pdf" multiple></label><label>Texto da mensagem / observações<textarea id="a-o" rows="3" placeholder="Cole aqui a resposta do proprietário, se preferir."></textarea></label><div><button class="botao botao-primario">Marcar como aprovado</button></div></form>
     <hr class="sep"><details class="bloco"><summary>Proprietário recusou</summary><form class="form" id="f-rec" style="margin-top:12px"><label>Motivo / observação<textarea id="r-m" rows="2"></textarea></label><div><button class="botao botao-perigo">Registrar recusa</button></div></form></details></section>`);
   if (FIN.includes(s)) H.push(`<section class="cartao etapa"><h2><span class="num">4</span> Aprovação do proprietário</h2><dl class="dados"><div><dt>Meio</dt><dd>${esc(c.aprovMeio)}</dd></div><div><dt>Data</dt><dd>${dataBR(c.aprovData,false)}</dd></div><div><dt>Registrado por</dt><dd>${esc(c.aprovadoPor)}</dd></div></dl>${c.aprovObs?`<p class="descricao">${esc(c.aprovObs)}</p>`:''}${comps.length?`<div class="galeria" style="margin-top:14px">${comps.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Comprovante"></a>`).join('')}</div>`:''}${compsPdf.length?`<p style="margin-top:10px">${compsPdf.map((p,i)=>`<button class="botao botao-pequeno" data-abrirpdf="${esc(p)}">📄 Comprovante PDF ${i+1}</button>`).join(' ')}</p>`:''}
-    ${s==='aprovado'&&op?'<hr class="sep"><button class="botao botao-primario" id="b-ini">Iniciar manutenção</button>':''}${s==='execucao'&&op?`<hr class="sep"><p class="suave pequeno">Em manutenção desde ${dataBR(c.execucaoEm)}.</p><button class="botao botao-sol" id="b-fim">Finalizar manutenção</button>`:''}${s==='concluido'?`<hr class="sep"><p class="suave pequeno">Finalizado em ${dataBR(c.concluidoEm)}.</p>`:''}</section>`);
+    ${s==='aprovado'&&op?'<hr class="sep"><button class="botao botao-primario" id="b-ini">Iniciar manutenção</button>':''}${s==='execucao'&&op?`<hr class="sep"><p class="suave pequeno">Em manutenção desde ${dataBR(c.execucaoEm)}.</p>${pendencias(c).length?`<div class="alerta alerta-aviso"><b>Para finalizar, falta:</b> ${esc(pendencias(c).join(', '))}.</div>`:`<p class="suave pequeno">Finalizando agora, o pagamento sai na <b>sexta ${dataBR(dataPagamento().sexta,false)}</b> (corte: quarta às 14:00).</p>`}<button class="botao botao-sol" id="b-fim">Finalizar manutenção</button>`:''}${s==='concluido'?`<hr class="sep"><p class="suave pequeno">Finalizado em ${dataBR(c.concluidoEm)}.</p><p>${c.pagoEm?`<span class="badge" style="--c:#008A17"><i></i>Pago em ${dataBR(c.pagoEm)}</span>`:`<span class="badge" style="--c:#F47230"><i></i>Liberado para pagamento · sexta ${dataBR(c.pagamentoPrevisto,false)}</span>`} <button class="botao botao-pequeno" data-pdffinal="${c.id}">PDF final</button></p>`:''}</section>`);
   H.push('</div><aside>');
   const docs=[]; if (fase>=1||s==='recusado') docs.push(['orcamento','Solicitação de orçamento','Para enviar aos prestadores'],['comunicado','Comunicado ao proprietário','Informa que estamos orçando']);
   if (fase>=2||s==='recusado') docs.push(['proposta','Proposta para aprovação','Valor total com descritivo · ao proprietário']); if (fase>=3) docs.push(['administrativo','Arquivo para o administrativo','Dossiê completo com comprovante']);
@@ -466,6 +473,66 @@ async function vChamado(id) {
   if (ehAdmin()) H.push(`<section class="cartao"><details class="bloco"><summary style="color:var(--vermelho)">Excluir chamado</summary><p class="suave pequeno">Apaga o chamado e o histórico. Não tem volta. Digite <strong>${esc(c.protocolo)}</strong> para confirmar.</p><input id="ex-p" autocomplete="off"><p><button class="botao botao-pequeno botao-perigo" id="b-excluir">Excluir definitivamente</button></p></details></section>`);
   H.push('</aside></div>');
   return H.join('');
+}
+
+/* ═════════ Finalização e pagamento ═════════ */
+function pendencias(c) {
+  const f=[];
+  if(!String(c.endereco||'').trim()) f.push('endereço do imóvel');
+  if(!String(c.prop.nome||'').trim()) f.push('nome do proprietário');
+  if(!c.orcId) f.push('orçamento escolhido');
+  if(!(c.valorServico>0&&c.valorTotal>0)) f.push('valores da proposta');
+  if(!String(c.descritivo||'').trim()) f.push('descritivo dos serviços');
+  if(!c.aprovData||!c.aprovMeio) f.push('data e meio da aprovação do proprietário');
+  if(!c.comprovP.some(p=>/\.(jpe?g|png|webp)$/i.test(p))) f.push('print da aprovação do proprietário');
+  return f;
+}
+// Quarta até 14:00 → sexta da mesma semana; depois disso → sexta seguinte (horário de Brasília)
+function dataPagamento(d=new Date()) {
+  const l=new Date(d.toLocaleString('en-US',{timeZone:'America/Sao_Paulo'})); const dow=l.getDay();
+  const qua=new Date(l.getFullYear(),l.getMonth(),l.getDate()+((3-dow+7)%7),14,1,0);
+  if (l>=qua) qua.setDate(qua.getDate()+7);
+  const sex=new Date(qua.getFullYear(),qua.getMonth(),qua.getDate()+2); return {quarta:qua, sexta:isoLocal(sex)};
+}
+async function guardarPdfFinal(c) {
+  await carregarHtml2pdf();
+  const {tit, html} = await htmlPDF(c, 'administrativo');
+  const box=document.createElement('div'); box.style.cssText='position:fixed;left:-10000px;top:0;width:820px'; box.innerHTML=html; document.body.appendChild(box);
+  try {
+    const blob = await html2pdf().set({ margin:[8,0,8,0], image:{type:'jpeg',quality:.9}, html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'}, jsPDF:{unit:'mm',format:'a4'}, pagebreak:{mode:['css','legacy'], before:'.qp', avoid:['tr','.cx','.fts img','.comp','.assin']} }).from(box.firstElementChild).outputPdf('blob');
+    const b64 = await new Promise(ok=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
+    const nome = `${c.protocolo} - Arquivo administrativo - Imovel ${String(c.codigo).replace(/[^\w-]+/g,'')}.pdf`;
+    const { error } = await sb.from('manut_pdfs').upsert({ chamado_id:c.id, nome, conteudo:b64, criado:new Date().toISOString() }); if (error) throw error;
+  } finally { box.remove(); }
+}
+async function baixarPdfFinal(id) {
+  const { data, error } = await sb.from('manut_pdfs').select('nome,conteudo').eq('chamado_id', id).maybeSingle(); if (error) throw error;
+  if (!data) return toast('Este chamado não tem PDF final guardado.');
+  const bin=atob(data.conteudo), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+  const url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'})); const a=document.createElement('a'); a.href=url; a.download=data.nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+let filtroPag='apagar';
+function vPagamentos() {
+  const prox=dataPagamento(); const cont=CHAMADOS.filter(c=>c.status==='concluido'&&c.pagamentoPrevisto);
+  const lista=cont.filter(c=>filtroPag==='todos'||(filtroPag==='pagos'?c.pagoEm:!c.pagoEm));
+  const grupos={}; lista.forEach(c=>(grupos[c.pagamentoPrevisto]=grupos[c.pagamentoPrevisto]||[]).push(c));
+  const datas=Object.keys(grupos).sort((a,b)=>filtroPag==='apagar'?a.localeCompare(b):b.localeCompare(a));
+  const aPagarProx=cont.filter(c=>!c.pagoEm&&c.pagamentoPrevisto===prox.sexta);
+  const fmtQ=d=>pad(d.getDate())+'/'+pad(d.getMonth()+1);
+  return `<div class="cab-pag"><div><p class="rotulo">Financeiro</p><h1>Pagamentos</h1></div></div>
+  <section class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+   <article class="kpi kpi-azul"><div class="kpi-ico">${icone('relogio',24)}</div><p class="kpi-rot">Próximo corte</p><p class="kpi-valor">Quarta ${fmtQ(prox.quarta)} · 14:00</p><p class="kpi-sub">Finalizados até o corte são pagos na <b style="color:#FFD300">sexta ${dataBR(prox.sexta,false)}</b></p></article>
+   <article class="kpi kpi-sol"><div class="kpi-ico">${icone('moeda',24)}</div><p class="kpi-rot">A pagar na sexta ${dataBR(prox.sexta,false)}</p><p class="kpi-valor">${moeda(aPagarProx.reduce((s,c)=>s+c.valorServico,0))}</p><p class="kpi-sub">${aPagarProx.length} serviço(s) liberado(s) aos prestadores</p></article>
+   <article class="kpi"><div class="kpi-ico" style="--c:#008A17">${icone('check',24)}</div><p class="kpi-rot">Regra</p><p class="kpi-valor" style="font-size:1.05rem;white-space:normal">Corte quarta 14:00 → paga sexta</p><p class="kpi-sub">A partir de 14:01 vai para a sexta seguinte. Quarta 14:10 o e-mail com os PDFs da semana sai sozinho.</p></article></section>
+  <p class="nota"></p>
+  <nav class="resumo" style="grid-template-columns:repeat(3,minmax(0,160px))">${[['apagar','A pagar','#F47230'],['pagos','Pagos','#008A17'],['todos','Todos','#9A968F']].map(([k,l,c])=>`<a data-fp="${k}" class="${filtroPag===k?'ativo':''}" style="--c:${c}"><b>${cont.filter(x=>k==='todos'||(k==='pagos'?x.pagoEm:!x.pagoEm)).length}</b><span>${l}</span></a>`).join('')}</nav>
+  ${!datas.length?'<section class="cartao"><p class="vazio">Nenhum serviço aqui.</p></section>':datas.map(d=>{ const g=grupos[d]; const lote=LOTES.find(x=>x.pagamento===d);
+    return `<section class="cartao"><div class="bloco-cab"><div><h2>Pagamento sexta ${dataBR(d,false)}</h2><p class="suave pequeno">${g.length} serviço(s) · ${lote?'📧 Lote enviado por e-mail em '+dataBR(tsLocal(lote.enviado_em)):'E-mail do lote: quarta às 14:10'}</p></div><div style="text-align:right"><span class="suave pequeno">A pagar aos prestadores</span><div style="font-size:1.3rem;font-weight:700">${moeda(g.reduce((s,c)=>s+c.valorServico,0))}</div></div></div>
+    <div class="scroll"><table class="tabela"><thead><tr><th>Protocolo</th><th>Imóvel</th><th>Prestador</th><th>Finalizado em</th><th class="dir">A pagar</th>${veLucro()?'<th class="dir">Total cobrado</th>':''}<th>Situação</th><th></th></tr></thead><tbody>
+    ${g.map(c=>`<tr><td class="nowrap"><a href="#chamado-${c.id}">${esc(c.protocolo)}</a></td><td style="min-width:180px"><strong>${esc(c.codigo)}</strong><br><span class="suave pequeno">${esc(c.endereco)}</span></td><td class="pequeno">${esc((c.orcs.find(o=>o.id===c.orcId)||{}).fornecedor||'—')}</td><td class="pequeno nowrap">${dataBR(c.concluidoEm)}</td><td class="dir"><strong>${moeda(c.valorServico)}</strong></td>${veLucro()?`<td class="dir">${moeda(c.valorTotal)}</td>`:''}
+      <td>${c.pagoEm?`<span class="badge" style="--c:#008A17"><i></i>Pago</span><br><span class="suave pequeno">${dataBR(c.pagoEm)} · ${esc(c.pagoPor)}</span>`:'<span class="badge" style="--c:#F47230"><i></i>Liberado para pagamento</span>'}</td>
+      <td><div class="acoes-pg"><button class="botao botao-pequeno ${c.pagoEm?'botao-contorno':'botao-primario'}" data-pagar="${c.id}" data-v="${c.pagoEm?0:1}">${c.pagoEm?'Desmarcar':'Marcar pago'}</button><button class="botao botao-pequeno" data-pdffinal="${c.id}">PDF</button></div></td></tr>`).join('')}
+    </tbody></table></div></section>`; }).join('')}`;
 }
 
 /* ═════════ PDFs ═════════ */
@@ -559,29 +626,33 @@ function vDashboard() {
   return `<div class="dash-topo"><div><p class="rotulo">Visão geral · manutenções</p><h1>${titulo}</h1></div>
    <div class="periodo"><button class="seta" id="per-ant" aria-label="Anterior">‹</button><select id="per-sel" aria-label="Período">${per.modo==='mes'?opts:optsA}</select><button class="seta" id="per-prox" aria-label="Próximo">›</button><span class="modo"><button id="m-mes" class="${per.modo==='mes'?'ativo':''}">Mês</button><button id="m-ano" class="${per.modo==='ano'?'ativo':''}">Ano</button></span></div></div>
   <section class="kpis">
-   <article class="kpi kpi-azul"><div class="kpi-ico">${icone('moeda',24)}</div><p class="kpi-rot">Total aprovado pelos proprietários</p><p class="kpi-valor">${moeda(Fi.total)}</p><p class="kpi-sub">${Fi.n} serviço${Fi.n===1?'':'s'} · ticket médio ${moeda(ticket)} ${delta(Fi.total,Fa.total)}</p></article>
-   <article class="kpi"><div class="kpi-ico" style="--c:#257DE0">${icone('chave',24)}</div><p class="kpi-rot">Custo com prestadores</p><p class="kpi-valor">${moeda(Fi.custo)}</p><p class="kpi-sub">Valor a repassar aos prestadores ${delta(Fi.custo,Fa.custo)}</p></article>
-   <article class="kpi kpi-sol"><div class="kpi-ico">${icone('sol',24)}</div><p class="kpi-rot">Lucro da imobiliária</p><p class="kpi-valor">${moeda(Fi.lucro)}</p><p class="kpi-sub">${tx}% sobre o custo · ${margem.toFixed(1).replace('.',',')}% do faturado ${delta(Fi.lucro,Fa.lucro)}</p></article>
+   ${veLucro()?`   <article class="kpi kpi-azul"><div class="kpi-ico">\${icone('moeda',24)}</div><p class="kpi-rot">Total aprovado pelos proprietários</p><p class="kpi-valor">\${moeda(Fi.total)}</p><p class="kpi-sub">\${Fi.n} serviço\${Fi.n===1?'':'s'} · ticket médio \${moeda(ticket)} \${delta(Fi.total,Fa.total)}</p></article>
+   <article class="kpi"><div class="kpi-ico" style="--c:#257DE0">\${icone('chave',24)}</div><p class="kpi-rot">Custo com prestadores</p><p class="kpi-valor">\${moeda(Fi.custo)}</p><p class="kpi-sub">Valor a repassar aos prestadores \${delta(Fi.custo,Fa.custo)}</p></article>
+   <article class="kpi kpi-sol"><div class="kpi-ico">\${icone('sol',24)}</div><p class="kpi-rot">Lucro da imobiliária</p><p class="kpi-valor">\${moeda(Fi.lucro)}</p><p class="kpi-sub">\${tx}% sobre o custo · \${margem.toFixed(1).replace('.',',')}% do faturado \${delta(Fi.lucro,Fa.lucro)}</p></article>
+`:(()=>{ const px=dataPagamento(); const ap=CHAMADOS.filter(c=>c.status==='concluido'&&!c.pagoEm&&c.pagamentoPrevisto===px.sexta);
+     return `<article class="kpi kpi-azul"><div class="kpi-ico">${icone('chave',24)}</div><p class="kpi-rot">Custo com prestadores</p><p class="kpi-valor">${moeda(Fi.custo)}</p><p class="kpi-sub">${Fi.n} serviço(s) aprovados no período ${delta(Fi.custo,Fa.custo)}</p></article>
+     <article class="kpi kpi-sol"><div class="kpi-ico">${icone('moeda',24)}</div><p class="kpi-rot">A pagar na sexta ${dataBR(px.sexta,false)}</p><p class="kpi-valor">${moeda(ap.reduce((s,c)=>s+c.valorServico,0))}</p><p class="kpi-sub">${ap.length} serviço(s) liberado(s) · corte quarta 14:00</p></article>
+     <article class="kpi"><div class="kpi-ico" style="--c:#257DE0">${icone('casa',24)}</div><p class="kpi-rot">Chamados abertos</p><p class="kpi-valor">${abertos.length}</p><p class="kpi-sub">no período selecionado</p></article>`; })()}
    <article class="kpi"><div class="kpi-ico" style="--c:#6A4CE2">${icone('relogio',24)}</div><p class="kpi-rot">Em negociação agora</p><p class="kpi-valor">${moeda(negV)}</p><p class="kpi-sub">${neg.length} proposta${neg.length===1?'':'s'} aguardando o proprietário</p></article></section>
-  <p class="nota">Valores consideram os serviços <strong>aprovados pelo proprietário</strong> no período (pela data da aprovação). Comparação com o ${per.modo==='mes'?'mês':'ano'} anterior.</p>
+  <p class="nota">${veLucro()?'':'Lucro da imobiliária visível apenas para o perfil Master +. '}Valores consideram os serviços <strong>aprovados pelo proprietário</strong> no período (pela data da aprovação). Comparação com o ${per.modo==='mes'?'mês':'ano'} anterior.</p>
   <section class="cartao"><div class="bloco-cab"><div><h2>Chamados por etapa</h2><p class="suave pequeno">${abertos.length} chamado(s) aberto(s) em ${titulo.toLowerCase()}, pela situação atual</p></div><a class="botao botao-pequeno" href="#painel" id="ver-lista">Ver lista completa</a></div>
-   <div class="etapas">${FLUXO.map((k,i)=>`<a class="etapa-card" data-f="${k}" style="--c:${STATUS[k][1]}"><span class="etapa-ico">${icone(STATUS[k][2],22)}</span><span class="etapa-num">${porSt[k]?.n||0}</span><span class="etapa-nome">${STATUS[k][0]}</span><span class="etapa-valor">${porSt[k]?.v?moedaCurta(porSt[k].v):'&nbsp;'}</span><span class="etapa-passo">${i+1}</span></a>`).join('')}</div>
+   <div class="etapas">${FLUXO.map((k,i)=>`<a class="etapa-card" data-f="${k}" style="--c:${STATUS[k][1]}"><span class="etapa-ico">${icone(STATUS[k][2],22)}</span><span class="etapa-num">${porSt[k]?.n||0}</span><span class="etapa-nome">${STATUS[k][0]}</span><span class="etapa-valor">${veLucro()&&porSt[k]?.v?moedaCurta(porSt[k].v):'&nbsp;'}</span><span class="etapa-passo">${i+1}</span></a>`).join('')}</div>
    ${somaF?`<div class="barra" role="img" aria-label="Distribuição por etapa">${FLUXO.filter(k=>porSt[k]?.n).map(k=>`<span style="flex:${porSt[k].n};--c:${STATUS[k][1]}" data-tip="${STATUS[k][0]}: ${porSt[k].n} (${Math.round(porSt[k].n/somaF*100)}%)"></span>`).join('')}</div>`:''}
    ${cancel?`<p class="suave pequeno" style="margin:10px 0 0">${cancel} cancelado(s) — não aprovado pela imobiliária ou recusado pelo proprietário</p>`:''}</section>
-  <div class="dash-grade"><section class="cartao"><div class="bloco-cab"><div><h2>Custos e lucro por mês</h2><p class="suave pequeno">Serviços aprovados · ${per.modo==='mes'?'últimos 12 meses':'jan a dez de '+per.a}</p></div><div class="legenda"><span><i style="--c:#257DE0"></i>Custo prestadores</span><span><i style="--c:#F2A600"></i>Lucro imobiliária</span></div></div>
+  <div class="dash-grade"><section class="cartao"><div class="bloco-cab"><div><h2>${veLucro()?'Custos e lucro por mês':'Custos com prestadores por mês'}</h2><p class="suave pequeno">Serviços aprovados · ${per.modo==='mes'?'últimos 12 meses':'jan a dez de '+per.a}</p></div><div class="legenda"><span><i style="--c:#257DE0"></i>Custo prestadores</span>${veLucro()?'<span><i style="--c:#F2A600"></i>Lucro imobiliária</span>':''}</div></div>
     <div class="fig"><svg id="graf" role="img" aria-label="Colunas empilhadas de custo de prestadores e lucro da imobiliária por mês"></svg></div>
     <details class="bloco" style="margin-top:12px"><summary>Ver em tabela</summary><div class="scroll"><table class="tabela" id="tab-serie"></table></div></details></section>
    <section class="cartao"><div class="bloco-cab"><div><h2>O que mais quebra</h2><p class="suave pequeno">Tipos de manutenção pedidos no período</p></div></div>
     ${rank.length?`<ul class="ranking">${rank.map(([t,n])=>`<li data-tip="${esc(t)}: ${n} chamado(s)"><span>${esc(t)}</span><b>${n}</b><span class="rb"><span style="width:${Math.max(3,Math.round(n/rank[0][1]*100))}%"></span></span></li>`).join('')}</ul>`:'<p class="vazio">Nenhum chamado no período.</p>'}</section></div>
   <section class="cartao"><div class="bloco-cab"><div><h2>Serviços aprovados no período</h2><p class="suave pequeno">Base para o lançamento no setor administrativo</p></div></div>
-   ${!Fi.l.length?`<p class="vazio">Nenhum serviço aprovado em ${titulo.toLowerCase()}.</p>`:`<div class="scroll"><table class="tabela"><thead><tr><th>Aprovado em</th><th>Protocolo</th><th>Imóvel / proprietário</th><th>Etapa</th><th class="dir">Custo</th><th class="dir">Lucro</th><th class="dir">Total</th></tr></thead><tbody>
-   ${Fi.l.sort((a,b)=>b.aprovData.localeCompare(a.aprovData)).map(c=>`<tr class="clic" data-id="${c.id}"><td class="pequeno nowrap">${dataBR(c.aprovData,false)}</td><td class="nowrap"><a href="#chamado-${c.id}">${esc(c.protocolo)}</a></td><td><strong>${esc(c.codigo)}</strong><br><span class="suave pequeno">${esc(c.prop.nome)}</span></td><td>${badge(c.status)}</td><td class="dir">${moeda(c.valorServico)}</td><td class="dir lucro">${moeda(c.valorTaxa)}</td><td class="dir"><strong>${moeda(c.valorTotal)}</strong></td></tr>`).join('')}
-   </tbody><tfoot><tr><td colspan="4"><strong>Total do período</strong></td><td class="dir"><strong>${moeda(Fi.custo)}</strong></td><td class="dir lucro"><strong>${moeda(Fi.lucro)}</strong></td><td class="dir"><strong>${moeda(Fi.total)}</strong></td></tr></tfoot></table></div>`}</section>`;
+   ${!Fi.l.length?`<p class="vazio">Nenhum serviço aprovado em ${titulo.toLowerCase()}.</p>`:`<div class="scroll"><table class="tabela"><thead><tr><th>Aprovado em</th><th>Protocolo</th><th>Imóvel / proprietário</th><th>Etapa</th><th class="dir">Custo</th>${veLucro()?'<th class="dir">Lucro</th><th class="dir">Total</th>':''}</tr></thead><tbody>
+   ${Fi.l.sort((a,b)=>b.aprovData.localeCompare(a.aprovData)).map(c=>`<tr class="clic" data-id="${c.id}"><td class="pequeno nowrap">${dataBR(c.aprovData,false)}</td><td class="nowrap"><a href="#chamado-${c.id}">${esc(c.protocolo)}</a></td><td><strong>${esc(c.codigo)}</strong><br><span class="suave pequeno">${esc(c.prop.nome)}</span></td><td>${badge(c.status)}</td><td class="dir">${moeda(c.valorServico)}</td>${veLucro()?`<td class="dir lucro">${moeda(c.valorTaxa)}</td><td class="dir"><strong>${moeda(c.valorTotal)}</strong></td>`:''}</tr>`).join('')}
+   </tbody><tfoot><tr><td colspan="4"><strong>Total do período</strong></td><td class="dir"><strong>${moeda(Fi.custo)}</strong></td>${veLucro()?`<td class="dir lucro"><strong>${moeda(Fi.lucro)}</strong></td><td class="dir"><strong>${moeda(Fi.total)}</strong></td>`:''}</tr></tfoot></table></div>`}</section>`;
 }
 function serieMeses() {
   const base = per.modo==='mes' ? new Date(per.a, per.m-11, 1) : new Date(per.a, 0, 1); const s=[];
   for (let i=0;i<12;i++){ const d=new Date(base.getFullYear(), base.getMonth()+i, 1); const k=d.getFullYear()+'-'+pad(d.getMonth()+1);
-    const l=CHAMADOS.filter(c=>FIN.includes(c.status)&&c.aprovData&&c.aprovData.startsWith(k)); s.push({k,rot:MC[d.getMonth()],ano:d.getFullYear(),custo:l.reduce((a,c)=>a+c.valorServico,0),lucro:l.reduce((a,c)=>a+c.valorTaxa,0),n:l.length,sel:per.modo==='mes'&&d.getMonth()===per.m&&d.getFullYear()===per.a}); }
+    const l=CHAMADOS.filter(c=>FIN.includes(c.status)&&c.aprovData&&c.aprovData.startsWith(k)); s.push({k,rot:MC[d.getMonth()],ano:d.getFullYear(),custo:l.reduce((a,c)=>a+c.valorServico,0),lucro:veLucro()?l.reduce((a,c)=>a+c.valorTaxa,0):0,n:l.length,sel:per.modo==='mes'&&d.getMonth()===per.m&&d.getFullYear()===per.a}); }
   return s;
 }
 let roGraf;
@@ -593,12 +664,12 @@ function desenharGrafico() {
   for(let v=0;v<=topo+1e-6;v+=p){const yy=Math.round(y(v))+.5;o+=`<line x1="${ml}" x2="${W-6}" y1="${yy}" y2="${yy}" class="gl"/>`;if(!estreito)o+=`<text x="${ml-8}" y="${yy+4}" text-anchor="end">${v>=10000?Math.round(v/1000)+' mil':v.toLocaleString('pt-BR')}</text>`;}
   const r=(x,y0,w,y1,top)=>top?`M${x} ${y1} V${y0+4} Q${x} ${y0} ${x+4} ${y0} H${x+w-4} Q${x+w} ${y0} ${x+w} ${y0+4} V${y1} Z`:`M${x} ${y1} V${y0} H${x+w} V${y1} Z`;
   s.forEach((m,i)=>{ const cx=ml+slot*i+slot/2, x=cx-bw/2, tot=m.custo+m.lucro, yC=y(m.custo), yT=y(tot); const temL=m.lucro>0&&yC-yT>2.5;
-    o+=`<g class="${m.sel?'sel':''}" data-tip="${m.rot.charAt(0).toUpperCase()+m.rot.slice(1)}/${m.ano}|Custo prestadores: ${moeda(m.custo)}|Lucro imobiliária: ${moeda(m.lucro)}|Total: ${moeda(tot)}|${m.n} serviço(s)"><rect class="alvo" x="${cx-slot/2}" y="${mt}" width="${slot}" height="${ph}"/>`;
+    o+=`<g class="${m.sel?'sel':''}" data-tip="${m.rot.charAt(0).toUpperCase()+m.rot.slice(1)}/${m.ano}|Custo prestadores: ${moeda(m.custo)}${veLucro()?'|Lucro imobiliária: '+moeda(m.lucro)+'|Total: '+moeda(tot):''}|${m.n} serviço(s)"><rect class="alvo" x="${cx-slot/2}" y="${mt}" width="${slot}" height="${ph}"/>`;
     if(m.custo>0) o+=`<path d="${r(x,temL?yC+1:yC,bw,base,!temL)}" fill="#257DE0"/>`; if(temL) o+=`<path d="${r(x,yT,bw,yC-1,true)}" fill="#F2A600"/>`;
     if((m.sel||tot===mx)&&tot>0&&!estreito) o+=`<text x="${cx}" y="${yT-7}" text-anchor="middle" class="val">${moedaCurta(tot)}</text>`;
     o+=`<text x="${cx}" y="${H-6}" text-anchor="middle" class="${m.sel?'sel-t':''}">${estreito?m.rot[0]:m.rot}</text></g>`; });
   o+=`<line x1="${ml}" x2="${W-6}" y1="${base+.5}" y2="${base+.5}" class="bl"/>`; svg.innerHTML=o;
-  $('#tab-serie').innerHTML=`<thead><tr><th>Mês</th><th>Serviços</th><th class="dir">Custo</th><th class="dir">Lucro</th><th class="dir">Total</th></tr></thead><tbody>${[...s].reverse().map(m=>`<tr><td>${m.rot}/${m.ano}</td><td>${m.n}</td><td class="dir">${moeda(m.custo)}</td><td class="dir">${moeda(m.lucro)}</td><td class="dir"><b>${moeda(m.custo+m.lucro)}</b></td></tr>`).join('')}</tbody>`;
+  $('#tab-serie').innerHTML=`<thead><tr><th>Mês</th><th>Serviços</th><th class="dir">Custo</th>${veLucro()?'<th class="dir">Lucro</th><th class="dir">Total</th>':''}</tr></thead><tbody>${[...s].reverse().map(m=>`<tr><td>${m.rot}/${m.ano}</td><td>${m.n}</td><td class="dir">${moeda(m.custo)}</td>${veLucro()?`<td class="dir">${moeda(m.lucro)}</td><td class="dir"><b>${moeda(m.custo+m.lucro)}</b></td>`:''}</tr>`).join('')}</tbody>`;
   dicas(svg);
 }
 function dicas(raiz=document) {
@@ -619,6 +690,8 @@ function vConfig() {
     <label class="opcao"><input type="checkbox" id="cfg-colab" ${CONF.notificar_colaboradores?'checked':''}><span><strong>Avisar também os colaboradores</strong> com perfil Administrador ou Manutenção (que entram com e-mail próprio)</span></label>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="botao botao-primario" value="salvar">Salvar</button><button class="botao botao-contorno" value="testar">Salvar e enviar e-mail de teste</button></div></section>
   <section class="cartao"><h2>E-mail de contato nos PDFs</h2><p class="suave pequeno">Aparece nos PDFs para prestadores e proprietários responderem.</p><label>E-mail de contato<input type="email" id="cfg-contato" value="${esc(CONF.contato_email||'')}"></label>
+    <hr class="sep"><h2>Lote semanal de pagamento</h2><p class="suave pequeno">Toda quarta às 14:10 estes e-mails recebem os PDFs de todos os serviços finalizados até 14:00 (pagamento na sexta).</p>
+    <div class="lista-emails" id="lista-lote">${((CONF.lote_emails||[]).length?CONF.lote_emails:['']).map(linha).join('')}</div><p><button type="button" class="botao botao-pequeno" id="add-lote">+ Incluir outro e-mail</button></p>
     <hr class="sep"><h2>Taxa da imobiliária</h2><label>Percentual sobre o orçamento (%)<input id="cfg-taxa" inputmode="decimal" value="${esc(String(TAXA()).replace('.',','))}"></label><p class="suave pequeno">Vale para as novas propostas. As já geradas mantêm a taxa da época.</p></section></form>
   <template id="tpl-em">${linha('')}</template>`;
 }
@@ -635,7 +708,7 @@ async function vColab() {
   <section class="cartao"><h2>Novo colaborador</h2><form class="form" id="f-novo"><div id="novo-erro"></div><label>Nome completo<input id="n-nome" required></label>
     <label>Usuário de acesso<input id="n-user" placeholder="ex.: marina" autocapitalize="none"><small>Ele entra com este usuário e a senha abaixo. Ou informe o e-mail de quem já tem login em outro sistema do ajudaimob (aí não precisa de senha).</small></label>
     <label>Senha inicial (mín. 8)<input id="n-senha" type="text"></label>
-    <label>Perfil<select id="n-perfil"><option value="manutencao">Manutenção — avalia e conduz chamados</option><option value="administrativo">Administrativo — consulta e baixa arquivos</option><option value="admin">Administrador — tudo + colaboradores e configurações</option></select></label>
+    <label>Perfil<select id="n-perfil"><option value="manutencao">Manutenção — avalia e conduz chamados</option><option value="master">Master — todos os chamados e pagamentos, sem ver o lucro</option><option value="administrativo">Administrativo — pagamentos, consulta e PDFs</option><option value="master_plus">Master + — tudo, inclusive o lucro, colaboradores e configurações</option></select></label>
     <button class="botao botao-primario">Cadastrar</button></form></section></div>`;
 }
 
@@ -696,13 +769,15 @@ function bind(h) {
   }
   if (h==='configuracoes') {
     const lista=$('#lista-em');
+    const lote=$('#lista-lote'); $('#add-lote').onclick=()=>{ lote.appendChild($('#tpl-em').content.cloneNode(true)); lote.lastElementChild.querySelector('input').focus(); };
+    lote.onclick=e=>{ if(!e.target.matches('[data-rm]'))return; if(lote.children.length===1){lote.querySelector('input').value='';return;} e.target.closest('.linha-email').remove(); };
     $('#add-em').onclick=()=>{ lista.appendChild($('#tpl-em').content.cloneNode(true)); lista.lastElementChild.querySelector('input').focus(); };
     lista.onclick=e=>{ if(!e.target.matches('[data-rm]'))return; if(lista.children.length===1){lista.querySelector('input').value='';return;} e.target.closest('.linha-email').remove(); };
-    $('#f-cfg').onsubmit=tenta(async e=>{ const ems=[...new Set([...lista.querySelectorAll('input')].map(i=>i.value.trim().toLowerCase()).filter(Boolean))]; const inv=ems.filter(x=>!reEmail.test(x)); const ct=$('#cfg-contato').value.trim().toLowerCase(); const tx=+String($('#cfg-taxa').value).replace(',','.');
-      lista.querySelectorAll('input').forEach(i=>i.classList.toggle('invalido', !!i.value.trim() && !reEmail.test(i.value.trim())));
+    $('#f-cfg').onsubmit=tenta(async e=>{ const ems=[...new Set([...lista.querySelectorAll('input')].map(i=>i.value.trim().toLowerCase()).filter(Boolean))]; const lts=[...new Set([...lote.querySelectorAll('input')].map(i=>i.value.trim().toLowerCase()).filter(Boolean))]; const inv=[...ems,...lts].filter(x=>!reEmail.test(x)); const ct=$('#cfg-contato').value.trim().toLowerCase(); const tx=+String($('#cfg-taxa').value).replace(',','.');
+      [...lista.querySelectorAll('input'),...lote.querySelectorAll('input')].forEach(i=>i.classList.toggle('invalido', !!i.value.trim() && !reEmail.test(i.value.trim())));
       const erro=inv.length?'Corrija os e-mails inválidos: '+inv.join(', '):!ems.length?'Deixe pelo menos um e-mail para receber os avisos.':(ct&&!reEmail.test(ct))?'O e-mail de contato dos PDFs não é válido.':(!(tx>=0&&tx<=100))?'Informe uma taxa entre 0 e 100.':'';
       if(erro){ $('#cfg-erro').innerHTML=`<div class="alerta alerta-erro">${esc(erro)}</div>`; return; }
-      const linhas=[{chave:'notificar_emails',valor:ems},{chave:'notificar_colaboradores',valor:$('#cfg-colab').checked},{chave:'contato_email',valor:ct||CONF.contato_email},{chave:'taxa_percentual',valor:tx}].map(x=>({...x, atualizado:new Date().toISOString()}));
+      const linhas=[{chave:'notificar_emails',valor:ems},{chave:'notificar_colaboradores',valor:$('#cfg-colab').checked},{chave:'contato_email',valor:ct||CONF.contato_email},{chave:'taxa_percentual',valor:tx},{chave:'lote_emails',valor:lts}].map(x=>({...x, atualizado:new Date().toISOString()}));
       const { error } = await sb.from('manut_config').upsert(linhas); if (error) throw error; linhas.forEach(x=>CONF[x.chave]=x.valor);
       if (e.submitter && e.submitter.value==='testar') {
         const { data:s } = await sb.auth.getSession();
@@ -710,6 +785,11 @@ function bind(h) {
         toast(r.ok?`Configurações salvas e e-mail de teste enviado para ${esc(ems.join(', '))}. Confira a caixa de entrada (e o spam).`:'Configurações salvas, mas o e-mail de teste não saiu: '+esc(r.motivo||'o envio de e-mail ainda não foi configurado na Vercel.'), 8000);
       } else toast('Configurações salvas.');
       await rerender(); });
+  }
+  if (h==='pagamentos') {
+    document.querySelectorAll('[data-fp]').forEach(a=>a.onclick=()=>{filtroPag=a.dataset.fp;rerender();});
+    document.querySelectorAll('[data-pdffinal]').forEach(b=>b.onclick=tenta(()=>baixarPdfFinal(+b.dataset.pdffinal)));
+    document.querySelectorAll('[data-pagar]').forEach(b=>b.onclick=tenta(async ()=>{ const { error } = await sb.rpc('manut_marcar_pago',{p_id:+b.dataset.pagar,p_pago:b.dataset.v==='1'}); if (error) throw error; await recarregarChamado(+b.dataset.pagar); await rerender(); toast(b.dataset.v==='1'?'Pagamento registrado.':'Pagamento desmarcado.'); }));
   }
   if (h==='colaboradores') {
     document.querySelectorAll('[data-perfil]').forEach(s=>s.onchange=tenta(async ()=>{ const { error } = await sb.from('manut_usuarios').update({perfil:s.value}).eq('email', s.dataset.perfil); if (error) throw error; toast('Perfil atualizado.'); }));
@@ -739,15 +819,22 @@ function bind(h) {
       fp.onsubmit=tenta(async ()=>{ const v=valor(vi.value); if(v<=0) return toast('Informe o valor do serviço.'); if(!$('#p-d').value.trim()) return toast('Escreva o descritivo dos serviços.'); if(!c.prop.nome) return toast('Cadastre o nome do proprietário no quadro "Imóvel e proprietário".');
         const tx=TAXA(), vt=Math.round(v*tx)/100;
         await fim(await atualizar(c,{status:'aguardando',orc_id:$('#p-o').value,valor_servico:v,taxa:tx,valor_taxa:vt,valor_total:Math.round((v+vt)*100)/100,descritivo:$('#p-d').value.trim(),prazo:$('#p-pz').value.trim(),proposta_em:new Date().toISOString()},'Proposta gerada para o proprietário',moeda(v)+' + '+tx+'% = '+moeda(v+vt)),`Proposta gerada: <b>${moeda(v+vt)}</b>. Abra o PDF “Proposta para aprovação” e envie ao proprietário.`); }); }
-    const fr=$('#f-apr'); if(fr){ fr.onsubmit=tenta(async ()=>{ const files=[...$('#a-f').files].slice(0,6); if(!files.length&&!$('#a-o').value.trim()) return toast('Anexe o print/e-mail ou cole o texto da resposta do proprietário.');
+    const fr=$('#f-apr'); if(fr){ fr.onsubmit=tenta(async ()=>{ const files=[...$('#a-f').files].slice(0,6); if(!files.some(f=>/^image\//.test(f.type))) return toast('Anexe o <b>print</b> da aprovação do proprietário (foto da tela do WhatsApp ou do e-mail). Sem o print não é possível registrar a aprovação.', 7000);
         const paths=[...c.comprovP];
         for (const [i,f] of files.entries()) { const pdf=/pdf$/i.test(f.type); const blob=pdf?f:await comprimir(f); const p=`comprovantes/${c.id}/${Date.now()}-${i}.${pdf?'pdf':'jpg'}`;
           const { error } = await sb.storage.from('manutencao').upload(p, blob, {contentType:pdf?'application/pdf':'image/jpeg'}); if (error) throw error; paths.push(p); }
         await fim(await atualizar(c,{status:'aprovado',aprov_meio:$('#a-m').value,aprov_data:$('#a-d').value||hojeISO(),aprov_obs:$('#a-o').value.trim(),comprovantes:paths,aprovado_por:USER.nome,aprovado_em:new Date().toISOString()},'Aprovado pelo proprietário',$('#a-m').value+' · '+files.length+' comprovante(s)'),'Aprovação registrada. O <b>arquivo para o setor administrativo</b> está pronto.'); });
       $('#f-rec').onsubmit=tenta(async ()=>{ await fim(await atualizar(c,{status:'recusado',recusa:$('#r-m').value.trim()},'Recusado pelo proprietário',$('#r-m').value.trim()),'Recusa registrada.'); }); }
     const fd=$('#f-dados'); if(fd){ $('#d-pt').oninput=e=>e.target.value=mascTel(e.target.value); fd.onsubmit=tenta(async ()=>{ await fim(await atualizar(c,{endereco:$('#d-end').value.trim(),prop_nome:$('#d-pn').value.trim(),prop_email:$('#d-pe').value.trim(),prop_tel:$('#d-pt').value.trim()},'Dados do imóvel/proprietário atualizados'),'Dados salvos.'); }); }
+    document.querySelectorAll('[data-pdffinal]').forEach(b=>b.onclick=tenta(()=>baixarPdfFinal(+b.dataset.pdffinal)));
     const bi=$('#b-ini'); if(bi) bi.onclick=tenta(async ()=>{ await fim(await atualizar(c,{status:'execucao',execucao_em:new Date().toISOString()},'Manutenção iniciada'),'Chamado em manutenção.'); });
-    const bf=$('#b-fim'); if(bf) bf.onclick=tenta(async ()=>{ if(!bf.dataset.ok){ bf.dataset.ok=1; bf.textContent='Confirmar: finalizar manutenção?'; return; } await fim(await atualizar(c,{status:'concluido',concluido_em:new Date().toISOString()},'Manutenção finalizada'),'Chamado finalizado.'); });
+    const bf=$('#b-fim'); if(bf) bf.onclick=tenta(async ()=>{
+      const faltam=pendencias(c); if(faltam.length){ toast('<b>Não é possível finalizar.</b> Falta: '+esc(faltam.join(', '))+'.', 9000); return; }
+      if(!bf.dataset.ok){ bf.dataset.ok=1; bf.textContent='Confirmar: finalizar e liberar para pagamento?'; return; }
+      bf.textContent='Gerando o PDF final…';
+      await guardarPdfFinal(c);
+      const n=await atualizar(c,{status:'concluido'},'Manutenção finalizada','Liberado para pagamento');
+      await fim(n,`Chamado finalizado e <b>liberado para pagamento na sexta ${dataBR(n.pagamentoPrevisto,false)}</b>.`); });
     const bv=$('#b-voltar'); if(bv) bv.onclick=tenta(async ()=>{ const volta={reprovado:'novo',recusado:'orcamento',aguardando:'orcamento',aprovado:'aguardando',execucao:'aprovado',concluido:'execucao'}[c.status]; if(!bv.dataset.ok){ bv.dataset.ok=1; bv.textContent='Confirmar: voltar para "'+STATUS[volta][0]+'"?'; return; }
       await fim(await atualizar(c,{status:volta},'Etapa reaberta',STATUS[c.status][0]+' → '+STATUS[volta][0]),'Chamado voltou para: '+STATUS[volta][0]+'.'); });
     const bx=$('#b-excluir'); if(bx) bx.onclick=tenta(async ()=>{ if($('#ex-p').value.trim()!==c.protocolo) return toast('Digite o protocolo exatamente para confirmar.'); const { error } = await sb.from('manut_chamados').delete().eq('id',c.id); if (error) throw error; CHAMADOS=CHAMADOS.filter(x=>x.id!==c.id); toast('Chamado excluído.'); ir('painel'); });

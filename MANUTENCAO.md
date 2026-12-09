@@ -15,9 +15,17 @@ Arquivos:
 
 - **Inquilino**: sem login. Abre o chamado com CPF válido e consulta só o status (protocolo + CPF).
 - **Colaboradores**: entram pelo cadeado no topo.
-  - **Administrador** (André, mesmo login do Frota/Contas): tudo + Colaboradores + Configurações.
+  - **Master +** (André e Liliane): tudo, inclusive o **lucro da imobiliária**, Colaboradores e Configurações.
+  - **Master** (Raphael): vê e conduz todos os chamados e os pagamentos, **sem ver o lucro**.
   - **Manutenção**: avalia e conduz os chamados.
-  - **Administrativo**: vê a Visão geral e baixa os PDFs, sem alterar.
+  - **Administrativo**: Pagamentos, Visão geral (sem lucro) e PDFs, sem alterar chamados.
+
+## Finalização e pagamento
+
+- Só é possível finalizar com tudo preenchido: endereço, proprietário, orçamento, valores, descritivo, data/meio da aprovação e **print da aprovação do proprietário**. Ao finalizar, o sistema gera e guarda o PDF final.
+- **Corte toda quarta às 14:00 (Brasília)**: finalizado até 14:00 → pagamento na **sexta da mesma semana**; a partir de 14:01 → **sexta seguinte**.
+- Tela **Pagamentos**: serviços liberados agrupados pela sexta de pagamento, com "Marcar pago".
+- **Toda quarta às 14:10** o Supabase (pg_cron) chama `api/semanal`, que envia por e-mail os PDFs da semana para os e-mails do "Lote semanal" (Configurações). `MANUTENCAO_SUPABASE_V3.sql` cria tudo isso.
 - Novos colaboradores são criados pelo Administrador em **Colaboradores** (usuário + senha, login `usuário@manutencao.ajudaimob.com.br`), ou com o e-mail de quem já entra em outro sistema do ajudaimob.
 
 ## E-mail de aviso

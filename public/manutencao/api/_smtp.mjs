@@ -23,7 +23,7 @@ function leitor(sock) {
 const b64 = s => Buffer.from(String(s), 'utf8').toString('base64');
 const cab = s => /^[\x20-\x7e]*$/.test(s) ? s : '=?UTF-8?B?' + b64(s) + '?=';
 
-export async function enviarEmail({ host, port = 465, user, pass, from, to, subject, html }) {
+export async function enviarEmail({ host, port = 465, user, pass, from, to, subject, html, anexos = [] }) {
   port = +port || 465;
   const destinos = (Array.isArray(to) ? to : [to]).filter(Boolean);
   const endereco = e => (String(e).match(/<([^>]+)>/) || [null, e])[1].trim();
@@ -56,12 +56,26 @@ export async function enviarEmail({ host, port = 465, user, pass, from, to, subj
     await cmd('DATA', [354]);
     const nomeFrom = String(from).match(/^(.*?)\s*</);
     const fromCab = nomeFrom ? `${cab(nomeFrom[1].replace(/"/g, ''))} <${endereco(from)}>` : endereco(from);
-    const corpo = Buffer.from(html, 'utf8').toString('base64').replace(/.{76}/g, '$&\r\n');
-    const msg = [
+    const b76 = buf => buf.toString('base64').replace(/.{76}/g, '$&\r\n');
+    const corpo = b76(Buffer.from(html, 'utf8'));
+    const cabecalho = [
       `From: ${fromCab}`, `To: ${destinos.map(endereco).join(', ')}`, `Subject: ${cab(subject)}`,
       `Date: ${new Date().toUTCString()}`, `Message-ID: <${Date.now()}.${Math.random().toString(36).slice(2)}@manutencao.ajudaimob.com.br>`,
-      'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', corpo, '.'
-    ].join('\r\n');
+      'MIME-Version: 1.0'];
+    let msg;
+    if (!anexos.length) {
+      msg = [...cabecalho, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', corpo, '.'].join('\r\n');
+    } else {
+      const fr = 'scm_' + Math.random().toString(36).slice(2);
+      const partes = [`--${fr}`, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', corpo];
+      for (const a of anexos) {
+        const nome = String(a.nome || 'arquivo.pdf').replace(/[\r\n"]/g, '');
+        partes.push(`--${fr}`, `Content-Type: ${a.tipo || 'application/pdf'}; name="${cab(nome)}"`, 'Content-Transfer-Encoding: base64',
+          `Content-Disposition: attachment; filename="${cab(nome)}"`, '', b76(Buffer.isBuffer(a.conteudo) ? a.conteudo : Buffer.from(a.base64 || '', 'base64')));
+      }
+      partes.push(`--${fr}--`);
+      msg = [...cabecalho, `Content-Type: multipart/mixed; boundary="${fr}"`, '', ...partes, '.'].join('\r\n');
+    }
     await cmd(msg, [250]);
     await cmd('QUIT', [221]).catch(() => {});
   } finally { sock.end(); }
