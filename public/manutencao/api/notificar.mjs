@@ -4,7 +4,7 @@
 //   SMTP_FROM (opcional) → remetente exibido, ex.: "SC Imóveis Manutenções <reservas@scimoveis.com.br>"
 // Não usa a chave secreta do Supabase: os dados vêm de funções do banco que só respondem
 // uma vez, logo após a abertura do chamado, e exigem protocolo + CPF.
-import nodemailer from 'nodemailer';
+import { enviarEmail } from './_smtp.mjs';
 
 const SB_URL = 'https://uzviabnetvygqdjrlpwn.supabase.co';
 const SB_ANON = 'sb_publishable_JNgzdVfKCGozbcLaPADVDA_U_eafWUQ';
@@ -35,14 +35,14 @@ function layout(titulo, conteudo) {
 function transporte() {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) return null;
-  const porta = +SMTP_PORT || 465;
-  return nodemailer.createTransport({ host: SMTP_HOST, port: porta, secure: porta === 465, auth: { user: SMTP_USER, pass: SMTP_PASS } });
+  return { sendMail: ({ from, to, subject, html }) => enviarEmail({ host: SMTP_HOST, port: SMTP_PORT, user: SMTP_USER, pass: SMTP_PASS, from, to, subject, html }) };
 }
 const remetente = () => process.env.SMTP_FROM || `SC Imóveis Manutenções <${process.env.SMTP_USER}>`;
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false });
-  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  let body = req.body || {};
+  if (typeof body === 'string') { try { body = JSON.parse(body || '{}'); } catch (e) { body = {}; } }
   const tp = transporte();
   if (!tp) return res.status(200).json({ ok: false, motivo: 'o envio de e-mail ainda não foi configurado na Vercel (SMTP).' });
 
@@ -57,7 +57,7 @@ export default async function handler(req, res) {
       const cf = await sb('/rest/v1/manut_config?chave=eq.notificar_emails&select=valor', { token });
       const dest = ((cf.j && cf.j[0] && cf.j[0].valor) || []).filter(emailOk).slice(0, 10);
       if (!dest.length) return res.status(200).json({ ok: false, motivo: 'nenhum e-mail cadastrado.' });
-      await tp.sendMail({ from: remetente(), to: dest.join(', '), subject: 'Teste de aviso · SC Imóveis Manutenções',
+      await tp.sendMail({ from: remetente(), to: dest, subject: 'Teste de aviso · SC Imóveis Manutenções',
         html: layout('E-mail de teste', '<p>Este é um e-mail de teste enviado pela tela <strong>Configurações</strong>.</p><p>Se você recebeu, os avisos de novos chamados de manutenção vão chegar neste endereço.</p>') });
       return res.status(200).json({ ok: true });
     }
@@ -69,7 +69,7 @@ export default async function handler(req, res) {
     const dest = (c.destinatarios || []).filter(emailOk).slice(0, 15);
     const tipos = (c.tipos || []).join(', ') + (c.outro ? ' — ' + c.outro : '');
     if (dest.length) {
-      await tp.sendMail({ from: remetente(), to: dest.join(', '), subject: `Novo chamado ${c.protocolo} · Imóvel ${c.codigo}`,
+      await tp.sendMail({ from: remetente(), to: dest, subject: `Novo chamado ${c.protocolo} · Imóvel ${c.codigo}`,
         html: layout('Novo chamado de manutenção', `<p>Um inquilino abriu um novo chamado.</p>
 <p><strong>Protocolo:</strong> ${esc(c.protocolo)}<br><strong>Imóvel:</strong> ${esc(c.codigo)}<br><strong>Inquilino:</strong> ${esc(c.nome)} · ${esc(c.telefone)}<br><strong>Tipo:</strong> ${esc(tipos)}<br><strong>Fotos:</strong> ${esc(c.fotos)}</p>
 <p style="background:#F6F2EA;padding:12px;border-radius:6px;white-space:pre-wrap">${esc(c.descricao)}</p>
