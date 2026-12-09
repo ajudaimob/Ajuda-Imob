@@ -782,7 +782,7 @@ function bind(h) {
       if (e.submitter && e.submitter.value==='testar') {
         const { data:s } = await sb.auth.getSession();
         const r = await fetch('api/notificar', { method:'POST', headers:{'content-type':'application/json', authorization:'Bearer '+(s.session?s.session.access_token:'')}, body:JSON.stringify({teste:true}) }).then(r=>r.json()).catch(()=>({ok:false}));
-        toast(r.ok?`Configurações salvas e e-mail de teste enviado para ${esc(ems.join(', '))}. Confira a caixa de entrada (e o spam).`:'Configurações salvas, mas o e-mail de teste não saiu: '+esc(r.motivo||'o envio de e-mail ainda não foi configurado na Vercel.'), 8000);
+        toast(r.ok?`Configurações salvas e e-mail de teste enviado para ${esc((r.para||ems).join(', '))}. Confira a caixa de entrada (e o spam).`:'Configurações salvas, mas o e-mail de teste não saiu: '+esc(r.motivo||'o envio de e-mail ainda não foi configurado na Vercel.'), 8000);
       } else toast('Configurações salvas.');
       await rerender(); });
   }

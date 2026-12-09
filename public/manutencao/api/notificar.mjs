@@ -53,13 +53,17 @@ export default async function handler(req, res) {
       const eu = await sb('/auth/v1/user', { token });
       const email = eu.ok && eu.j && eu.j.email ? eu.j.email.toLowerCase() : '';
       const u = await sb(`/rest/v1/manut_usuarios?email=eq.${encodeURIComponent(email)}&select=perfil,ativo`, { token });
-      if (!email || !u.ok || !u.j || !u.j[0] || u.j[0].perfil !== 'admin' || !u.j[0].ativo) return res.status(403).json({ ok: false, motivo: 'somente o administrador.' });
-      const cf = await sb('/rest/v1/manut_config?chave=eq.notificar_emails&select=valor', { token });
-      const dest = ((cf.j && cf.j[0] && cf.j[0].valor) || []).filter(emailOk).slice(0, 10);
+      if (!email || !u.ok || !u.j || !u.j[0] || !['admin','master_plus'].includes(u.j[0].perfil) || !u.j[0].ativo) return res.status(403).json({ ok: false, motivo: 'somente o administrador.' });
+      // Vai para o e-mail de quem clicou (se for uma caixa real); senão, para a lista de avisos
+      let dest = emailOk(email) && !email.endsWith('@manutencao.ajudaimob.com.br') ? [email] : [];
+      if (!dest.length) {
+        const cf = await sb('/rest/v1/manut_config?chave=eq.notificar_emails&select=valor', { token });
+        dest = ((cf.j && cf.j[0] && cf.j[0].valor) || []).filter(emailOk).slice(0, 10);
+      }
       if (!dest.length) return res.status(200).json({ ok: false, motivo: 'nenhum e-mail cadastrado.' });
       await tp.sendMail({ from: remetente(), to: dest, subject: 'Teste de aviso · SC Imóveis Manutenções',
-        html: layout('E-mail de teste', '<p>Este é um e-mail de teste enviado pela tela <strong>Configurações</strong>.</p><p>Se você recebeu, os avisos de novos chamados de manutenção vão chegar neste endereço.</p>') });
-      return res.status(200).json({ ok: true });
+        html: layout('E-mail de teste', '<p>Este é um e-mail de teste enviado pela tela <strong>Configurações</strong>.</p><p>Se você recebeu, o envio automático de e-mails do sistema está funcionando.</p>') });
+      return res.status(200).json({ ok: true, para: dest });
     }
 
     // Aviso de novo chamado
