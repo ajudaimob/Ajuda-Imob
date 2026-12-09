@@ -42,3 +42,12 @@ Configurado no projeto da Vercel (Settings → Environment Variables):
 | `SMTP_FROM` | `SC Imóveis Manutenções <reservas@scimoveis.com.br>` (opcional) |
 
 Quem recebe o aviso é definido pelo Administrador em **Configurações** (padrão: reservas@scimoveis.com.br). Sem as variáveis SMTP, o sistema funciona normalmente, só não envia e-mail.
+
+## Pagamento antecipado (v5)
+
+- Em **Pagamentos**, os perfis **Master +** e **Master** veem o botão **Antecipar** nos serviços liberados e ainda não pagos.
+- Escolhem a nova data (de hoje até um dia antes da data prevista) e informam o motivo.
+- O serviço sai do lote de quarta e o PDF final vai na hora por e-mail para os endereços de **Configurações → Pagamento antecipado** (padrão: liliane@scimoveis.com.br).
+- Se o e-mail falhar, aparece **Reenviar e-mail** no mesmo serviço.
+- **Próximos pagamentos** (em Pagamentos e na Visão geral) lista tudo o que está liberado e não pago, agrupado por data, com quantidade, prestadores e total.
+- Banco: `MANUTENCAO_SUPABASE_V5.sql`. A data de pagamento só muda pela finalização ou pela antecipação.

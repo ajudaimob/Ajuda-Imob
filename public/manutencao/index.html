@@ -159,6 +159,9 @@ details.bloco summary{cursor:pointer;font-weight:600;color:var(--azul);min-heigh
 @media(max-width:560px){.kpis,.etapas{grid-template-columns:1fr 1fr}.kpi{padding:16px}.periodo{width:100%;justify-content:space-between}}
 </style>
 <style>
+.prox-pag{display:grid;gap:8px;margin-top:6px}.pp-linha{display:grid;grid-template-columns:118px minmax(0,1fr) auto;gap:14px;align-items:center;padding:11px 14px;border:1px solid #E6DFD2;border-radius:10px;background:#FBF9F4}
+.pp-data b{display:block;text-transform:capitalize;color:#22386F}.pp-data span{font-size:.85rem;color:#6A6F7C}.pp-valor{font-weight:700;font-size:1.05rem;white-space:nowrap}.pp-ant{color:#6A4CE2;font-weight:600}.pp-atras{border-color:#F4723066;background:#FFF4EE}.pp-atras .pp-ant{color:#C2410C}
+@media(max-width:600px){.pp-linha{grid-template-columns:1fr auto}.pp-info{grid-column:1/-1;order:3}}
 .modal{position:fixed;inset:0;z-index:40;background:rgba(20,26,40,.55);display:flex;align-items:flex-start;justify-content:center;padding:28px 12px;overflow-y:auto}
 .modal-in{width:min(820px,100%)}.modal-bar{display:flex;justify-content:space-between;align-items:center;color:#fff;margin-bottom:10px;gap:10px;flex-wrap:wrap}.modal-bar .botao{min-height:38px;padding:7px 14px}
 .folha{background:#fff;border-radius:4px;box-shadow:0 20px 50px rgba(0,0,0,.3);padding:44px 48px 30px;font-size:.82rem;line-height:1.55;color:#1D2433}
@@ -264,6 +267,9 @@ let CONF = { notificar_emails:['reservas@scimoveis.com.br'], notificar_colaborad
 const opera = () => USER && ['master_plus','master','manutencao'].includes(USER.perfil);
 const ehAdmin = () => USER && USER.perfil === 'master_plus';
 const veLucro = () => USER && USER.perfil === 'master_plus';
+const podeAntecipar = () => USER && ['master_plus','master'].includes(USER.perfil);
+const DIAS_SEM=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const diaPag = d => d ? DIAS_SEM[new Date(d+'T12:00:00').getDay()]+' '+dataBR(d,false) : '—';
 const podePagar = () => USER && ['master_plus','master','administrativo'].includes(USER.perfil);
 const TAXA = () => +CONF.taxa_percentual || 20;
 
@@ -274,7 +280,7 @@ function deLinha(r) {
     valorServico:r.valor_servico==null?null:+r.valor_servico, taxa:r.taxa==null?null:+r.taxa, valorTaxa:r.valor_taxa==null?null:+r.valor_taxa, valorTotal:r.valor_total==null?null:+r.valor_total,
     descritivo:r.descritivo, prazo:r.prazo, propostaEm:tsLocal(r.proposta_em), aprovMeio:r.aprov_meio, aprovData:r.aprov_data||'', aprovObs:r.aprov_obs, comprovP:r.comprovantes||[],
     aprovadoPor:r.aprovado_por, aprovadoEm:tsLocal(r.aprovado_em), recusa:r.recusa, execucaoEm:tsLocal(r.execucao_em), concluidoEm:tsLocal(r.concluido_em),
-    pagamentoPrevisto:r.pagamento_previsto||'', pagoEm:tsLocal(r.pago_em), pagoPor:r.pago_por||'',
+    pagamentoPrevisto:r.pagamento_previsto||'', pagoEm:tsLocal(r.pago_em), pagoPor:r.pago_por||'', antecipado:!!r.antecipado, antecipadoPor:r.antecipado_por||'', antecipadoMotivo:r.antecipado_motivo||'', antecipadoEmail:tsLocal(r.antecipado_email_em),
     hist:(r.historico||[]).map(h=>({...h, q: h.q && h.q.length>16 ? tsLocal(h.q) : h.q})) };
 }
 async function carregarTudo() {
@@ -461,7 +467,7 @@ async function vChamado(id) {
     <label>Print da aprovação do proprietário * <small>Foto da tela do WhatsApp ou do e-mail (obrigatório). Pode anexar PDF também.</small><input type="file" id="a-f" accept="image/*,application/pdf" multiple></label><label>Texto da mensagem / observações<textarea id="a-o" rows="3" placeholder="Cole aqui a resposta do proprietário, se preferir."></textarea></label><div><button class="botao botao-primario">Marcar como aprovado</button></div></form>
     <hr class="sep"><details class="bloco"><summary>Proprietário recusou</summary><form class="form" id="f-rec" style="margin-top:12px"><label>Motivo / observação<textarea id="r-m" rows="2"></textarea></label><div><button class="botao botao-perigo">Registrar recusa</button></div></form></details></section>`);
   if (FIN.includes(s)) H.push(`<section class="cartao etapa"><h2><span class="num">4</span> Aprovação do proprietário</h2><dl class="dados"><div><dt>Meio</dt><dd>${esc(c.aprovMeio)}</dd></div><div><dt>Data</dt><dd>${dataBR(c.aprovData,false)}</dd></div><div><dt>Registrado por</dt><dd>${esc(c.aprovadoPor)}</dd></div></dl>${c.aprovObs?`<p class="descricao">${esc(c.aprovObs)}</p>`:''}${comps.length?`<div class="galeria" style="margin-top:14px">${comps.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Comprovante"></a>`).join('')}</div>`:''}${compsPdf.length?`<p style="margin-top:10px">${compsPdf.map((p,i)=>`<button class="botao botao-pequeno" data-abrirpdf="${esc(p)}">📄 Comprovante PDF ${i+1}</button>`).join(' ')}</p>`:''}
-    ${s==='aprovado'&&op?'<hr class="sep"><button class="botao botao-primario" id="b-ini">Iniciar manutenção</button>':''}${s==='execucao'&&op?`<hr class="sep"><p class="suave pequeno">Em manutenção desde ${dataBR(c.execucaoEm)}.</p>${pendencias(c).length?`<div class="alerta alerta-aviso"><b>Para finalizar, falta:</b> ${esc(pendencias(c).join(', '))}.</div>`:`<p class="suave pequeno">Finalizando agora, o pagamento sai na <b>sexta ${dataBR(dataPagamento().sexta,false)}</b> (corte: quarta às 14:00).</p>`}<button class="botao botao-sol" id="b-fim">Finalizar manutenção</button>`:''}${s==='concluido'?`<hr class="sep"><p class="suave pequeno">Finalizado em ${dataBR(c.concluidoEm)}.</p><p>${c.pagoEm?`<span class="badge" style="--c:#008A17"><i></i>Pago em ${dataBR(c.pagoEm)}</span>`:`<span class="badge" style="--c:#F47230"><i></i>Liberado para pagamento · sexta ${dataBR(c.pagamentoPrevisto,false)}</span>`} <button class="botao botao-pequeno" data-pdffinal="${c.id}">PDF final</button></p>`:''}</section>`);
+    ${s==='aprovado'&&op?'<hr class="sep"><button class="botao botao-primario" id="b-ini">Iniciar manutenção</button>':''}${s==='execucao'&&op?`<hr class="sep"><p class="suave pequeno">Em manutenção desde ${dataBR(c.execucaoEm)}.</p>${pendencias(c).length?`<div class="alerta alerta-aviso"><b>Para finalizar, falta:</b> ${esc(pendencias(c).join(', '))}.</div>`:`<p class="suave pequeno">Finalizando agora, o pagamento sai na <b>sexta ${dataBR(dataPagamento().sexta,false)}</b> (corte: quarta às 14:00).</p>`}<button class="botao botao-sol" id="b-fim">Finalizar manutenção</button>`:''}${s==='concluido'?`<hr class="sep"><p class="suave pequeno">Finalizado em ${dataBR(c.concluidoEm)}.</p><p>${c.pagoEm?`<span class="badge" style="--c:#008A17"><i></i>Pago em ${dataBR(c.pagoEm)}</span>`:`<span class="badge" style="--c:#F47230"><i></i>Liberado para pagamento · ${diaPag(c.pagamentoPrevisto)}${c.antecipado?' (antecipado)':''}</span>`} <button class="botao botao-pequeno" data-pdffinal="${c.id}">PDF final</button></p>`:''}</section>`);
   H.push('</div><aside>');
   const docs=[]; if (fase>=1||s==='recusado') docs.push(['orcamento','Solicitação de orçamento','Para enviar aos prestadores'],['comunicado','Comunicado ao proprietário','Informa que estamos orçando']);
   if (fase>=2||s==='recusado') docs.push(['proposta','Proposta para aprovação','Valor total com descritivo · ao proprietário']); if (fase>=3) docs.push(['administrativo','Arquivo para o administrativo','Dossiê completo com comprovante']);
@@ -505,6 +511,31 @@ async function guardarPdfFinal(c) {
     const { error } = await sb.from('manut_pdfs').upsert({ chamado_id:c.id, nome, conteudo:b64, criado:new Date().toISOString() }); if (error) throw error;
   } finally { box.remove(); }
 }
+async function enviarAntecipacao(id, data, motivo) {
+  const { data:s } = await sb.auth.getSession();
+  const r = await fetch('api/antecipar', { method:'POST', headers:{'content-type':'application/json', authorization:'Bearer '+(s.session?s.session.access_token:'')}, body:JSON.stringify({id, data, motivo}) }).then(r=>r.json()).catch(()=>({ok:false, motivo:'sem conexão com o servidor.'}));
+  if (!r.ok) throw new Error(r.motivo||'Não foi possível antecipar.');
+  await recarregarChamado(id); await rerender();
+  toast(r.email?`Pagamento antecipado para <b>${diaPag(r.pagamento)}</b> e PDF enviado para ${esc(r.para.join(', '))}.`:`Pagamento antecipado para <b>${diaPag(r.pagamento)}</b>, mas o e-mail não saiu (${esc(r.motivo)}). Use "Reenviar e-mail".`, 9000);
+}
+function abrirAntecipar(id) {
+  const c=CHAMADOS.find(x=>x.id===id); if(!c) return;
+  const hoje=isoLocal(new Date()); const ant=new Date(c.pagamentoPrevisto+'T12:00:00'); ant.setDate(ant.getDate()-1); const max=isoLocal(ant);
+  const dest=(CONF.antecipado_emails&&CONF.antecipado_emails.length?CONF.antecipado_emails:['liliane@scimoveis.com.br']).join(', ');
+  const m=document.createElement('div'); m.className='modal'; m.innerHTML=`<div class="modal-in" style="width:min(520px,100%)"><section class="cartao"><h2>Antecipar pagamento</h2>
+    <p class="suave pequeno">${esc(c.protocolo)} · imóvel <b>${esc(c.codigo)}</b> · ${esc((c.orcs.find(o=>o.id===c.orcId)||{}).fornecedor||'prestador')} · <b>${moeda(c.valorServico)}</b><br>Hoje está para <b>${diaPag(c.pagamentoPrevisto)}</b>.</p>
+    <form id="f-ant" novalidate><div id="ant-erro"></div><label>Pagar em<input type="date" id="ant-data" min="${hoje}" max="${max}" value="${hoje}" required></label>
+    <label>Motivo da antecipação<textarea id="ant-mot" rows="3" maxlength="500" placeholder="Ex.: prestador precisa do valor para comprar material" required></textarea></label>
+    <p class="suave pequeno">O serviço sai do lote de quarta e o PDF vai agora por e-mail para <b>${esc(dest)}</b>.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="botao botao-primario" id="ant-ok">Antecipar e enviar para pagamento</button><button type="button" class="botao botao-contorno" id="ant-x">Cancelar</button></div></form></section></div>`;
+  document.body.appendChild(m); const fechar=()=>m.remove(); $('#ant-x').onclick=fechar; m.onclick=e=>{ if(e.target===m) fechar(); };
+  $('#ant-mot').focus();
+  $('#f-ant').onsubmit=async e=>{ e.preventDefault(); const d=$('#ant-data').value, mo=$('#ant-mot').value.trim();
+    const erro=!d?'Escolha a data do pagamento.':d<hoje?'Escolha uma data de hoje em diante.':d>max?`A data precisa ser antes de ${dataBR(c.pagamentoPrevisto,false)}.`:mo.length<3?'Informe o motivo da antecipação.':'';
+    if(erro){ $('#ant-erro').innerHTML=`<div class="alerta alerta-erro">${esc(erro)}</div>`; return; }
+    const b=$('#ant-ok'); b.disabled=true; b.textContent='Antecipando e enviando…';
+    try { await enviarAntecipacao(id, d, mo); fechar(); } catch(err) { $('#ant-erro').innerHTML=`<div class="alerta alerta-erro">${esc(erroMsg(err))}</div>`; b.disabled=false; b.textContent='Antecipar e enviar para pagamento'; } };
+}
 async function baixarPdfFinal(id) {
   const { data, error } = await sb.from('manut_pdfs').select('nome,conteudo').eq('chamado_id', id).maybeSingle(); if (error) throw error;
   if (!data) return toast('Este chamado não tem PDF final guardado.');
@@ -512,6 +543,14 @@ async function baixarPdfFinal(id) {
   const url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'})); const a=document.createElement('a'); a.href=url; a.download=data.nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 let filtroPag='apagar';
+function proximosPagamentos(lim=8) {
+  const ab=CHAMADOS.filter(c=>c.status==='concluido'&&c.pagamentoPrevisto&&!c.pagoEm);
+  const g={}; ab.forEach(c=>(g[c.pagamentoPrevisto]=g[c.pagamentoPrevisto]||[]).push(c));
+  const ds=Object.keys(g).sort().slice(0,lim); const hoje=isoLocal(new Date());
+  if (!ds.length) return '<p class="vazio">Nada a pagar no momento.</p>';
+  return `<div class="prox-pag">${ds.map(d=>{ const it=g[d], tot=it.reduce((s,c)=>s+c.valorServico,0), ant=it.filter(c=>c.antecipado).length, atras=d<hoje;
+    return `<div class="pp-linha${atras?' pp-atras':''}"><div class="pp-data"><b>${DIAS_SEM[new Date(d+'T12:00:00').getDay()]}</b><span>${dataBR(d,false)}</span></div><div class="pp-info">${it.length} serviço${it.length===1?'':'s'}${ant?` · <span class="pp-ant">${ant} antecipado${ant===1?'':'s'}</span>`:''}${atras?' · <span class="pp-ant">em atraso</span>':''}<br><span class="suave pequeno">${esc(it.map(c=>(c.orcs.find(o=>o.id===c.orcId)||{}).fornecedor||c.protocolo).slice(0,3).join(', '))}${it.length>3?'…':''}</span></div><div class="pp-valor">${moeda(tot)}</div></div>`; }).join('')}</div>`;
+}
 function vPagamentos() {
   const prox=dataPagamento(); const cont=CHAMADOS.filter(c=>c.status==='concluido'&&c.pagamentoPrevisto);
   const lista=cont.filter(c=>filtroPag==='todos'||(filtroPag==='pagos'?c.pagoEm:!c.pagoEm));
@@ -524,14 +563,14 @@ function vPagamentos() {
    <article class="kpi kpi-azul"><div class="kpi-ico">${icone('relogio',24)}</div><p class="kpi-rot">Próximo corte</p><p class="kpi-valor">Quarta ${fmtQ(prox.quarta)} · 14:00</p><p class="kpi-sub">Finalizados até o corte são pagos na <b style="color:#FFD300">sexta ${dataBR(prox.sexta,false)}</b></p></article>
    <article class="kpi kpi-sol"><div class="kpi-ico">${icone('moeda',24)}</div><p class="kpi-rot">A pagar na sexta ${dataBR(prox.sexta,false)}</p><p class="kpi-valor">${moeda(aPagarProx.reduce((s,c)=>s+c.valorServico,0))}</p><p class="kpi-sub">${aPagarProx.length} serviço(s) liberado(s) aos prestadores</p></article>
    <article class="kpi"><div class="kpi-ico" style="--c:#008A17">${icone('check',24)}</div><p class="kpi-rot">Regra</p><p class="kpi-valor" style="font-size:1.05rem;white-space:normal">Corte quarta 14:00 → paga sexta</p><p class="kpi-sub">A partir de 14:01 vai para a sexta seguinte. Quarta 14:10 o e-mail com os PDFs da semana sai sozinho.</p></article></section>
-  <p class="nota"></p>
+  <section class="cartao"><div class="bloco-cab"><div><h2>Próximos pagamentos</h2><p class="suave pequeno">Tudo que está liberado e ainda não foi pago, por data de pagamento.</p></div></div>${proximosPagamentos()}</section>
   <nav class="resumo" style="grid-template-columns:repeat(3,minmax(0,160px))">${[['apagar','A pagar','#F47230'],['pagos','Pagos','#008A17'],['todos','Todos','#9A968F']].map(([k,l,c])=>`<a data-fp="${k}" class="${filtroPag===k?'ativo':''}" style="--c:${c}"><b>${cont.filter(x=>k==='todos'||(k==='pagos'?x.pagoEm:!x.pagoEm)).length}</b><span>${l}</span></a>`).join('')}</nav>
   ${!datas.length?'<section class="cartao"><p class="vazio">Nenhum serviço aqui.</p></section>':datas.map(d=>{ const g=grupos[d]; const lote=LOTES.find(x=>x.pagamento===d);
-    return `<section class="cartao"><div class="bloco-cab"><div><h2>Pagamento sexta ${dataBR(d,false)}</h2><p class="suave pequeno">${g.length} serviço(s) · ${lote?'📧 Lote enviado por e-mail em '+dataBR(tsLocal(lote.enviado_em)):'E-mail do lote: quarta às 14:10'}</p></div><div style="text-align:right"><span class="suave pequeno">A pagar aos prestadores</span><div style="font-size:1.3rem;font-weight:700">${moeda(g.reduce((s,c)=>s+c.valorServico,0))}</div></div></div>
+    return `<section class="cartao"><div class="bloco-cab"><div><h2>Pagamento ${diaPag(d)}</h2><p class="suave pequeno">${g.length} serviço(s) · ${g.every(c=>c.antecipado)?'Pagamento antecipado (e-mail enviado na hora)':lote?'📧 Lote enviado por e-mail em '+dataBR(tsLocal(lote.enviado_em)):'E-mail do lote: quarta às 14:10'}</p></div><div style="text-align:right"><span class="suave pequeno">A pagar aos prestadores</span><div style="font-size:1.3rem;font-weight:700">${moeda(g.reduce((s,c)=>s+c.valorServico,0))}</div></div></div>
     <div class="scroll"><table class="tabela"><thead><tr><th>Protocolo</th><th>Imóvel</th><th>Prestador</th><th>Finalizado em</th><th class="dir">A pagar</th>${veLucro()?'<th class="dir">Total cobrado</th>':''}<th>Situação</th><th></th></tr></thead><tbody>
     ${g.map(c=>`<tr><td class="nowrap"><a href="#chamado-${c.id}">${esc(c.protocolo)}</a></td><td style="min-width:180px"><strong>${esc(c.codigo)}</strong><br><span class="suave pequeno">${esc(c.endereco)}</span></td><td class="pequeno">${esc((c.orcs.find(o=>o.id===c.orcId)||{}).fornecedor||'—')}</td><td class="pequeno nowrap">${dataBR(c.concluidoEm)}</td><td class="dir"><strong>${moeda(c.valorServico)}</strong></td>${veLucro()?`<td class="dir">${moeda(c.valorTotal)}</td>`:''}
-      <td>${c.pagoEm?`<span class="badge" style="--c:#008A17"><i></i>Pago</span><br><span class="suave pequeno">${dataBR(c.pagoEm)} · ${esc(c.pagoPor)}</span>`:'<span class="badge" style="--c:#F47230"><i></i>Liberado para pagamento</span>'}</td>
-      <td><div class="acoes-pg"><button class="botao botao-pequeno ${c.pagoEm?'botao-contorno':'botao-primario'}" data-pagar="${c.id}" data-v="${c.pagoEm?0:1}">${c.pagoEm?'Desmarcar':'Marcar pago'}</button><button class="botao botao-pequeno" data-pdffinal="${c.id}">PDF</button></div></td></tr>`).join('')}
+      <td>${c.pagoEm?`<span class="badge" style="--c:#008A17"><i></i>Pago</span><br><span class="suave pequeno">${dataBR(c.pagoEm)} · ${esc(c.pagoPor)}</span>`:'<span class="badge" style="--c:#F47230"><i></i>Liberado para pagamento</span>'}${c.antecipado?`<br><span class="badge" style="--c:#6A4CE2"><i></i>Antecipado</span><br><span class="suave pequeno" title="${esc(c.antecipadoMotivo)}">por ${esc(c.antecipadoPor)}${c.antecipadoEmail?' · e-mail enviado':' · e-mail pendente'}</span>`:''}</td>
+      <td><div class="acoes-pg"><button class="botao botao-pequeno ${c.pagoEm?'botao-contorno':'botao-primario'}" data-pagar="${c.id}" data-v="${c.pagoEm?0:1}">${c.pagoEm?'Desmarcar':'Marcar pago'}</button><button class="botao botao-pequeno" data-pdffinal="${c.id}">PDF</button>${podeAntecipar()&&!c.pagoEm?(c.antecipado?(c.antecipadoEmail?'':`<button class="botao botao-pequeno botao-contorno" data-reenviar="${c.id}">Reenviar e-mail</button>`):`<button class="botao botao-pequeno botao-contorno" data-antecipar="${c.id}">Antecipar</button>`):''}</div></td></tr>`).join('')}
     </tbody></table></div></section>`; }).join('')}`;
 }
 
@@ -634,6 +673,7 @@ function vDashboard() {
      <article class="kpi kpi-sol"><div class="kpi-ico">${icone('moeda',24)}</div><p class="kpi-rot">A pagar na sexta ${dataBR(px.sexta,false)}</p><p class="kpi-valor">${moeda(ap.reduce((s,c)=>s+c.valorServico,0))}</p><p class="kpi-sub">${ap.length} serviço(s) liberado(s) · corte quarta 14:00</p></article>
      <article class="kpi"><div class="kpi-ico" style="--c:#257DE0">${icone('casa',24)}</div><p class="kpi-rot">Chamados abertos</p><p class="kpi-valor">${abertos.length}</p><p class="kpi-sub">no período selecionado</p></article>`; })()}
    <article class="kpi"><div class="kpi-ico" style="--c:#6A4CE2">${icone('relogio',24)}</div><p class="kpi-rot">Em negociação agora</p><p class="kpi-valor">${moeda(negV)}</p><p class="kpi-sub">${neg.length} proposta${neg.length===1?'':'s'} aguardando o proprietário</p></article></section>
+  ${podePagar()?`<section class="cartao"><div class="bloco-cab"><div><h2>Próximos pagamentos</h2><p class="suave pequeno">Liberados e ainda não pagos, por data</p></div><a class="botao botao-pequeno botao-contorno" href="#pagamentos">Ver pagamentos</a></div>${proximosPagamentos(4)}</section>`:''}
   <p class="nota">${veLucro()?'':'Lucro da imobiliária visível apenas para o perfil Master +. '}Valores consideram os serviços <strong>aprovados pelo proprietário</strong> no período (pela data da aprovação). Comparação com o ${per.modo==='mes'?'mês':'ano'} anterior.</p>
   <section class="cartao"><div class="bloco-cab"><div><h2>Chamados por etapa</h2><p class="suave pequeno">${abertos.length} chamado(s) aberto(s) em ${titulo.toLowerCase()}, pela situação atual</p></div><a class="botao botao-pequeno" href="#painel" id="ver-lista">Ver lista completa</a></div>
    <div class="etapas">${FLUXO.map((k,i)=>`<a class="etapa-card" data-f="${k}" style="--c:${STATUS[k][1]}"><span class="etapa-ico">${icone(STATUS[k][2],22)}</span><span class="etapa-num">${porSt[k]?.n||0}</span><span class="etapa-nome">${STATUS[k][0]}</span><span class="etapa-valor">${veLucro()&&porSt[k]?.v?moedaCurta(porSt[k].v):'&nbsp;'}</span><span class="etapa-passo">${i+1}</span></a>`).join('')}</div>
@@ -692,6 +732,8 @@ function vConfig() {
   <section class="cartao"><h2>E-mail de contato nos PDFs</h2><p class="suave pequeno">Aparece nos PDFs para prestadores e proprietários responderem.</p><label>E-mail de contato<input type="email" id="cfg-contato" value="${esc(CONF.contato_email||'')}"></label>
     <hr class="sep"><h2>Lote semanal de pagamento</h2><p class="suave pequeno">Toda quarta às 14:10 estes e-mails recebem os PDFs de todos os serviços finalizados até 14:00 (pagamento na sexta).</p>
     <div class="lista-emails" id="lista-lote">${((CONF.lote_emails||[]).length?CONF.lote_emails:['']).map(linha).join('')}</div><p><button type="button" class="botao botao-pequeno" id="add-lote">+ Incluir outro e-mail</button></p>
+    <hr class="sep"><h2>Pagamento antecipado</h2><p class="suave pequeno">Quando um Master + ou Master antecipa um pagamento, estes e-mails recebem na hora o PDF do serviço.</p>
+    <div class="lista-emails" id="lista-ant">${((CONF.antecipado_emails||[]).length?CONF.antecipado_emails:['liliane@scimoveis.com.br']).map(linha).join('')}</div><p><button type="button" class="botao botao-pequeno" id="add-ant">+ Incluir outro e-mail</button></p>
     <hr class="sep"><h2>Taxa da imobiliária</h2><label>Percentual sobre o orçamento (%)<input id="cfg-taxa" inputmode="decimal" value="${esc(String(TAXA()).replace('.',','))}"></label><p class="suave pequeno">Vale para as novas propostas. As já geradas mantêm a taxa da época.</p></section></form>
   <template id="tpl-em">${linha('')}</template>`;
 }
@@ -771,13 +813,15 @@ function bind(h) {
     const lista=$('#lista-em');
     const lote=$('#lista-lote'); $('#add-lote').onclick=()=>{ lote.appendChild($('#tpl-em').content.cloneNode(true)); lote.lastElementChild.querySelector('input').focus(); };
     lote.onclick=e=>{ if(!e.target.matches('[data-rm]'))return; if(lote.children.length===1){lote.querySelector('input').value='';return;} e.target.closest('.linha-email').remove(); };
+    const ant=$('#lista-ant'); $('#add-ant').onclick=()=>{ ant.appendChild($('#tpl-em').content.cloneNode(true)); ant.lastElementChild.querySelector('input').focus(); };
+    ant.onclick=e=>{ if(!e.target.matches('[data-rm]'))return; if(ant.children.length===1){ant.querySelector('input').value='';return;} e.target.closest('.linha-email').remove(); };
     $('#add-em').onclick=()=>{ lista.appendChild($('#tpl-em').content.cloneNode(true)); lista.lastElementChild.querySelector('input').focus(); };
     lista.onclick=e=>{ if(!e.target.matches('[data-rm]'))return; if(lista.children.length===1){lista.querySelector('input').value='';return;} e.target.closest('.linha-email').remove(); };
-    $('#f-cfg').onsubmit=tenta(async e=>{ const ems=[...new Set([...lista.querySelectorAll('input')].map(i=>i.value.trim().toLowerCase()).filter(Boolean))]; const lts=[...new Set([...lote.querySelectorAll('input')].map(i=>i.value.trim().toLowerCase()).filter(Boolean))]; const inv=[...ems,...lts].filter(x=>!reEmail.test(x)); const ct=$('#cfg-contato').value.trim().toLowerCase(); const tx=+String($('#cfg-taxa').value).replace(',','.');
-      [...lista.querySelectorAll('input'),...lote.querySelectorAll('input')].forEach(i=>i.classList.toggle('invalido', !!i.value.trim() && !reEmail.test(i.value.trim())));
+    $('#f-cfg').onsubmit=tenta(async e=>{ const ems=[...new Set([...lista.querySelectorAll('input')].map(i=>i.value.trim().toLowerCase()).filter(Boolean))]; const lts=[...new Set([...lote.querySelectorAll('input')].map(i=>i.value.trim().toLowerCase()).filter(Boolean))]; const ants=[...new Set([...ant.querySelectorAll('input')].map(i=>i.value.trim().toLowerCase()).filter(Boolean))]; const inv=[...ems,...lts,...ants].filter(x=>!reEmail.test(x)); const ct=$('#cfg-contato').value.trim().toLowerCase(); const tx=+String($('#cfg-taxa').value).replace(',','.');
+      [...lista.querySelectorAll('input'),...lote.querySelectorAll('input'),...ant.querySelectorAll('input')].forEach(i=>i.classList.toggle('invalido', !!i.value.trim() && !reEmail.test(i.value.trim())));
       const erro=inv.length?'Corrija os e-mails inválidos: '+inv.join(', '):!ems.length?'Deixe pelo menos um e-mail para receber os avisos.':(ct&&!reEmail.test(ct))?'O e-mail de contato dos PDFs não é válido.':(!(tx>=0&&tx<=100))?'Informe uma taxa entre 0 e 100.':'';
       if(erro){ $('#cfg-erro').innerHTML=`<div class="alerta alerta-erro">${esc(erro)}</div>`; return; }
-      const linhas=[{chave:'notificar_emails',valor:ems},{chave:'notificar_colaboradores',valor:$('#cfg-colab').checked},{chave:'contato_email',valor:ct||CONF.contato_email},{chave:'taxa_percentual',valor:tx},{chave:'lote_emails',valor:lts}].map(x=>({...x, atualizado:new Date().toISOString()}));
+      const linhas=[{chave:'notificar_emails',valor:ems},{chave:'notificar_colaboradores',valor:$('#cfg-colab').checked},{chave:'contato_email',valor:ct||CONF.contato_email},{chave:'taxa_percentual',valor:tx},{chave:'lote_emails',valor:lts},{chave:'antecipado_emails',valor:ants}].map(x=>({...x, atualizado:new Date().toISOString()}));
       const { error } = await sb.from('manut_config').upsert(linhas); if (error) throw error; linhas.forEach(x=>CONF[x.chave]=x.valor);
       if (e.submitter && e.submitter.value==='testar') {
         const { data:s } = await sb.auth.getSession();
@@ -789,6 +833,8 @@ function bind(h) {
   if (h==='pagamentos') {
     document.querySelectorAll('[data-fp]').forEach(a=>a.onclick=()=>{filtroPag=a.dataset.fp;rerender();});
     document.querySelectorAll('[data-pdffinal]').forEach(b=>b.onclick=tenta(()=>baixarPdfFinal(+b.dataset.pdffinal)));
+    document.querySelectorAll('[data-antecipar]').forEach(b=>b.onclick=()=>abrirAntecipar(+b.dataset.antecipar));
+    document.querySelectorAll('[data-reenviar]').forEach(b=>b.onclick=tenta(async ()=>{ const c=CHAMADOS.find(x=>x.id===+b.dataset.reenviar); b.disabled=true; b.textContent='Enviando…'; await enviarAntecipacao(c.id, c.pagamentoPrevisto, ''); }));
     document.querySelectorAll('[data-pagar]').forEach(b=>b.onclick=tenta(async ()=>{ const { error } = await sb.rpc('manut_marcar_pago',{p_id:+b.dataset.pagar,p_pago:b.dataset.v==='1'}); if (error) throw error; await recarregarChamado(+b.dataset.pagar); await rerender(); toast(b.dataset.v==='1'?'Pagamento registrado.':'Pagamento desmarcado.'); }));
   }
   if (h==='colaboradores') {
