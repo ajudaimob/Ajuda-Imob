@@ -45,7 +45,7 @@ Quem recebe o aviso é definido pelo Administrador em **Configurações** (padr�
 
 ## Pagamento antecipado (v5)
 
-- Em **Pagamentos**, os perfis **Master +** e **Master** veem o botão **Antecipar** nos serviços liberados e ainda não pagos.
+- Em **Pagamentos**, o perfil **Master +** vê o botão **Antecipar** nos serviços liberados e ainda não pagos.
 - Escolhem a nova data (de hoje até um dia antes da data prevista) e informam o motivo.
 - O serviço sai do lote de quarta e o PDF final vai na hora por e-mail para os endereços de **Configurações → Pagamento antecipado** (padrão: liliane@scimoveis.com.br).
 - Se o e-mail falhar, aparece **Reenviar e-mail** no mesmo serviço.

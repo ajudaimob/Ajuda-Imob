@@ -267,7 +267,7 @@ let CONF = { notificar_emails:['reservas@scimoveis.com.br'], notificar_colaborad
 const opera = () => USER && ['master_plus','master','manutencao'].includes(USER.perfil);
 const ehAdmin = () => USER && USER.perfil === 'master_plus';
 const veLucro = () => USER && USER.perfil === 'master_plus';
-const podeAntecipar = () => USER && ['master_plus','master'].includes(USER.perfil);
+const podeAntecipar = () => USER && USER.perfil==='master_plus';
 const DIAS_SEM=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
 const diaPag = d => d ? DIAS_SEM[new Date(d+'T12:00:00').getDay()]+' '+dataBR(d,false) : '—';
 const podePagar = () => USER && ['master_plus','master','administrativo'].includes(USER.perfil);
@@ -736,7 +736,7 @@ function vConfig() {
   <section class="cartao"><h2>E-mail de contato nos PDFs</h2><p class="suave pequeno">Aparece nos PDFs para prestadores e proprietários responderem.</p><label>E-mail de contato<input type="email" id="cfg-contato" value="${esc(CONF.contato_email||'')}"></label>
     <hr class="sep"><h2>Lote semanal de pagamento</h2><p class="suave pequeno">Toda quarta às 14:10 estes e-mails recebem os PDFs de todos os serviços finalizados até 14:00 (pagamento na sexta).</p>
     <div class="lista-emails" id="lista-lote">${((CONF.lote_emails||[]).length?CONF.lote_emails:['']).map(linha).join('')}</div><p><button type="button" class="botao botao-pequeno" id="add-lote">+ Incluir outro e-mail</button></p>
-    <hr class="sep"><h2>Pagamento antecipado</h2><p class="suave pequeno">Quando um Master + ou Master antecipa um pagamento, estes e-mails recebem na hora o PDF do serviço.</p>
+    <hr class="sep"><h2>Pagamento antecipado</h2><p class="suave pequeno">Quando um Master + antecipa um pagamento, estes e-mails recebem na hora o PDF do serviço.</p>
     <div class="lista-emails" id="lista-ant">${((CONF.antecipado_emails||[]).length?CONF.antecipado_emails:['liliane@scimoveis.com.br']).map(linha).join('')}</div><p><button type="button" class="botao botao-pequeno" id="add-ant">+ Incluir outro e-mail</button></p>
     <hr class="sep"><h2>Taxa da imobiliária</h2><label>Percentual sobre o orçamento (%)<input id="cfg-taxa" inputmode="decimal" value="${esc(String(TAXA()).replace('.',','))}"></label><p class="suave pequeno">Vale para as novas propostas. As já geradas mantêm a taxa da época.</p></section></form>
   <template id="tpl-em">${linha('')}</template>`;

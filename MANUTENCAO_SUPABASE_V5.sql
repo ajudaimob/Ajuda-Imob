@@ -1,6 +1,6 @@
 -- =====================================================================
 -- SC Imóveis Manutenções · atualização v5 (rode uma vez no SQL Editor do Supabase)
--- • Pagamento antecipado: Master + e Master podem antecipar a data de pagamento
+-- • Pagamento antecipado: Master + pode antecipar a data de pagamento
 --   de um serviço finalizado; o sistema envia na hora o PDF por e-mail
 --   (padrão: liliane@scimoveis.com.br, configurável)
 -- • Serviço antecipado não entra de novo no lote de quarta
@@ -17,11 +17,11 @@ alter table public.manut_chamados add column if not exists antecipado_email_em t
 insert into public.manut_config (chave, valor) values ('antecipado_emails', '["liliane@scimoveis.com.br"]')
 on conflict (chave) do nothing;
 
--- Quem pode antecipar: Master + e Master
+-- Quem pode antecipar: Master +
 create or replace function public.manut_pode_antecipar() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.manut_usuarios
-                  where email = public.manut_email() and ativo and perfil in ('master_plus', 'master'))
+                  where email = public.manut_email() and ativo and perfil = 'master_plus')
 $$;
 
 -- Regras de etapa (v3) + proteção da data de pagamento
@@ -62,7 +62,7 @@ create or replace function public.manut_antecipar(p_id bigint, p_data date, p_mo
 language plpgsql security definer set search_path = public as $$
 declare c public.manut_chamados; v_nome text; hoje date := (now() at time zone 'America/Sao_Paulo')::date; pdf public.manut_pdfs;
 begin
-  if not public.manut_pode_antecipar() then raise exception 'Somente Master + e Master podem antecipar pagamentos.'; end if;
+  if not public.manut_pode_antecipar() then raise exception 'Somente o perfil Master + pode antecipar pagamentos.'; end if;
   select * into c from public.manut_chamados where id = p_id for update;
   if c.id is null or c.status <> 'concluido' then raise exception 'Só serviços finalizados podem ser antecipados.'; end if;
   if c.pago_em is not null then raise exception 'Este serviço já está pago.'; end if;

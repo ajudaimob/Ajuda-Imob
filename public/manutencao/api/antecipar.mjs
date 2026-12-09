@@ -1,4 +1,4 @@
-// Pagamento antecipado: Master + ou Master antecipa a data de pagamento de um serviço finalizado
+// Pagamento antecipado: Master + antecipa a data de pagamento de um serviço finalizado
 // e o sistema envia na hora o PDF do chamado por e-mail (padrão: liliane@scimoveis.com.br).
 // Usa o login de quem clicou: o banco confere o perfil e registra no histórico.
 import { enviarEmail } from './_smtp.mjs';
