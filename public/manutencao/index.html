@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>SC Imóveis Manutenções</title>
+<meta name="theme-color" content="#22386F">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sistema de trabalho da imobiliária, claro e confiável
+   IDEA: o próprio sistema SC Imóveis Manutenções, navegável
+   PICTURE: as telas reais (início, chamado, painel, dashboard)
+   COLOUR and TYPE: azul Ingleses #22386F, amarelo sol #FFD300, off-white #F6F2EA; Montserrat
+   LAYOUT: cabeçalho fixo com logo, conteúdo até 1180px, faixa de demonstração no topo */
+:root{--azul:#22386F;--azul-escuro:#172852;--azul-claro:#E8ECF5;--sol:#FFD300;--sol-claro:#FFF6C7;--fundo:#F6F2EA;--areia:#DDD2C2;--linha:#E6DFD2;--texto:#1D2433;--suave:#6A6F7C;--verde:#2F7D4F;--vermelho:#B23A2A;--raio:12px;--sombra:0 1px 2px rgba(34,56,111,.06),0 8px 24px rgba(34,56,111,.06)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;font-family:'Montserrat',system-ui,sans-serif;font-size:15px;line-height:1.55;color:var(--texto);background:var(--fundo);overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+a{color:var(--azul)}h1,h2,h3{color:var(--azul);line-height:1.2;margin:0 0 .5em}h1{font-size:clamp(1.5rem,3vw,2rem);font-weight:600}h2{font-size:1.1rem;font-weight:600}
+.rotulo{margin:0 0 .5rem;font-size:.7rem;font-weight:600;letter-spacing:.28em;text-transform:uppercase;color:var(--azul);opacity:.75}.suave{color:var(--suave)}.pequeno{font-size:.82rem}.centro{text-align:center}
+</style>
+<style>
+.demo-faixa{background:var(--azul);color:#fff;font-size:.8rem;padding:8px 16px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;text-align:center}
+.demo-faixa b{color:var(--sol)}.demo-faixa button{font:inherit;font-size:.75rem;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:6px;padding:4px 10px;cursor:pointer}
+.topo{background:#fff;border-bottom:3px solid var(--sol);position:sticky;top:0;z-index:10}
+.topo-in{max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.marca{display:flex;align-items:center;gap:12px;text-decoration:none;cursor:pointer}.marca img{height:30px;display:block}
+.marca-sub{font-size:.66rem;font-weight:600;letter-spacing:.32em;text-transform:uppercase;color:var(--azul);border-left:1.5px solid var(--azul);padding-left:12px}
+.menu{margin-left:auto;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.menu a{text-decoration:none;color:var(--texto);font-weight:500;font-size:.88rem;padding:7px 12px;border-radius:8px}.menu a:hover{background:var(--fundo)}.menu a.ativo{background:var(--azul-claro);color:var(--azul)}
+.menu-usuario{font-size:.78rem;color:var(--suave);padding:0 8px}.contador{display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;background:var(--sol);color:var(--azul);font-size:.72rem;font-weight:700;text-align:center}
+.conteudo{flex:1;width:100%;max-width:1180px;margin:0 auto;padding:28px 20px 48px}
+.rodape{background:var(--azul);color:#fff;font-size:.72rem;letter-spacing:.12em;padding:18px 20px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+@media(max-width:640px){.marca img{height:24px}.menu{margin-left:0;width:100%}.conteudo{padding:18px 14px 40px}}
+</style>
+<style>
+.cartao{background:#fff;border:1px solid var(--linha);border-radius:var(--raio);box-shadow:var(--sombra);padding:26px;margin-bottom:20px}.estreito{max-width:520px;margin-left:auto;margin-right:auto}
+.form{display:flex;flex-direction:column;gap:16px}.form.compacto{gap:8px}
+label{display:flex;flex-direction:column;gap:6px;font-weight:500;font-size:.88rem}label small{font-weight:400;color:var(--suave);font-size:.78rem}
+input,select,textarea{font:inherit;font-size:1rem;color:var(--texto);background:#fff;border:1.5px solid var(--linha);border-radius:9px;padding:11px 13px;width:100%}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);box-shadow:0 0 0 3px rgba(34,56,111,.12)}input.invalido{border-color:var(--vermelho)}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:500;font-size:.88rem;margin-bottom:10px;padding:0}
+.botao{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;font-size:.92rem;cursor:pointer;text-decoration:none;padding:11px 20px;min-height:44px;border-radius:9px;border:1.5px solid var(--linha);background:#fff;color:var(--azul)}
+.botao:hover{border-color:var(--azul)}.botao:focus-visible{outline:3px solid var(--sol);outline-offset:2px}
+.botao-primario{background:var(--azul);border-color:var(--azul);color:#fff}.botao-primario:hover{background:var(--azul-escuro)}
+.botao-sol{background:var(--sol);border-color:var(--sol);color:var(--azul)}.botao-contorno{background:transparent;border-color:var(--azul)}
+.botao-perigo{color:var(--vermelho);border-color:#E9C9C3}.botao-pequeno{padding:7px 12px;min-height:36px;font-size:.8rem}.botao-grande{padding:15px 28px;font-size:1rem}
+.alerta{padding:13px 16px;border-radius:10px;margin-bottom:18px;font-size:.92rem;border-left:4px solid}
+.alerta-erro{background:#FBEDEA;border-color:var(--vermelho);color:#6E2318}.alerta-sucesso{background:#E9F4EC;border-color:var(--verde);color:#1E4D31}
+.alerta-aviso{background:var(--sol-claro);border-color:var(--sol);color:#5A4A00}.alerta-info{background:var(--azul-claro);border-color:var(--azul);color:var(--azul)}
+.badge{display:inline-flex;align-items:center;gap:7px;padding:4px 11px 4px 9px;border-radius:20px;font-size:.74rem;font-weight:600;white-space:nowrap;color:var(--texto);background:color-mix(in srgb,var(--c) 14%,#fff);border:1px solid color-mix(in srgb,var(--c) 30%,#fff)}
+.badge i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.toast{position:fixed;right:18px;bottom:18px;z-index:60;background:#1D2433;color:#fff;padding:12px 16px;border-radius:10px;font-size:.85rem;box-shadow:0 10px 30px rgba(0,0,0,.2);max-width:340px;transform:translateY(20px);opacity:0;transition:.25s}
+.toast.on{transform:none;opacity:1}.toast b{color:var(--sol)}
+/* início */
+.hero{text-align:center;max-width:640px;margin:24px auto 34px}.hero h1{font-size:clamp(1.8rem,4vw,2.6rem)}.hero p{color:var(--suave);font-size:1.02rem}
+.acessos{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px;max-width:880px;margin:0 auto 28px}
+.acesso{position:relative;display:flex;flex-direction:column;gap:6px;padding:30px 28px 26px;border-radius:16px;text-decoration:none;color:var(--texto);background:#fff;box-shadow:var(--sombra);border:1px solid var(--linha);transition:transform .15s,box-shadow .15s;overflow:hidden}
+.acessos-um{grid-template-columns:minmax(0,460px);justify-content:center}
+.cadeado{width:40px;height:40px;display:grid!important;place-items:center;border-radius:50%!important;padding:0!important;color:var(--suave)!important;opacity:.55}.cadeado:hover,.cadeado:focus-visible{opacity:1;background:var(--fundo)}
+.status-atual{margin:10px 0 4px;font-size:1.35rem;font-weight:700;color:var(--azul)}
+.acesso:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(34,56,111,.14)}.acesso strong{font-size:1.4rem;color:var(--azul);font-weight:600}
+.acesso-icone{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin-bottom:10px;background:var(--azul-claro);color:var(--azul)}
+.acesso-rotulo{font-size:.68rem;letter-spacing:.26em;text-transform:uppercase;font-weight:600;color:var(--suave)}.acesso-desc{color:var(--suave);font-size:.92rem}.acesso-seta{margin-top:12px;font-weight:600;font-size:.9rem;color:var(--azul)}
+.acesso-inq{background:var(--azul);border-color:var(--azul);color:#fff}.acesso-inq strong,.acesso-inq .acesso-seta{color:#fff}.acesso-inq .acesso-rotulo,.acesso-inq .acesso-desc{color:rgba(255,255,255,.78)}
+.acesso-inq .acesso-icone{background:var(--sol)}.acesso-inq::after{content:'';position:absolute;right:-60px;bottom:-60px;width:180px;height:180px;border-radius:50%;background:var(--sol);opacity:.12}
+.roteiro{max-width:880px;margin:10px auto 0;background:#fff;border:1px dashed var(--areia);border-radius:14px;padding:18px 22px;font-size:.88rem}
+.roteiro ol{margin:8px 0 0;padding-left:20px}.roteiro li{margin:4px 0}
+</style>
+<style>
+.passos{display:flex;justify-content:center;gap:8px;margin:0 0 24px;flex-wrap:wrap}.passos span{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--suave);padding:6px 12px;border-radius:20px}
+.passos b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--linha);color:var(--suave);font-size:.75rem}.passos .atual{color:var(--azul);font-weight:600;background:#fff}.passos .atual b{background:var(--sol);color:var(--azul)}.passos .feito b{background:var(--azul);color:#fff}
+.form-chamado{max-width:860px;margin:0 auto;gap:22px}
+.cab-form{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;border-bottom:1px solid var(--linha);padding-bottom:16px}.cab-form h1{margin:0}
+.info-auto{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--suave);text-align:right}.info-auto strong{color:var(--texto)}
+.grade-campos{display:grid;grid-template-columns:1fr 2fr;gap:16px}
+.opcoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.opcao{flex-direction:row;align-items:flex-start;gap:10px;padding:11px 13px;border:1.5px solid var(--linha);border-radius:9px;cursor:pointer;font-weight:400;font-size:.86rem}
+.opcao input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--azul);flex-shrink:0}.opcao:has(input:checked){border-color:var(--azul);background:var(--azul-claro)}
+.upload-area{align-items:center;text-align:center;padding:26px;border:2px dashed var(--areia);border-radius:var(--raio);background:var(--fundo);color:var(--azul);cursor:pointer}.upload-area span{font-weight:400;color:var(--suave);font-size:.85rem}
+.arquivo-oculto{position:absolute;width:1px;height:1px;opacity:0}
+.miniaturas{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}.mini{position:relative;width:92px;height:92px;border-radius:10px;overflow:hidden;border:1px solid var(--linha)}.mini img{width:100%;height:100%;object-fit:cover}
+.mini button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(29,36,51,.75);color:#fff;cursor:pointer}
+.rodape-form{display:flex;justify-content:space-between;align-items:center;gap:20px;border-top:1px solid var(--linha);padding-top:18px;flex-wrap:wrap}.rodape-form p{flex:1;min-width:240px;margin:0}
+.protocolo{font-size:1.6rem;font-weight:700;letter-spacing:.08em;color:var(--azul);background:var(--sol-claro);border-radius:10px;padding:12px}
+.linha-tempo{list-style:none;padding:0;margin:18px 0}.linha-tempo li{position:relative;padding:0 0 18px 30px;color:var(--suave)}
+.linha-tempo li::before{content:'';position:absolute;left:4px;top:4px;width:14px;height:14px;border-radius:50%;border:2px solid var(--areia);background:#fff}
+.linha-tempo li.feito{color:var(--texto)}.linha-tempo li.feito::before{background:var(--azul);border-color:var(--azul)}.linha-tempo li.atual{color:var(--azul);font-weight:600}.linha-tempo li.atual::before{background:var(--sol);border-color:var(--sol)}
+.perfis{display:grid;gap:10px}.perfil{display:flex;gap:14px;align-items:center;text-align:left;padding:14px 16px;border:1.5px solid var(--linha);border-radius:12px;background:#fff;cursor:pointer;font:inherit}
+.perfil:hover{border-color:var(--azul);background:var(--azul-claro)}.perfil b{display:block;color:var(--azul)}.perfil span{font-size:.8rem;color:var(--suave)}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;flex-shrink:0;color:#fff;background:var(--azul)}
+@media(max-width:640px){.grade-campos{grid-template-columns:1fr}.info-auto{text-align:left}.rodape-form .botao{width:100%}}
+</style>
+<style>
+.cab-pag{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}.cab-pag h1{margin:0}
+.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;margin-bottom:20px}
+.resumo a{background:#fff;border:1px solid var(--linha);border-top:4px solid var(--c);border-radius:var(--raio);padding:12px 16px 14px;text-decoration:none;color:var(--texto);cursor:pointer;transition:transform .12s}
+.resumo a:hover{transform:translateY(-2px)}.resumo a.ativo{background:color-mix(in srgb,var(--c) 9%,#fff);border-color:color-mix(in srgb,var(--c) 45%,#fff);border-top-color:var(--c)}
+.resumo b{display:block;font-size:1.6rem;font-weight:600}.resumo span{font-size:.76rem;color:var(--suave)}
+.filtros{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.filtros input{max-width:360px}
+.scroll{overflow-x:auto}.tabela{width:100%;border-collapse:collapse;font-size:.88rem}
+.tabela th{text-align:left;font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:var(--suave);font-weight:600;padding:10px 12px;border-bottom:1.5px solid var(--linha)}
+.tabela td{padding:12px;border-bottom:1px solid var(--linha);vertical-align:top}.tabela tr.clic{cursor:pointer}.tabela tr.clic:hover td{background:#FBF9F5}
+.tabela tr.nv td:first-child{box-shadow:inset 4px 0 0 var(--sol)}.tabela tr.nv td{font-weight:600}.dir{text-align:right!important;white-space:nowrap}.nowrap{white-space:nowrap}
+.tabela .esc td{background:#F1F7F2}.tabela tfoot td{border-top:1.5px solid var(--linha);background:#FBF9F5}.lucro{color:#8A5F00}
+.vazio{text-align:center;padding:40px;color:var(--suave)}
+.grade-ch{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:20px;align-items:start}
+.dados{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px 20px;margin:0}
+.dados dt{font-size:.66rem;letter-spacing:.18em;text-transform:uppercase;color:var(--suave);font-weight:600}.dados dd{margin:2px 0 0;overflow-wrap:anywhere}
+.descricao{background:var(--fundo);border-radius:10px;padding:14px 16px;white-space:pre-wrap;margin:14px 0 0}
+.galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}.galeria img,.galeria .ph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--linha);display:block}
+.etapa{border-left:4px solid var(--sol)}.etapa h2{display:flex;align-items:center;gap:10px}.num{width:26px;height:26px;border-radius:50%;background:var(--azul);color:#fff;font-size:.78rem;display:grid;place-items:center;flex-shrink:0}
+.radio-linha{display:flex;gap:14px;flex-wrap:wrap}.radio-linha label{flex-direction:row;align-items:center;gap:6px;font-weight:400}.radio-linha input{width:auto;accent-color:var(--azul)}
+.calc{background:var(--fundo);border-radius:10px;padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:6px 16px;font-size:.9rem}.calc .total{font-weight:700;color:var(--azul);font-size:1.15rem;border-top:1px solid var(--areia);padding-top:8px}
+.pdfs{display:flex;flex-direction:column;gap:8px}.pdf-link{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--linha);border-radius:10px;text-decoration:none;color:var(--texto);background:#fff;font:inherit;text-align:left;cursor:pointer;width:100%}
+.pdf-link:hover{border-color:var(--azul)}.pdf-link .ico{width:34px;height:40px;border-radius:5px;background:var(--azul);color:#fff;font-size:.6rem;font-weight:700;display:grid;place-items:center;flex-shrink:0}.pdf-link small{display:block;color:var(--suave);font-size:.76rem}
+.lista-emails{display:flex;flex-direction:column;gap:10px;margin:14px 0 10px}.linha-email{display:flex;gap:8px;align-items:center}.linha-email input{flex:1}
+.historico{list-style:none;margin:0;padding:0;font-size:.84rem}.historico li{padding:9px 0;border-bottom:1px solid var(--linha)}.historico time{color:var(--suave);font-size:.76rem;display:block}
+details.bloco summary{cursor:pointer;font-weight:600;color:var(--azul);min-height:32px}.sep{border:0;border-top:1px solid var(--linha);margin:18px 0}
+@media(max-width:900px){.grade-ch{grid-template-columns:1fr}}
+</style>
+<style>
+.dash-topo{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}.dash-topo h1{margin:0;font-size:clamp(1.6rem,3vw,2.2rem)}
+.periodo{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--linha);border-radius:12px;padding:5px;box-shadow:var(--sombra);flex-wrap:wrap}
+.periodo select{border:0;padding:7px 8px;width:auto;font-weight:600;color:var(--azul);background:transparent;cursor:pointer}
+.seta{width:36px;height:36px;display:grid;place-items:center;border-radius:8px;border:0;background:none;font-size:1.3rem;color:var(--azul);cursor:pointer}.seta:hover{background:var(--fundo)}
+.modo{display:flex;background:var(--fundo);border-radius:8px;padding:3px}.modo button{border:0;background:none;font:inherit;padding:5px 12px;border-radius:6px;font-size:.8rem;font-weight:600;color:var(--suave);cursor:pointer}.modo button.ativo{background:var(--azul);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.kpi{position:relative;overflow:hidden;background:#fff;border:1px solid var(--linha);border-radius:16px;padding:20px 20px 18px;box-shadow:var(--sombra)}
+.kpi-ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;margin-bottom:14px;color:var(--c,var(--azul));background:color-mix(in srgb,var(--c,var(--azul)) 13%,#fff)}
+.kpi-rot{margin:0;font-size:.7rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--suave)}.kpi-valor{margin:4px 0 6px;font-size:clamp(1.3rem,2.2vw,1.75rem);font-weight:700;white-space:nowrap}.kpi-sub{margin:0;font-size:.78rem;color:var(--suave)}
+.kpi-azul{background:linear-gradient(140deg,#22386F,#2C4A8F);border-color:#22386F}.kpi-azul .kpi-rot,.kpi-azul .kpi-sub{color:rgba(255,255,255,.75)}.kpi-azul .kpi-valor{color:#fff}.kpi-azul .kpi-ico{background:rgba(255,255,255,.14);color:var(--sol)}
+.kpi-azul::after{content:'';position:absolute;right:-50px;bottom:-60px;width:160px;height:160px;border-radius:50%;background:rgba(255,211,0,.12)}
+.kpi-sol{background:linear-gradient(140deg,#FFD300,#FFE45C);border-color:#F2C800}.kpi-sol .kpi-rot,.kpi-sol .kpi-sub{color:rgba(34,56,111,.8)}.kpi-sol .kpi-valor{color:var(--azul)}.kpi-sol .kpi-ico{background:rgba(255,255,255,.55);color:var(--azul)}
+.kpi-sol::after{content:'';position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:repeating-linear-gradient(180deg,rgba(255,255,255,.35) 0 12px,transparent 12px 20px)}
+.delta{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:10px;font-size:.7rem;font-weight:700;background:rgba(0,0,0,.06)}.kpi-azul .delta{background:rgba(255,255,255,.16);color:#fff}
+.nota{font-size:.76rem;color:var(--suave);margin:10px 2px 22px}
+.bloco-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:16px}.bloco-cab h2{margin:0 0 2px;font-size:1.05rem}.bloco-cab p{margin:0}
+.etapas{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.etapa-card{position:relative;display:flex;flex-direction:column;gap:2px;padding:16px 16px 14px;border-radius:14px;text-decoration:none;color:var(--texto);cursor:pointer;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 12%,#fff),#fff 75%);border:1px solid color-mix(in srgb,var(--c) 28%,#fff);transition:transform .12s,box-shadow .12s}
+.etapa-card:hover{transform:translateY(-3px);box-shadow:0 10px 24px color-mix(in srgb,var(--c) 22%,transparent)}
+.etapa-card::before{content:'';position:absolute;left:16px;right:16px;top:0;height:4px;border-radius:0 0 4px 4px;background:var(--c)}
+.etapa-ico{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;margin:4px 0 10px;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 16%,#fff)}
+.etapa-num{font-size:2rem;font-weight:700;line-height:1}.etapa-nome{font-size:.8rem;font-weight:600;margin-top:6px}.etapa-valor{font-size:.76rem;color:var(--suave);white-space:nowrap}.etapa-passo{position:absolute;top:12px;right:14px;font-size:.66rem;font-weight:700;color:var(--suave);opacity:.6}
+.barra{display:flex;gap:2px;height:12px;margin-top:18px}.barra span{background:var(--c);min-width:6px}.barra span:first-child{border-radius:6px 0 0 6px}.barra span:last-child{border-radius:0 6px 6px 0}.barra span:only-child{border-radius:6px}
+.dash-grade{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(260px,1fr);gap:20px;align-items:start}
+.legenda{display:flex;gap:16px;flex-wrap:wrap;font-size:.78rem}.legenda span{display:inline-flex;align-items:center;gap:7px}.legenda i{width:12px;height:12px;border-radius:3px;background:var(--c)}
+.fig{position:relative;min-height:280px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig .gl{stroke:#ECE6DB}.fig .bl{stroke:#CFC5B5}.fig text{font-family:inherit;font-size:11px;fill:var(--suave)}.fig .sel-t{fill:var(--azul);font-weight:700}.fig .val{fill:var(--texto);font-weight:700}
+.fig .alvo{fill:transparent}.fig g:hover .alvo,.fig g.sel .alvo{fill:rgba(34,56,111,.05)}
+.ranking{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}.ranking li{display:grid;grid-template-columns:1fr auto;gap:6px 12px}
+.ranking .rb{grid-column:1/-1;height:10px;background:#F1ECE3;border-radius:6px;overflow:hidden}.ranking .rb span{display:block;height:100%;background:#257DE0;border-radius:0 6px 6px 0}
+.tooltip{position:fixed;z-index:50;pointer-events:none;background:#1D2433;color:#fff;padding:9px 12px;border-radius:9px;font-size:.78rem;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:260px}.tooltip strong{display:block;color:var(--sol)}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.etapas{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.dash-grade{grid-template-columns:1fr}}
+@media(max-width:560px){.kpis,.etapas{grid-template-columns:1fr 1fr}.kpi{padding:16px}.periodo{width:100%;justify-content:space-between}}
+</style>
+<style>
+.modal{position:fixed;inset:0;z-index:40;background:rgba(20,26,40,.55);display:flex;align-items:flex-start;justify-content:center;padding:28px 12px;overflow-y:auto}
+.modal-in{width:min(820px,100%)}.modal-bar{display:flex;justify-content:space-between;align-items:center;color:#fff;margin-bottom:10px;gap:10px;flex-wrap:wrap}.modal-bar .botao{min-height:38px;padding:7px 14px}
+.folha{background:#fff;border-radius:4px;box-shadow:0 20px 50px rgba(0,0,0,.3);padding:44px 48px 30px;font-size:.82rem;line-height:1.55;color:#1D2433}
+.folha-cab{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:3px solid var(--sol);padding-bottom:10px;margin-bottom:22px}.folha-cab img{height:28px}
+.folha-cab .t{text-align:right}.folha-cab .t small{display:block;font-size:.58rem;letter-spacing:.24em;color:var(--azul);font-weight:600}.folha-cab .t b{font-size:1.05rem;color:var(--azul);font-weight:600}
+.folha h3{font-size:.62rem;letter-spacing:.2em;text-transform:uppercase;color:var(--azul);border-bottom:1px solid var(--linha);padding-bottom:5px;margin:18px 0 8px}
+.folha .cx{background:var(--fundo);border-radius:6px;padding:10px 13px;white-space:pre-wrap}.folha table{width:100%;border-collapse:collapse}.folha td{padding:7px 10px;border-bottom:1px solid var(--linha)}
+.folha .tot td{background:var(--azul);color:#fff;font-weight:700;font-size:.95rem}.folha-rod{margin-top:26px;border-top:1px solid var(--linha);padding-top:8px;font-size:.62rem;color:var(--suave);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.folha .assin{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:40px}.folha .assin div{border-top:1px solid #1D2433;padding-top:4px;font-size:.72rem}
+.folha .fts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.folha .fts img,.folha .fts .ph{width:100%;aspect-ratio:4/3;object-fit:cover;border:1px solid var(--linha)}
+@media(max-width:600px){.folha{padding:24px 18px}}
+</style>
+<style>
+.acessos-um{grid-template-columns:minmax(0,460px);justify-content:center}
+.cadeado{width:40px;height:40px;display:grid!important;place-items:center;border-radius:50%!important;padding:0!important;color:var(--suave)!important;opacity:.55}.cadeado:hover,.cadeado:focus-visible{opacity:1;background:var(--fundo)}
+.status-atual{margin:10px 0 4px;font-size:1.35rem;font-weight:700;color:var(--azul)}
+.lista-emails{display:flex;flex-direction:column;gap:10px;margin:14px 0 10px}.linha-email{display:flex;gap:8px;align-items:center}.linha-email input{flex:1}
+.ocupado{cursor:progress}.ocupado button,.ocupado .botao{pointer-events:none;opacity:.7}
+.botao:disabled{opacity:.6;cursor:wait}
+.galeria a{display:block}
+.folha small{font-size:.6rem;letter-spacing:.14em;color:var(--suave)}
+.folha .preencher td{border:1px solid var(--areia);padding:18px 10px 6px;font-size:.66rem;color:var(--suave);vertical-align:bottom}
+.folha .fts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.folha .fts img{width:100%;height:200px;object-fit:cover;border:1px solid var(--linha)}
+.folha .comp{text-align:center;margin:10px 0}.folha .comp img{max-width:70%;max-height:520px;border:1px solid var(--linha)}
+.folha .assin div small{display:block}
+</style>
+</head>
+<body>
+<header class="topo"><div class="topo-in">
+  <a class="marca" href="#inicio" id="marca"><img src="logo.png" alt="SC Imóveis"><span class="marca-sub">Manutenções</span></a>
+  <nav class="menu" id="menu"></nav>
+</div></header>
+<main class="conteudo" id="app"><p class="vazio">Carregando…</p></main>
+<footer class="rodape"><div><strong>SC IMÓVEIS</strong> · MANUTENÇÕES</div><div>Tel. (48) 3239-1900 · reservas@scimoveis.com.br · CRECI 2471-J</div></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="tooltip" id="tooltip" hidden></div>
+<div id="modal-root"></div>
+<script>window.MANUT_CONFIG={url:'https://uzviabnetvygqdjrlpwn.supabase.co',anonKey:'sb_publishable_JNgzdVfKCGozbcLaPADVDA_U_eafWUQ'};</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
+<script>
+{
+/* ═════════ SC Imóveis Manutenções — página única ligada ao Supabase ═════════ */
+const CFG = window.MANUT_CONFIG;
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'});
+const moeda = v => fmt.format(+v || 0).replace(/ /g, ' ');
+const moedaCurta = v => v >= 10000 ? 'R$ ' + Math.round(v/1000).toLocaleString('pt-BR') + ' mil' : moeda(v);
+const pad = n => String(n).padStart(2, '0');
+const isoLocal = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hojeISO = () => isoLocal(new Date());
+const tsLocal = t => { if (!t) return ''; const d = new Date(t); return isoLocal(d)+' '+pad(d.getHours())+':'+pad(d.getMinutes()); };
+const dataBR = (s, hora=true) => { if (!s) return '—'; const [d,h] = String(s).split(' '); const [y,m,dd] = d.split('-'); return dd+'/'+m+'/'+y + (hora && h ? ' às '+h.slice(0,5) : ''); };
+const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const MC = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const soDig = s => String(s||'').replace(/\D+/g,'');
+const cpfValido = c => { c = soDig(c); if (c.length!==11 || /^(\d)\1{10}$/.test(c)) return false; for (let t=9;t<11;t++){let s=0;for(let i=0;i<t;i++)s+=+c[i]*(t+1-i);if(+c[t]!==((10*s)%11)%10)return false;} return true; };
+const cpfFmt = c => soDig(c).replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');
+const mascCPF = v => soDig(v).slice(0,11).replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');
+const mascTel = v => { v=soDig(v).slice(0,11); return v.length<=10 ? v.replace(/(\d{2})(\d)/,'($1) $2').replace(/(\d{4})(\d)/,'$1-$2') : v.replace(/(\d{2})(\d)/,'($1) $2').replace(/(\d{5})(\d)/,'$1-$2'); };
+const mascMoeda = v => { v=soDig(v); if(!v) return ''; return (parseInt(v,10)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+const valor = s => +String(s||'').replace(/\./g,'').replace(',','.') || 0;
+const reEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DOMINIO = 'manutencao.ajudaimob.com.br';
+const LOGO = 'logo.png';
+
+const STATUS = {
+  novo:['Em aprovação','#257DE0','lupa'], orcamento:['Em orçamento','#F2A600','calc'], aguardando:['Aguardando aprovação','#6A4CE2','relogio'],
+  aprovado:['Aprovado','#F47230','check'], execucao:['Em manutenção','#00B894','chave'], concluido:['Finalizado','#008A17','bandeira'],
+  reprovado:['Não aprovado','#9A968F','x'], recusado:['Recusado pelo proprietário','#9A968F','x']
+};
+const FLUXO = ['novo','orcamento','aguardando','aprovado','execucao','concluido'];
+const ABERTOS = ['novo','orcamento','aguardando','aprovado','execucao'];
+const FIN = ['aprovado','execucao','concluido'];
+const PERFIS = {admin:'Administrador', manutencao:'Manutenção', administrativo:'Administrativo'};
+const badge = s => `<span class="badge" style="--c:${STATUS[s][1]}"><i></i>${STATUS[s][0]}</span>`;
+const ICO = {
+  lupa:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  calc:'<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/>',
+  relogio:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', check:'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.8-5"/>',
+  chave:'<path d="M14.7 6.3a4 4 0 0 0 5 5L13 18a2.1 2.1 0 1 1-3-3l6.7-6.7Z"/><path d="M14.7 6.3 12.5 4 10 6.5l2.3 2.2"/>',
+  bandeira:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', x:'<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  moeda:'<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.3c-.4-.9-1.4-1.4-2.5-1.4-1.5 0-2.5.8-2.5 1.9 0 2.6 5.2 1.4 5.2 4.2 0 1.1-1.1 2-2.7 2-1.2 0-2.3-.6-2.7-1.6M12 6.5v1.4M12 16.2v1.3"/>',
+  sol:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
+  casa:'<path d="M4 11 12 4l8 7v8.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5Z"/><path d="M10 21v-6h4v6"/>',
+  cadeado:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', camera:'<rect x="3" y="7" width="18" height="13" rx="2.5"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8.5 7 10 4.5h4L15.5 7"/>'
+};
+const icone = (n, t=22) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]||''}</svg>`;
+const TIPOS = ['Hidráulica (vazamento, entupimento, torneira, descarga)','Elétrica (tomadas, disjuntor, iluminação, chuveiro)','Infiltração / umidade / telhado','Portas, janelas e fechaduras','Pintura e reboco','Pisos e revestimentos','Aquecedor / gás','Ar-condicionado','Armários e marcenaria','Portão, interfone ou campainha','Dedetização / pragas','Outro'];
+const tipoCurto = t => t.replace(/\s*\(.*\)$/,'');
+
+let toastT; function toast(html, ms=4500) { const t=$('#toast'); t.innerHTML=html; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'), ms); }
+const erroMsg = e => (e && (e.message || e.error_description)) ? String(e.message || e.error_description).replace(/^.*?exception:\s*/i,'') : 'Algo deu errado. Tente de novo.';
+function carregando(on) { $('#app').classList.toggle('ocupado', !!on); }
+
+/* ═════════ Supabase ═════════ */
+const sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'manutencao-auth' } });
+let USER = null;          // {email, nome, perfil}
+let CHAMADOS = [];        // chamados carregados (equipe)
+let CONF = { notificar_emails:['reservas@scimoveis.com.br'], notificar_colaboradores:false, contato_email:'reservas@scimoveis.com.br', taxa_percentual:20 };
+const opera = () => USER && USER.perfil !== 'administrativo';
+const ehAdmin = () => USER && USER.perfil === 'admin';
+const TAXA = () => +CONF.taxa_percentual || 20;
+
+function deLinha(r) {
+  return { id:r.id, protocolo:r.protocolo, status:r.status, visto:r.visto, cpf:r.cpf, nome:r.nome, telefone:r.telefone, email:r.email, codigo:r.codigo,
+    tipos:r.tipos||[], outro:r.outro, descricao:r.descricao, fotosP:r.fotos||[], criado:tsLocal(r.criado), endereco:r.endereco, parecer:r.parecer, motivo:r.motivo,
+    avaliadoPor:r.avaliado_por, avaliadoEm:tsLocal(r.avaliado_em), prop:{nome:r.prop_nome, email:r.prop_email, tel:r.prop_tel}, orcs:r.orcamentos||[], orcId:r.orc_id,
+    valorServico:r.valor_servico==null?null:+r.valor_servico, taxa:r.taxa==null?null:+r.taxa, valorTaxa:r.valor_taxa==null?null:+r.valor_taxa, valorTotal:r.valor_total==null?null:+r.valor_total,
+    descritivo:r.descritivo, prazo:r.prazo, propostaEm:tsLocal(r.proposta_em), aprovMeio:r.aprov_meio, aprovData:r.aprov_data||'', aprovObs:r.aprov_obs, comprovP:r.comprovantes||[],
+    aprovadoPor:r.aprovado_por, aprovadoEm:tsLocal(r.aprovado_em), recusa:r.recusa, execucaoEm:tsLocal(r.execucao_em), concluidoEm:tsLocal(r.concluido_em),
+    hist:(r.historico||[]).map(h=>({...h, q: h.q && h.q.length>16 ? tsLocal(h.q) : h.q})) };
+}
+async function carregarTudo() {
+  const [ch, cf] = await Promise.all([
+    sb.from('manut_chamados').select('*').order('criado', {ascending:false}).limit(5000),
+    sb.from('manut_config').select('chave,valor')
+  ]);
+  if (ch.error) throw ch.error;
+  CHAMADOS = ch.data.map(deLinha);
+  (cf.data||[]).forEach(r => CONF[r.chave] = r.valor);
+}
+async function recarregarChamado(id) {
+  const { data, error } = await sb.from('manut_chamados').select('*').eq('id', id).single();
+  if (error) throw error;
+  const c = deLinha(data); const i = CHAMADOS.findIndex(x=>x.id===c.id); if (i>=0) CHAMADOS[i]=c; else CHAMADOS.unshift(c); return c;
+}
+/** Atualiza o chamado e acrescenta uma linha no histórico. */
+async function atualizar(c, campos, acao, detalhe='') {
+  const hist = [...c.hist.map(h=>({q:h.q && h.q.length===16 ? new Date(h.q.replace(' ','T')).toISOString() : h.q, a:h.a, u:h.u, d:h.d||''}))];
+  if (acao) hist.push({ q:new Date().toISOString(), a:acao, u:USER.nome || USER.email, d:detalhe });
+  const { error } = await sb.from('manut_chamados').update({ ...campos, historico:hist, atualizado:new Date().toISOString() }).eq('id', c.id);
+  if (error) throw error;
+  return recarregarChamado(c.id);
+}
+const urlsCache = {};
+async function urlsAssinadas(paths) {
+  const falta = paths.filter(p => !urlsCache[p]);
+  if (falta.length) { const { data } = await sb.storage.from('manutencao').createSignedUrls(falta, 3600); (data||[]).forEach(d => { if (d.signedUrl) urlsCache[d.path] = d.signedUrl; }); }
+  return paths.map(p => urlsCache[p]).filter(Boolean);
+}
+function comprimir(file, lado=1600) {
+  return new Promise((ok, falha) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => { const k=Math.min(1, lado/Math.max(img.width,img.height)), cv=document.createElement('canvas'); cv.width=Math.round(img.width*k); cv.height=Math.round(img.height*k);
+      const g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,cv.width,cv.height); g.drawImage(img,0,0,cv.width,cv.height); URL.revokeObjectURL(u);
+      cv.toBlob(b => b ? ok(b) : falha(new Error('Não foi possível ler a foto.')), 'image/jpeg', .82); };
+    img.onerror = () => { URL.revokeObjectURL(u); falha(new Error('Não foi possível ler a foto "'+file.name+'". Envie em JPG ou PNG.')); };
+    img.src = u;
+  });
+}
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r=Math.random()*16|0; return (c==='x'?r:(r&3|8)).toString(16); }));
+
+async function iniciarSessao() {
+  const { data } = await sb.auth.getSession();
+  const email = data.session && data.session.user && data.session.user.email;
+  if (!email) { USER = null; return; }
+  const { data: u } = await sb.from('manut_usuarios').select('email,nome,perfil,ativo').eq('email', email.toLowerCase()).maybeSingle();
+  if (!u || !u.ativo) { USER = null; await sb.auth.signOut(); toast('Este login não tem acesso ao sistema de manutenções. Fale com o administrador.'); return; }
+  USER = u; await carregarTudo();
+}
+
+/* ═════════ Roteamento ═════════ */
+let inq = {cpf:null, fotos:[], ultimo:null, ultimoCpf:null}; let filtroPainel = 'abertos', buscaPainel = ''; let per = null;
+function ir(h) { if (location.hash === '#'+h) render(); else location.hash = h; }
+function menu(h) {
+  const nv = CHAMADOS.filter(c=>!c.visto).length;
+  $('#menu').innerHTML = !USER ? (h==='login' ? '' : `<a href="#login" class="cadeado" title="Acesso colaborador" aria-label="Acesso colaborador">${icone('cadeado',18)}</a>`) :
+    `<a href="#dashboard" class="${h==='dashboard'?'ativo':''}">Visão geral</a><a href="#painel" class="${h==='painel'||h.startsWith('chamado')?'ativo':''}">Chamados${nv&&opera()?` <span class="contador">${nv}</span>`:''}</a>
+     ${ehAdmin()?`<a href="#colaboradores" class="${h==='colaboradores'?'ativo':''}">Colaboradores</a><a href="#configuracoes" class="${h==='configuracoes'?'ativo':''}">Configurações</a>`:''}
+     <a href="#senha" class="${h==='senha'?'ativo':''}">Minha senha</a><span class="menu-usuario">${esc((USER.nome||USER.email).split(' ')[0])} · ${PERFIS[USER.perfil]}</span><a href="#sair">Sair</a>`;
+}
+async function render() {
+  const h = location.hash.slice(1) || 'inicio';
+  if (h==='sair') { await sb.auth.signOut(); USER=null; CHAMADOS=[]; return ir('inicio'); }
+  const priv = ['painel','dashboard','configuracoes','colaboradores','senha'].includes(h) || h.startsWith('chamado-');
+  if (priv && !USER) return ir('login');
+  if (h==='login' && USER) return ir(USER.perfil==='administrativo'?'dashboard':'painel');
+  if ((h==='configuracoes'||h==='colaboradores') && !ehAdmin()) return ir('painel');
+  menu(h);
+  const views = {inicio:vInicio, abrir:vAbrir, acompanhar:vAcompanhar, login:vLogin, painel:vPainel, dashboard:vDashboard, configuracoes:vConfig, colaboradores:vColab, senha:vSenha};
+  let html;
+  if (h.startsWith('chamado-')) html = await vChamado(h.slice(8));
+  else html = await (views[h] || vInicio)();
+  $('#app').innerHTML = html; bind(h);
+  if (!render.mesmaTela) window.scrollTo(0,0); render.mesmaTela = false;
+}
+window.addEventListener('hashchange', () => render().catch(e => toast(esc(erroMsg(e)))));
+const rerender = () => { render.mesmaTela = true; return render(); };
+
+/* ═════════ Início / inquilino ═════════ */
+function vInicio() {
+  return `<section class="hero"><p class="rotulo">SC Imóveis · Manutenções</p><h1>Como podemos ajudar?</h1><p>Inquilino, registre aqui a manutenção do seu imóvel. Nossa equipe avalia e acompanha tudo até a solução.</p></section>
+  <section class="acessos acessos-um"><a class="acesso acesso-inq" href="#abrir"><span class="acesso-icone">${icone('casa',36)}</span><span class="acesso-rotulo">Sou inquilino</span><strong>Abra seu sinistro</strong><span class="acesso-desc">Informe seu CPF, o código do imóvel e envie fotos do que precisa de reparo.</span><span class="acesso-seta">Abrir chamado →</span></a></section>
+  <p class="centro"><a href="#acompanhar" class="suave">Já abriu um chamado? Acompanhe pelo número de protocolo</a></p>`;
+}
+function passos(n) { return `<div class="passos">${['Identificação','Dados do chamado','Protocolo'].map((t,i)=>`<span class="${i+1===n?'atual':i+1<n?'feito':''}"><b>${i+1}</b> ${t}</span>`).join('')}</div>`; }
+function vAbrir() {
+  if (inq.ultimo) return passos(3)+`<div class="cartao estreito centro"><p class="rotulo">Chamado registrado</p><h1>Recebemos sua solicitação</h1><p>Anote o número do seu protocolo:</p><p class="protocolo">${esc(inq.ultimo)}</p>
+    <p class="suave">Nossa equipe de manutenção vai avaliar e entrar em contato pelo telefone informado.</p><p style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><a class="botao botao-contorno" href="#acompanhar">Acompanhar chamado</a><a class="botao" href="#inicio" id="novo-ch">Início</a></p></div>`;
+  if (!inq.cpf) return passos(1)+`<div class="cartao estreito"><p class="rotulo">Abra seu sinistro</p><h1>Informe seu CPF</h1><p class="suave">Para abrir um chamado de manutenção, identifique-se com o CPF do titular do contrato de locação.</p>
+    <form class="form" id="f-cpf"><label>CPF<input id="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" required><small id="cpf-erro" style="color:var(--vermelho)" hidden>CPF inválido. Confira os números.</small></label><button class="botao botao-primario">Continuar</button></form></div>`;
+  return passos(2)+`<form class="cartao form form-chamado" id="f-ch" novalidate>
+    <div class="cab-form"><div><p class="rotulo">Abra seu sinistro</p><h1>Dados do chamado</h1></div><div class="info-auto"><span>CPF <strong>${cpfFmt(inq.cpf)}</strong> <a href="#abrir" id="trocar" class="pequeno">trocar</a></span><span>Data da solicitação <strong>${dataBR(hojeISO(),false)}</strong></span></div></div>
+    <div id="erros"></div>
+    <div class="grade-campos"><label>Código do imóvel *<input id="codigo" maxlength="40" placeholder="Ex.: 1234"><small>Está no seu contrato ou no boleto do aluguel.</small></label>
+      <label>Nome completo *<input id="nome" maxlength="160" autocomplete="name"></label>
+      <label>Telefone / WhatsApp *<input id="tel" inputmode="tel" autocomplete="tel" placeholder="(48) 99999-9999"></label>
+      <label>E-mail<input id="email" type="email" autocomplete="email"><small>Opcional — para receber o protocolo.</small></label></div>
+    <fieldset><legend>Tipo de manutenção * <span class="suave">(marque um ou mais)</span></legend><div class="opcoes">${TIPOS.map(t=>`<label class="opcao"><input type="checkbox" name="tipo" value="${esc(t)}"><span>${esc(t)}</span></label>`).join('')}</div>
+      <label id="campo-outro" hidden style="margin-top:10px">Qual?<input id="outro" maxlength="200"></label></fieldset>
+    <label>Descreva o problema *<textarea id="desc" rows="4" maxlength="4000" placeholder="Onde fica, desde quando acontece, se está piorando…"></textarea></label>
+    <div><label class="upload-area" for="fotos">${icone('camera',38)}<strong>Fotos do que precisa ser feito *</strong><span>Toque para tirar ou escolher fotos (até 10)</span></label>
+      <input type="file" id="fotos" class="arquivo-oculto" accept="image/*" multiple><div class="miniaturas" id="minis"></div></div>
+    <div class="rodape-form"><p class="suave pequeno">Ao enviar, você autoriza a SC Imóveis a usar estes dados e fotos para tratar a manutenção, inclusive compartilhando-os com prestadores de serviço e com o proprietário do imóvel.</p><button class="botao botao-primario botao-grande" id="enviar">Enviar chamado</button></div>
+  </form>`;
+}
+function vAcompanhar() {
+  return `<div class="cartao estreito"><p class="rotulo">Acompanhar</p><h1>Consultar chamado</h1><div id="res"></div>
+  <form class="form" id="f-ac"><label>Protocolo<input id="ac-p" placeholder="SCM-${new Date().getFullYear()}-00000" value="${esc(inq.ultimo||'')}"></label><label>CPF<input id="ac-c" inputmode="numeric" placeholder="000.000.000-00" value="${esc(inq.ultimoCpf?mascCPF(inq.ultimoCpf):'')}"></label><button class="botao botao-primario">Consultar</button></form></div>`;
+}
+
+/* ═════════ Login / senha ═════════ */
+function vLogin() {
+  return `<div class="cartao estreito"><p class="rotulo">Acesso colaborador</p><h1>Entrar no painel</h1><div id="login-erro"></div>
+    <form class="form" id="f-login"><label>Usuário ou e-mail<input id="l-u" autocomplete="username" required></label><label>Senha<input id="l-s" type="password" autocomplete="current-password" required></label><button class="botao botao-primario">Entrar</button></form>
+    <p class="suave pequeno" style="margin-top:14px">Esqueceu a senha? Peça ao administrador para redefinir em <em>Colaboradores</em>.</p><p><a href="#inicio">← Voltar ao início</a></p></div>`;
+}
+function vSenha() {
+  return `<div class="cartao estreito"><p class="rotulo">Minha conta</p><h1>Alterar senha</h1><p class="suave pequeno">${esc(USER.email)}</p>
+    <form class="form" id="f-senha"><label>Nova senha (mín. 8)<input id="s-n" type="password" minlength="8" autocomplete="new-password" required></label><label>Confirme<input id="s-c" type="password" minlength="8" autocomplete="new-password" required></label><button class="botao botao-primario">Salvar</button></form>
+    ${USER.email.endsWith('@'+DOMINIO)?'':'<p class="suave pequeno" style="margin-top:12px">Este login também é usado em outros sistemas do ajudaimob; a nova senha vale para todos.</p>'}</div>`;
+}
+
+/* ═════════ Painel ═════════ */
+function vPainel() {
+  const cont = {}; CHAMADOS.forEach(c => cont[c.status] = (cont[c.status]||0)+1);
+  let l = CHAMADOS.filter(c => filtroPainel==='abertos' ? ABERTOS.includes(c.status) : filtroPainel==='todos' ? true : c.status===filtroPainel);
+  if (buscaPainel) { const b=buscaPainel.toLowerCase(); l=l.filter(c=>[c.protocolo,c.codigo,c.nome,c.prop.nome].join(' ').toLowerCase().includes(b) || (soDig(b).length===11 && c.cpf===soDig(b))); }
+  l.sort((a,b)=> (a.visto-b.visto) || b.criado.localeCompare(a.criado));
+  const nv = CHAMADOS.filter(c=>!c.visto).length;
+  const card = (k,lab,cor,n) => `<a data-f="${k}" class="${filtroPainel===k?'ativo':''}" style="--c:${cor}"><b>${n}</b><span>${lab}</span></a>`;
+  return `<div class="cab-pag"><div><p class="rotulo">Painel de manutenção</p><h1>Chamados</h1></div><button class="botao botao-pequeno" id="atualizar">Atualizar</button></div>
+  ${nv&&opera()?`<div class="alerta alerta-aviso"><strong>${nv} chamado${nv>1?'s novos':' novo'}</strong> aguardando sua primeira leitura.</div>`:''}
+  <nav class="resumo">${card('abertos','Em andamento','#22386F',ABERTOS.reduce((s,k)=>s+(cont[k]||0),0))}${FLUXO.map(k=>card(k,STATUS[k][0],STATUS[k][1],cont[k]||0)).join('')}${card('todos','Todos','#9A968F',CHAMADOS.length)}</nav>
+  <section class="cartao"><form class="filtros" id="f-busca"><input type="search" id="busca" value="${esc(buscaPainel)}" placeholder="Buscar protocolo, imóvel, inquilino, proprietário ou CPF"><button class="botao">Buscar</button></form>
+  ${!l.length?'<p class="vazio">Nenhum chamado por aqui.</p>':`<div class="scroll"><table class="tabela"><thead><tr><th>Protocolo</th><th>Imóvel</th><th>Inquilino</th><th>Tipo</th><th>Aberto em</th><th>Situação</th><th class="dir">Valor</th></tr></thead><tbody>
+  ${l.slice(0,300).map(c=>`<tr class="clic ${c.visto?'':'nv'}" data-id="${c.id}"><td class="nowrap"><a href="#chamado-${c.id}">${esc(c.protocolo)}</a></td><td><strong>${esc(c.codigo)}</strong></td><td>${esc(c.nome)}<br><span class="suave pequeno">${esc(c.telefone)}</span></td>
+    <td class="pequeno">${esc(tipoCurto(c.tipos[0]||''))}${c.tipos.length>1?` <span class="suave">+${c.tipos.length-1}</span>`:''}<br><span class="suave">${c.fotosP.length} foto(s)</span></td><td class="pequeno nowrap">${dataBR(c.criado)}</td><td>${badge(c.status)}</td><td class="dir pequeno">${c.valorTotal!=null?moeda(c.valorTotal):'—'}</td></tr>`).join('')}
+  </tbody></table></div>`}</section>`;
+}
+
+/* ═════════ Chamado ═════════ */
+async function vChamado(id) {
+  let c = CHAMADOS.find(x => x.id === +id);
+  if (!c) { try { c = await recarregarChamado(+id); } catch (e) { return '<div class="cartao">Chamado não encontrado. <a href="#painel">Voltar</a></div>'; } }
+  if (!c.visto && opera()) { c = await atualizar(c, {visto:true}, 'Chamado visualizado pela equipe'); menu('chamado'); }
+  const fotos = await urlsAssinadas(c.fotosP), comps = await urlsAssinadas(c.comprovP.filter(p=>!/\.pdf$/i.test(p)));
+  const compsPdf = c.comprovP.filter(p=>/\.pdf$/i.test(p));
+  const s=c.status, fase=FLUXO.indexOf(s), op=opera();
+  const orcs=[...c.orcs].sort((a,b)=>a.valor-b.valor), barato=orcs[0], esc_=c.orcs.find(o=>o.id===c.orcId)||barato;
+  const H = [];
+  H.push(`<div class="cab-pag"><div><p class="rotulo"><a href="#painel">← Chamados</a></p><h1>${esc(c.protocolo)} · Imóvel ${esc(c.codigo)}</h1><span class="suave pequeno">Aberto em ${dataBR(c.criado)}</span></div><div>${badge(s)}</div></div><div class="grade-ch"><div>`);
+  H.push(`<section class="cartao"><h2>Solicitação do inquilino</h2><dl class="dados"><div><dt>Inquilino</dt><dd>${esc(c.nome)}</dd></div><div><dt>CPF</dt><dd>${cpfFmt(c.cpf)}</dd></div><div><dt>Telefone</dt><dd><a href="https://wa.me/55${soDig(c.telefone)}" target="_blank" rel="noopener">${esc(c.telefone)}</a></dd></div><div><dt>E-mail</dt><dd>${esc(c.email||'—')}</dd></div><div><dt>Código do imóvel</dt><dd><strong>${esc(c.codigo)}</strong></dd></div><div><dt>Data da solicitação</dt><dd>${dataBR(c.criado)}</dd></div><div style="grid-column:1/-1"><dt>Tipo de manutenção</dt><dd>${esc(c.tipos.join(' · '))}${c.outro?' — '+esc(c.outro):''}</dd></div></dl><p class="descricao">${esc(c.descricao)}</p></section>`);
+  H.push(`<section class="cartao"><h2>Fotos (${c.fotosP.length})</h2><div class="galeria">${fotos.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Foto enviada pelo inquilino" loading="lazy"></a>`).join('')}</div></section>`);
+  if (s==='novo' && op) H.push(`<section class="cartao etapa"><h2><span class="num">1</span> Avaliação da manutenção</h2><form class="form" id="f-aval">
+    <div class="radio-linha"><label><input type="radio" name="dec" value="ap" checked> <strong>Aprovar</strong> — seguir para orçamentos</label><label><input type="radio" name="dec" value="rp"> <strong>Não aprovar</strong></label></div>
+    <div id="b-ap" class="form"><label>Observações técnicas para os prestadores<small>Saem no PDF de solicitação de orçamento.</small><textarea id="parecer" rows="3" placeholder="Ex.: trocar sifão da pia da cozinha e verificar vedação do registro.">${esc(c.parecer)}</textarea></label>
+    <label>Endereço do imóvel<input id="end" value="${esc(c.endereco)}" placeholder="Opcional · aparece nos PDFs"></label><div class="grade-campos"><label>Proprietário *<input id="pnome" value="${esc(c.prop.nome)}"></label><label>Telefone do proprietário<input id="ptel" value="${esc(c.prop.tel)}"></label><label>E-mail do proprietário<input id="pemail" type="email" value="${esc(c.prop.email)}"></label></div></div>
+    <div id="b-rp" hidden><label>Motivo *<textarea id="motivo" rows="3" placeholder="Ex.: manutenção de responsabilidade do inquilino conforme contrato."></textarea></label></div>
+    <div><button class="botao botao-primario">Registrar avaliação</button></div></form></section>`);
+  if (s==='reprovado') H.push(`<section class="cartao etapa"><h2>Não aprovado</h2><p>${esc(c.motivo)}</p><p class="suave pequeno">Por ${esc(c.avaliadoPor)} em ${dataBR(c.avaliadoEm)}</p></section>`);
+  if (fase>=1 || s==='recusado') {
+    H.push(`<section class="cartao etapa"><h2><span class="num">2</span> Orçamentos</h2>${c.parecer?`<p class="suave pequeno"><strong>Observações da avaliação:</strong> ${esc(c.parecer)}</p>`:''}
+    ${orcs.length?`<div class="scroll"><table class="tabela"><thead><tr><th>Fornecedor</th><th>Prazo</th><th class="dir">Valor</th></tr></thead><tbody>${orcs.map(o=>`<tr class="${esc_&&o.id===esc_.id?'esc':''}"><td><strong>${esc(o.fornecedor)}</strong>${o===barato?' <span class="badge" style="--c:#008A17"><i></i>Mais barato</span>':''}${o.contato?`<br><span class="suave pequeno">${esc(o.contato)}</span>`:''}${o.descricao?`<br><span class="pequeno">${esc(o.descricao)}</span>`:''}${s==='orcamento'&&op?`<br><button class="botao botao-pequeno botao-perigo" data-rmorc="${esc(o.id)}" style="margin-top:6px">Remover</button>`:''}</td><td class="pequeno">${esc(o.prazo||'—')}</td><td class="dir"><strong>${moeda(o.valor)}</strong></td></tr>`).join('')}</tbody></table></div>`:'<p class="suave">Nenhum orçamento lançado ainda. Envie o PDF de solicitação de orçamento aos prestadores e registre as respostas aqui.</p>'}
+    ${['orcamento','aguardando'].includes(s)&&op?`<details class="bloco" ${orcs.length?'':'open'}><summary>+ Lançar orçamento recebido</summary><form class="form" id="f-orc" style="margin-top:14px"><div class="grade-campos"><label>Fornecedor / prestador *<input id="o-f"></label><label>Valor (R$) *<input id="o-v" inputmode="numeric" placeholder="0,00"></label><label>Prazo de execução<input id="o-p" placeholder="Ex.: 2 dias úteis"></label><label>Contato<input id="o-c" placeholder="Telefone ou e-mail"></label></div><label>Descrição do serviço orçado<textarea id="o-d" rows="2"></textarea></label><div><button class="botao">Salvar orçamento</button></div></form></details>`:''}</section>`);
+  }
+  if ((s==='orcamento'&&orcs.length&&op) || fase>=2 || s==='recusado') {
+    let h=`<section class="cartao etapa"><h2><span class="num">3</span> Proposta ao proprietário</h2>`;
+    if (['orcamento','aguardando'].includes(s) && op && orcs.length) {
+      const vs = s==='aguardando'?c.valorServico:esc_.valor;
+      h+=`${s==='aguardando'?'<p class="alerta alerta-info">Proposta já gerada. Se precisar corrigir, altere e gere novamente.</p>':''}<form class="form" id="f-prop"><label>Orçamento escolhido<select id="p-o">${orcs.map(o=>`<option value="${esc(o.id)}" ${o.id===esc_.id?'selected':''}>${esc(o.fornecedor)} — ${moeda(o.valor)}${o===barato?' (mais barato)':''}</option>`).join('')}</select></label>
+      <div class="grade-campos"><label>Valor do serviço (R$)<input id="p-v" inputmode="numeric" value="${mascMoeda(Math.round(vs*100))}"></label><div class="calc"><span>Taxa da imobiliária (${TAXA()}%)</span><span id="p-tx">—</span><span class="total">Total ao proprietário</span><span class="total" id="p-tot">—</span></div></div>
+      <label>Descritivo dos serviços *<small>Texto que o proprietário vai ler no PDF.</small><textarea id="p-d" rows="3">${esc(c.descritivo||esc_.descricao||'')}</textarea></label><label>Prazo de execução<input id="p-pz" value="${esc(c.prazo||esc_.prazo||'')}"></label>
+      <div><button class="botao botao-primario">${s==='aguardando'?'Atualizar proposta':'Gerar proposta e PDF'}</button></div></form>`;
+    }
+    if (c.valorTotal!=null && s!=='orcamento') h+=`<div class="calc" style="margin-top:12px"><span>Serviço (${esc((c.orcs.find(o=>o.id===c.orcId)||{}).fornecedor||'')})</span><span>${moeda(c.valorServico)}</span><span>Taxa da imobiliária (${c.taxa}%)</span><span>${moeda(c.valorTaxa)}</span><span class="total">Total ao proprietário</span><span class="total">${moeda(c.valorTotal)}</span></div>${s==='recusado'?`<p class="alerta alerta-erro" style="margin-top:12px"><strong>Recusado pelo proprietário.</strong> ${esc(c.recusa)}</p>`:''}`;
+    H.push(h+'</section>');
+  }
+  if (s==='aguardando' && op) H.push(`<section class="cartao etapa"><h2><span class="num">4</span> Resposta do proprietário</h2><form class="form" id="f-apr"><div class="grade-campos"><label>Aprovou por<select id="a-m"><option>WhatsApp</option><option>E-mail</option><option>Telefone</option><option>Presencial / assinado</option></select></label><label>Data da aprovação<input type="date" id="a-d" value="${hojeISO()}"></label></div>
+    <label>Print do WhatsApp ou e-mail (fotos ou PDF, até 6)<input type="file" id="a-f" accept="image/*,application/pdf" multiple></label><label>Texto da mensagem / observações<textarea id="a-o" rows="3" placeholder="Cole aqui a resposta do proprietário, se preferir."></textarea></label><div><button class="botao botao-primario">Marcar como aprovado</button></div></form>
+    <hr class="sep"><details class="bloco"><summary>Proprietário recusou</summary><form class="form" id="f-rec" style="margin-top:12px"><label>Motivo / observação<textarea id="r-m" rows="2"></textarea></label><div><button class="botao botao-perigo">Registrar recusa</button></div></form></details></section>`);
+  if (FIN.includes(s)) H.push(`<section class="cartao etapa"><h2><span class="num">4</span> Aprovação do proprietário</h2><dl class="dados"><div><dt>Meio</dt><dd>${esc(c.aprovMeio)}</dd></div><div><dt>Data</dt><dd>${dataBR(c.aprovData,false)}</dd></div><div><dt>Registrado por</dt><dd>${esc(c.aprovadoPor)}</dd></div></dl>${c.aprovObs?`<p class="descricao">${esc(c.aprovObs)}</p>`:''}${comps.length?`<div class="galeria" style="margin-top:14px">${comps.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Comprovante"></a>`).join('')}</div>`:''}${compsPdf.length?`<p style="margin-top:10px">${compsPdf.map((p,i)=>`<button class="botao botao-pequeno" data-abrirpdf="${esc(p)}">📄 Comprovante PDF ${i+1}</button>`).join(' ')}</p>`:''}
+    ${s==='aprovado'&&op?'<hr class="sep"><button class="botao botao-primario" id="b-ini">Iniciar manutenção</button>':''}${s==='execucao'&&op?`<hr class="sep"><p class="suave pequeno">Em manutenção desde ${dataBR(c.execucaoEm)}.</p><button class="botao botao-sol" id="b-fim">Finalizar manutenção</button>`:''}${s==='concluido'?`<hr class="sep"><p class="suave pequeno">Finalizado em ${dataBR(c.concluidoEm)}.</p>`:''}</section>`);
+  H.push('</div><aside>');
+  const docs=[]; if (fase>=1||s==='recusado') docs.push(['orcamento','Solicitação de orçamento','Para enviar aos prestadores'],['comunicado','Comunicado ao proprietário','Informa que estamos orçando']);
+  if (fase>=2||s==='recusado') docs.push(['proposta','Proposta para aprovação','Valor total com descritivo · ao proprietário']); if (fase>=3) docs.push(['administrativo','Arquivo para o administrativo','Dossiê completo com comprovante']);
+  H.push(`<section class="cartao"><h2>Documentos (PDF)</h2>${docs.length?`<div class="pdfs">${docs.map(d=>`<button class="pdf-link" data-doc="${d[0]}"><span class="ico">PDF</span><span>${d[1]}<small>${d[2]}</small></span></button>`).join('')}</div>`:'<p class="suave pequeno">Os PDFs ficam disponíveis após a aprovação da manutenção.</p>'}
+    ${c.prop.tel&&['orcamento','aguardando'].includes(s)?`<p style="margin-top:12px"><a class="botao botao-pequeno" target="_blank" rel="noopener" href="https://wa.me/55${soDig(c.prop.tel)}?text=${encodeURIComponent('Olá, '+c.prop.nome.split(' ')[0]+'! Aqui é da SC Imóveis, sobre a manutenção do seu imóvel código '+c.codigo+' (protocolo '+c.protocolo+').')}">Abrir WhatsApp do proprietário</a></p>`:''}</section>`);
+  if (s!=='novo') H.push(`<section class="cartao"><h2>Imóvel e proprietário</h2>${op?`<form class="form compacto" id="f-dados"><label>Endereço do imóvel<input id="d-end" value="${esc(c.endereco)}"></label><label>Proprietário<input id="d-pn" value="${esc(c.prop.nome)}"></label><label>E-mail<input id="d-pe" type="email" value="${esc(c.prop.email)}"></label><label>Telefone<input id="d-pt" value="${esc(c.prop.tel)}"></label><div><button class="botao botao-pequeno">Salvar</button></div></form>`:`<dl class="dados"><div><dt>Endereço</dt><dd>${esc(c.endereco||'—')}</dd></div><div><dt>Proprietário</dt><dd>${esc(c.prop.nome)}</dd></div><div><dt>Contato</dt><dd>${esc([c.prop.email,c.prop.tel].filter(Boolean).join(' · ')||'—')}</dd></div></dl>`}</section>`);
+  H.push(`<section class="cartao"><h2>Histórico</h2><ul class="historico">${[...c.hist].reverse().map(x=>`<li><strong>${esc(x.a)}</strong>${x.d?'<br>'+esc(x.d):''}<time>${dataBR(x.q)} · ${esc(x.u)}</time></li>`).join('')}</ul></section>`);
+  if (op && ['reprovado','recusado','aguardando','aprovado','execucao','concluido'].includes(s)) H.push(`<section class="cartao"><details class="bloco"><summary>Corrigir / voltar uma etapa</summary>${FIN.includes(s)&&!ehAdmin()?'<p class="suave pequeno">Somente o administrador pode reabrir chamados aprovados.</p>':'<p class="suave pequeno">Volta o chamado uma etapa para corrigir informações. Nada é apagado.</p><button class="botao botao-pequeno" id="b-voltar">Voltar uma etapa</button>'}</details></section>`);
+  if (ehAdmin()) H.push(`<section class="cartao"><details class="bloco"><summary style="color:var(--vermelho)">Excluir chamado</summary><p class="suave pequeno">Apaga o chamado e o histórico. Não tem volta. Digite <strong>${esc(c.protocolo)}</strong> para confirmar.</p><input id="ex-p" autocomplete="off"><p><button class="botao botao-pequeno botao-perigo" id="b-excluir">Excluir definitivamente</button></p></details></section>`);
+  H.push('</aside></div>');
+  return H.join('');
+}
+
+/* ═════════ PDFs ═════════ */
+async function htmlPDF(c, doc) {
+  const tit = {orcamento:'Solicitação de orçamento',comunicado:'Comunicado ao proprietário',proposta:'Proposta para aprovação',administrativo:'Arquivo para o setor administrativo'}[doc];
+  const fotos = await urlsAssinadas(c.fotosP);
+  const fts = n => fotos.length ? `<div class="fts">${fotos.slice(0,n).map(u=>`<img src="${esc(u)}" crossorigin="anonymous" alt="">`).join('')}</div>` : '';
+  const hoje = new Date(); const ext = hoje.getDate()+' de '+MESES[hoje.getMonth()].toLowerCase()+' de '+hoje.getFullYear();
+  const sauda = `<p>Florianópolis, ${ext}.</p><p>Prezado(a) <b>${esc(c.prop.nome||'Proprietário(a)')}</b>,</p>`;
+  const imovel = `código <b>${esc(c.codigo)}</b>${c.endereco?', localizado em '+esc(c.endereco):''}`;
+  const orcEsc = c.orcs.find(o=>o.id===c.orcId)||{};
+  const contato = esc(CONF.contato_email || 'reservas@scimoveis.com.br');
+  let b='';
+  if (doc==='orcamento') b=`<p>A <b>SC Imóveis</b> solicita orçamento para o serviço de manutenção descrito abaixo. Envie sua proposta com <b>valor total</b>, <b>prazo de execução</b> e <b>descrição do que será feito</b> (materiais e mão de obra) para <b>${contato}</b>, informando o protocolo <b>${esc(c.protocolo)}</b>.</p>
+    <h3>Serviço</h3><table><tr><td><small>PROTOCOLO</small><br>${esc(c.protocolo)}</td><td><small>DATA DA SOLICITAÇÃO</small><br>${dataBR(c.criado,false)}</td><td><small>CÓDIGO DO IMÓVEL</small><br>${esc(c.codigo)}</td></tr><tr><td colspan="3"><small>TIPO DE MANUTENÇÃO</small><br>${esc(c.tipos.join(' · '))}${c.outro?' — '+esc(c.outro):''}${c.endereco?'<br><small>ENDEREÇO</small><br>'+esc(c.endereco):''}</td></tr></table>
+    <h3>Descrição do problema</h3><div class="cx">${esc(c.descricao)}</div>${c.parecer?`<h3>Observações técnicas da imobiliária</h3><div class="cx" style="background:#FFF6C7">${esc(c.parecer)}</div>`:''}
+    <h3>Visita técnica</h3><p>Caso seja necessário visitar o imóvel, agende previamente com a SC Imóveis pelo telefone <b>(48) 3239-1900</b>. Não entre em contato diretamente com o inquilino sem autorização da imobiliária.</p>
+    <h3>Proposta do prestador</h3><table class="preencher"><tr><td>Empresa / prestador</td><td>CNPJ / CPF</td></tr><tr><td>Valor total (R$)</td><td>Prazo de execução</td></tr><tr><td colspan="2" style="height:60px">Descrição dos serviços e materiais</td></tr><tr><td>Telefone / e-mail</td><td>Data e assinatura</td></tr></table>
+    ${fotos.length?'<h3 class="qp">Fotos enviadas pelo inquilino</h3>'+fts(10):''}`;
+  if (doc==='comunicado') b=`${sauda}<p>Informamos que, em <b>${dataBR(c.criado,false)}</b>, o(a) inquilino(a) do seu imóvel ${imovel} registrou em nosso sistema uma solicitação de manutenção (protocolo <b>${esc(c.protocolo)}</b>): <b>${esc(c.tipos.map(tipoCurto).join(', '))}</b>.</p><div class="cx"><small>RELATO DO INQUILINO</small><br>${esc(c.descricao)}</div>
+    <p style="margin-top:12px">Nossa equipe de manutenção avaliou o chamado e identificou a necessidade do reparo. Por isso, <b>já estamos solicitando orçamentos</b> junto a prestadores de serviço de nossa confiança.</p><p>Assim que recebermos as propostas, enviaremos a você o valor e a descrição dos serviços para aprovação. <b>Nenhum serviço será executado sem a sua autorização.</b></p><p>Ficamos à disposição para qualquer esclarecimento.</p><p style="margin-top:16px">Atenciosamente,<br><b style="color:#22386F">Equipe de Manutenção</b><br>SC Imóveis</p>
+    ${fotos.length?'<h3 class="qp">Fotos do problema</h3>'+fts(6):''}`;
+  if (doc==='proposta') b=`${sauda}<p>Conforme comunicado anteriormente, concluímos a cotação do serviço de manutenção solicitado para o seu imóvel ${imovel} (protocolo <b>${esc(c.protocolo)}</b>). Apresentamos abaixo a proposta para sua aprovação.</p>
+    <h3>Descritivo dos serviços</h3><div class="cx">${esc(c.descritivo)}</div><p style="margin-top:8px">Tipo: <b>${esc(c.tipos.map(tipoCurto).join(', '))}</b> · Prazo de execução: <b>${esc(c.prazo||'—')}</b></p>
+    <h3>Valor</h3><table><tr class="tot"><td>Valor total do serviço</td><td style="text-align:right">${moeda(c.valorTotal)}</td></tr></table>
+    <h3>Como aprovar</h3><p>Para autorizar a execução, basta responder confirmando a aprovação pelo WhatsApp ou pelo e-mail <b>${contato}</b>, ou assinar abaixo e nos devolver este documento.</p><div class="cx">( &nbsp; ) <b>Aprovo</b> a execução do serviço descrito, no valor total de <b>${moeda(c.valorTotal)}</b>.<br>( &nbsp; ) <b>Não aprovo</b>.</div>
+    <div class="assin"><div>${esc(c.prop.nome)}<br><small>Proprietário(a)</small></div><div>Data: ____/____/________</div></div><p style="margin-top:16px">Atenciosamente,<br><b style="color:#22386F">Equipe de Manutenção</b> · SC Imóveis</p>
+    ${fotos.length?'<h3 class="qp">Fotos do problema</h3>'+fts(4):''}`;
+  if (doc==='administrativo') {
+    const comps = await urlsAssinadas(c.comprovP.filter(p=>!/\.pdf$/i.test(p)));
+    b=`<div class="cx" style="background:#22386F;color:#fff"><small style="color:#FFD300">SERVIÇO AUTORIZADO PELO PROPRIETÁRIO · VALOR TOTAL APROVADO</small><div style="font-size:20pt;font-weight:700">${moeda(c.valorTotal)}</div>Imóvel ${esc(c.codigo)} · ${esc(c.tipos.map(tipoCurto).join(', '))} · aprovado via ${esc(c.aprovMeio)} em ${dataBR(c.aprovData,false)} · registrado por ${esc(c.aprovadoPor)}</div>
+    <h3>Valores</h3><table><tr><td>Serviço — ${esc(orcEsc.fornecedor||'—')} <small>(valor a pagar ao prestador)</small></td><td style="text-align:right">${moeda(c.valorServico)}</td></tr><tr><td>Taxa de administração SC Imóveis (${c.taxa}%)</td><td style="text-align:right">${moeda(c.valorTaxa)}</td></tr><tr class="tot"><td>Total a debitar do proprietário</td><td style="text-align:right">${moeda(c.valorTotal)}</td></tr></table>
+    <h3>Imóvel e proprietário</h3><p>Imóvel <b>${esc(c.codigo)}</b>${c.endereco?' · '+esc(c.endereco):''}<br>Proprietário: <b>${esc(c.prop.nome)}</b>${c.prop.email?' · '+esc(c.prop.email):''}${c.prop.tel?' · '+esc(c.prop.tel):''}</p>
+    <h3>Inquilino e solicitação</h3><p>${esc(c.nome)} · CPF ${cpfFmt(c.cpf)} · ${esc(c.telefone)}<br>Protocolo <b>${esc(c.protocolo)}</b> · aberto em ${dataBR(c.criado)} · avaliado por ${esc(c.avaliadoPor)} em ${dataBR(c.avaliadoEm)}</p><div class="cx"><small>RELATO DO INQUILINO</small><br>${esc(c.descricao)}</div>
+    <h3>Descritivo aprovado</h3><div class="cx">${esc(c.descritivo)}</div><p>Prazo de execução: ${esc(c.prazo||'—')} · proposta enviada em ${dataBR(c.propostaEm)}</p>
+    <h3>Orçamentos recebidos</h3><table>${[...c.orcs].sort((a,b)=>a.valor-b.valor).map(o=>`<tr style="${o.id===c.orcId?'background:#FFF6C7':''}"><td><b>${esc(o.fornecedor)}</b>${o.id===c.orcId?' · ESCOLHIDO':''}${o.descricao?'<br><small>'+esc(o.descricao)+'</small>':''}</td><td>${esc(o.contato||'')}</td><td>${esc(o.prazo||'')}</td><td style="text-align:right">${moeda(o.valor)}</td></tr>`).join('')}</table>
+    <h3 class="qp">Comprovante de aprovação do proprietário</h3><p>Meio: <b>${esc(c.aprovMeio)}</b> · Data: <b>${dataBR(c.aprovData,false)}</b> · Registrado em ${dataBR(c.aprovadoEm)} por ${esc(c.aprovadoPor)}</p>${c.aprovObs?`<div class="cx">${esc(c.aprovObs)}</div>`:''}
+    ${comps.map(u=>`<div class="comp"><img src="${esc(u)}" crossorigin="anonymous" alt=""></div>`).join('')}${c.comprovP.some(p=>/\.pdf$/i.test(p))?'<p><small>Há comprovante em PDF anexado no sistema.</small></p>':''}
+    <h3>Histórico do chamado</h3><table>${c.hist.filter(x=>x.a!=='PDF gerado').map(x=>`<tr><td style="white-space:nowrap">${dataBR(x.q)}</td><td><b>${esc(x.a)}</b>${x.d?' — '+esc(x.d):''}</td><td>${esc(x.u)}</td></tr>`).join('')}</table>
+    ${fotos.length?'<h3 class="qp">Fotos do problema</h3>'+fts(10):''}`;
+  }
+  return {tit, html:`<article class="folha"><div class="folha-cab"><img src="${LOGO}" alt="SC Imóveis"><div class="t"><small>SC IMÓVEIS MANUTENÇÕES</small><b>${tit}</b></div></div>${b}
+    <div class="folha-rod"><span><b style="color:#22386F">SC IMÓVEIS</b> · Rua das Gaivotas, 93 · Ingleses do Rio Vermelho · Florianópolis/SC · CEP 88058-500<br>Tel. (48) 3239-1900 · ${contato} · CRECI 2471-J</span><span>PROTOCOLO <b>${esc(c.protocolo)}</b><br>Gerado em ${dataBR(tsLocal(new Date()))}</span></div></article>`};
+}
+function carregarHtml2pdf() {
+  if (window.html2pdf) return Promise.resolve();
+  return new Promise((ok, falha) => { const s=document.createElement('script'); s.src='lib/html2pdf.bundle.min.js'; s.onload=ok; s.onerror=()=>falha(new Error('Não foi possível carregar o gerador de PDF.')); document.head.appendChild(s); });
+}
+async function abrirPDF(c, doc) {
+  carregando(true);
+  try {
+    const {tit, html} = await htmlPDF(c, doc);
+    const nome = `${c.protocolo} - ${tit} - Imovel ${String(c.codigo).replace(/[^\w-]+/g,'')}.pdf`;
+    $('#modal-root').innerHTML = `<div class="modal" id="modal"><div class="modal-in"><div class="modal-bar"><span><b>${tit}</b></span><span style="display:flex;gap:8px"><button class="botao botao-sol" id="baixar">Baixar PDF</button><button class="botao" id="fechar">Fechar</button></span></div>${html}</div></div>`;
+    const fechar = () => { $('#modal-root').innerHTML=''; document.removeEventListener('keydown', tecla); };
+    const tecla = e => { if (e.key==='Escape') fechar(); };
+    $('#fechar').onclick = fechar; $('#modal').onclick = e => { if (e.target.id==='modal') fechar(); }; document.addEventListener('keydown', tecla);
+    $('#baixar').onclick = async () => {
+      const bt=$('#baixar'); bt.disabled=true; bt.textContent='Gerando…';
+      try {
+        await carregarHtml2pdf();
+        await html2pdf().set({ margin:[8,0,8,0], filename:nome, image:{type:'jpeg',quality:.92}, html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},
+          jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}, pagebreak:{mode:['css','legacy'], before:'.qp', avoid:['tr','.cx','.fts img','.comp','.assin']} }).from($('#modal .folha')).save();
+        atualizar(c, {}, 'PDF gerado', tit).then(n => { c = n; }).catch(()=>{});
+      } catch (e) { toast('Não foi possível gerar o PDF: '+esc(erroMsg(e))); }
+      bt.disabled=false; bt.textContent='Baixar PDF';
+    };
+  } finally { carregando(false); }
+}
+
+/* ═════════ Dashboard ═════════ */
+function vDashboard() {
+  const hoje=new Date(); if (!per) per={modo:'mes', a:hoje.getFullYear(), m:hoje.getMonth()};
+  const ini = per.modo==='mes' ? new Date(per.a,per.m,1) : new Date(per.a,0,1);
+  const fim = per.modo==='mes' ? new Date(per.a,per.m+1,1) : new Date(per.a+1,0,1);
+  const antI = per.modo==='mes' ? new Date(per.a,per.m-1,1) : new Date(per.a-1,0,1);
+  const [I,F,A] = [isoLocal(ini),isoLocal(fim),isoLocal(antI)];
+  const titulo = per.modo==='mes' ? MESES[per.m]+' de '+per.a : 'Ano de '+per.a;
+  const abertos = CHAMADOS.filter(c=>c.criado>=I && c.criado<F);
+  const porSt={}; abertos.forEach(c=>{const p=porSt[c.status]||(porSt[c.status]={n:0,v:0});p.n++;p.v+=c.valorTotal||0;});
+  const fin=(a,b)=>{const l=CHAMADOS.filter(c=>FIN.includes(c.status)&&c.aprovData>=a&&c.aprovData<b);return{l,n:l.length,custo:l.reduce((s,c)=>s+c.valorServico,0),lucro:l.reduce((s,c)=>s+c.valorTaxa,0),total:l.reduce((s,c)=>s+c.valorTotal,0)};};
+  const Fi=fin(I,F), Fa=fin(A,I); const margem=Fi.total?Fi.lucro/Fi.total*100:0, ticket=Fi.n?Fi.total/Fi.n:0;
+  const neg=CHAMADOS.filter(c=>c.status==='aguardando'); const negV=neg.reduce((s,c)=>s+(c.valorTotal||0),0);
+  const delta=(x,y)=>{ if(y<=0&&x<=0)return''; if(y<=0)return'<span class="delta">novo</span>'; const p=(x-y)/y*100; return `<span class="delta">${p>=0?'▲':'▼'} ${Math.abs(Math.round(p))}%</span>`; };
+  const tipos={}; abertos.forEach(c=>c.tipos.forEach(t=>{t=tipoCurto(t);tipos[t]=(tipos[t]||0)+1;})); const rank=Object.entries(tipos).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const cancel=(porSt.reprovado?.n||0)+(porSt.recusado?.n||0); const somaF=FLUXO.reduce((s,k)=>s+(porSt[k]?.n||0),0);
+  let opts=''; for(let a=hoje.getFullYear();a>=2026;a--) for(let m=(a===hoje.getFullYear()?hoje.getMonth():11);m>=0;m--) opts+=`<option value="${a}-${m}" ${per.modo==='mes'&&a===per.a&&m===per.m?'selected':''}>${MESES[m]} ${a}</option>`;
+  if (per.modo==='mes' && per.a<2026) opts+=`<option selected>${MESES[per.m]} ${per.a}</option>`;
+  const anos=[]; for(let a=hoje.getFullYear();a>=Math.min(2026,per.a);a--) anos.push(a); const optsA=anos.map(a=>`<option value="${a}" ${per.a===a?'selected':''}>${a}</option>`).join('');
+  const tx=TAXA();
+  return `<div class="dash-topo"><div><p class="rotulo">Visão geral · manutenções</p><h1>${titulo}</h1></div>
+   <div class="periodo"><button class="seta" id="per-ant" aria-label="Anterior">‹</button><select id="per-sel" aria-label="Período">${per.modo==='mes'?opts:optsA}</select><button class="seta" id="per-prox" aria-label="Próximo">›</button><span class="modo"><button id="m-mes" class="${per.modo==='mes'?'ativo':''}">Mês</button><button id="m-ano" class="${per.modo==='ano'?'ativo':''}">Ano</button></span></div></div>
+  <section class="kpis">
+   <article class="kpi kpi-azul"><div class="kpi-ico">${icone('moeda',24)}</div><p class="kpi-rot">Total aprovado pelos proprietários</p><p class="kpi-valor">${moeda(Fi.total)}</p><p class="kpi-sub">${Fi.n} serviço${Fi.n===1?'':'s'} · ticket médio ${moeda(ticket)} ${delta(Fi.total,Fa.total)}</p></article>
+   <article class="kpi"><div class="kpi-ico" style="--c:#257DE0">${icone('chave',24)}</div><p class="kpi-rot">Custo com prestadores</p><p class="kpi-valor">${moeda(Fi.custo)}</p><p class="kpi-sub">Valor a repassar aos prestadores ${delta(Fi.custo,Fa.custo)}</p></article>
+   <article class="kpi kpi-sol"><div class="kpi-ico">${icone('sol',24)}</div><p class="kpi-rot">Lucro da imobiliária</p><p class="kpi-valor">${moeda(Fi.lucro)}</p><p class="kpi-sub">${tx}% sobre o custo · ${margem.toFixed(1).replace('.',',')}% do faturado ${delta(Fi.lucro,Fa.lucro)}</p></article>
+   <article class="kpi"><div class="kpi-ico" style="--c:#6A4CE2">${icone('relogio',24)}</div><p class="kpi-rot">Em negociação agora</p><p class="kpi-valor">${moeda(negV)}</p><p class="kpi-sub">${neg.length} proposta${neg.length===1?'':'s'} aguardando o proprietário</p></article></section>
+  <p class="nota">Valores consideram os serviços <strong>aprovados pelo proprietário</strong> no período (pela data da aprovação). Comparação com o ${per.modo==='mes'?'mês':'ano'} anterior.</p>
+  <section class="cartao"><div class="bloco-cab"><div><h2>Chamados por etapa</h2><p class="suave pequeno">${abertos.length} chamado(s) aberto(s) em ${titulo.toLowerCase()}, pela situação atual</p></div><a class="botao botao-pequeno" href="#painel" id="ver-lista">Ver lista completa</a></div>
+   <div class="etapas">${FLUXO.map((k,i)=>`<a class="etapa-card" data-f="${k}" style="--c:${STATUS[k][1]}"><span class="etapa-ico">${icone(STATUS[k][2],22)}</span><span class="etapa-num">${porSt[k]?.n||0}</span><span class="etapa-nome">${STATUS[k][0]}</span><span class="etapa-valor">${porSt[k]?.v?moedaCurta(porSt[k].v):'&nbsp;'}</span><span class="etapa-passo">${i+1}</span></a>`).join('')}</div>
+   ${somaF?`<div class="barra" role="img" aria-label="Distribuição por etapa">${FLUXO.filter(k=>porSt[k]?.n).map(k=>`<span style="flex:${porSt[k].n};--c:${STATUS[k][1]}" data-tip="${STATUS[k][0]}: ${porSt[k].n} (${Math.round(porSt[k].n/somaF*100)}%)"></span>`).join('')}</div>`:''}
+   ${cancel?`<p class="suave pequeno" style="margin:10px 0 0">${cancel} cancelado(s) — não aprovado pela imobiliária ou recusado pelo proprietário</p>`:''}</section>
+  <div class="dash-grade"><section class="cartao"><div class="bloco-cab"><div><h2>Custos e lucro por mês</h2><p class="suave pequeno">Serviços aprovados · ${per.modo==='mes'?'últimos 12 meses':'jan a dez de '+per.a}</p></div><div class="legenda"><span><i style="--c:#257DE0"></i>Custo prestadores</span><span><i style="--c:#F2A600"></i>Lucro imobiliária</span></div></div>
+    <div class="fig"><svg id="graf" role="img" aria-label="Colunas empilhadas de custo de prestadores e lucro da imobiliária por mês"></svg></div>
+    <details class="bloco" style="margin-top:12px"><summary>Ver em tabela</summary><div class="scroll"><table class="tabela" id="tab-serie"></table></div></details></section>
+   <section class="cartao"><div class="bloco-cab"><div><h2>O que mais quebra</h2><p class="suave pequeno">Tipos de manutenção pedidos no período</p></div></div>
+    ${rank.length?`<ul class="ranking">${rank.map(([t,n])=>`<li data-tip="${esc(t)}: ${n} chamado(s)"><span>${esc(t)}</span><b>${n}</b><span class="rb"><span style="width:${Math.max(3,Math.round(n/rank[0][1]*100))}%"></span></span></li>`).join('')}</ul>`:'<p class="vazio">Nenhum chamado no período.</p>'}</section></div>
+  <section class="cartao"><div class="bloco-cab"><div><h2>Serviços aprovados no período</h2><p class="suave pequeno">Base para o lançamento no setor administrativo</p></div></div>
+   ${!Fi.l.length?`<p class="vazio">Nenhum serviço aprovado em ${titulo.toLowerCase()}.</p>`:`<div class="scroll"><table class="tabela"><thead><tr><th>Aprovado em</th><th>Protocolo</th><th>Imóvel / proprietário</th><th>Etapa</th><th class="dir">Custo</th><th class="dir">Lucro</th><th class="dir">Total</th></tr></thead><tbody>
+   ${Fi.l.sort((a,b)=>b.aprovData.localeCompare(a.aprovData)).map(c=>`<tr class="clic" data-id="${c.id}"><td class="pequeno nowrap">${dataBR(c.aprovData,false)}</td><td class="nowrap"><a href="#chamado-${c.id}">${esc(c.protocolo)}</a></td><td><strong>${esc(c.codigo)}</strong><br><span class="suave pequeno">${esc(c.prop.nome)}</span></td><td>${badge(c.status)}</td><td class="dir">${moeda(c.valorServico)}</td><td class="dir lucro">${moeda(c.valorTaxa)}</td><td class="dir"><strong>${moeda(c.valorTotal)}</strong></td></tr>`).join('')}
+   </tbody><tfoot><tr><td colspan="4"><strong>Total do período</strong></td><td class="dir"><strong>${moeda(Fi.custo)}</strong></td><td class="dir lucro"><strong>${moeda(Fi.lucro)}</strong></td><td class="dir"><strong>${moeda(Fi.total)}</strong></td></tr></tfoot></table></div>`}</section>`;
+}
+function serieMeses() {
+  const base = per.modo==='mes' ? new Date(per.a, per.m-11, 1) : new Date(per.a, 0, 1); const s=[];
+  for (let i=0;i<12;i++){ const d=new Date(base.getFullYear(), base.getMonth()+i, 1); const k=d.getFullYear()+'-'+pad(d.getMonth()+1);
+    const l=CHAMADOS.filter(c=>FIN.includes(c.status)&&c.aprovData&&c.aprovData.startsWith(k)); s.push({k,rot:MC[d.getMonth()],ano:d.getFullYear(),custo:l.reduce((a,c)=>a+c.valorServico,0),lucro:l.reduce((a,c)=>a+c.valorTaxa,0),n:l.length,sel:per.modo==='mes'&&d.getMonth()===per.m&&d.getFullYear()===per.a}); }
+  return s;
+}
+let roGraf;
+function desenharGrafico() {
+  const svg=$('#graf'); if(!svg) return; const s=serieMeses(); const W=svg.clientWidth, H=svg.clientHeight; if(!W) return;
+  const estreito=W<520, ml=estreito?8:52, mb=24, mt=22, pw=W-ml-6, ph=H-mb-mt;
+  const mx=Math.max(1,...s.map(x=>x.custo+x.lucro)); let p=Math.pow(10,Math.floor(Math.log10(mx))); for(const f of [1,2,2.5,5,10]){ if(mx/(p*f)<=4){p*=f;break;} } const topo=Math.ceil(mx/p)*p;
+  const y=v=>mt+ph-(v/topo)*ph, slot=pw/12, bw=Math.min(22,slot*.55), base=mt+ph; let o='';
+  for(let v=0;v<=topo+1e-6;v+=p){const yy=Math.round(y(v))+.5;o+=`<line x1="${ml}" x2="${W-6}" y1="${yy}" y2="${yy}" class="gl"/>`;if(!estreito)o+=`<text x="${ml-8}" y="${yy+4}" text-anchor="end">${v>=10000?Math.round(v/1000)+' mil':v.toLocaleString('pt-BR')}</text>`;}
+  const r=(x,y0,w,y1,top)=>top?`M${x} ${y1} V${y0+4} Q${x} ${y0} ${x+4} ${y0} H${x+w-4} Q${x+w} ${y0} ${x+w} ${y0+4} V${y1} Z`:`M${x} ${y1} V${y0} H${x+w} V${y1} Z`;
+  s.forEach((m,i)=>{ const cx=ml+slot*i+slot/2, x=cx-bw/2, tot=m.custo+m.lucro, yC=y(m.custo), yT=y(tot); const temL=m.lucro>0&&yC-yT>2.5;
+    o+=`<g class="${m.sel?'sel':''}" data-tip="${m.rot.charAt(0).toUpperCase()+m.rot.slice(1)}/${m.ano}|Custo prestadores: ${moeda(m.custo)}|Lucro imobiliária: ${moeda(m.lucro)}|Total: ${moeda(tot)}|${m.n} serviço(s)"><rect class="alvo" x="${cx-slot/2}" y="${mt}" width="${slot}" height="${ph}"/>`;
+    if(m.custo>0) o+=`<path d="${r(x,temL?yC+1:yC,bw,base,!temL)}" fill="#257DE0"/>`; if(temL) o+=`<path d="${r(x,yT,bw,yC-1,true)}" fill="#F2A600"/>`;
+    if((m.sel||tot===mx)&&tot>0&&!estreito) o+=`<text x="${cx}" y="${yT-7}" text-anchor="middle" class="val">${moedaCurta(tot)}</text>`;
+    o+=`<text x="${cx}" y="${H-6}" text-anchor="middle" class="${m.sel?'sel-t':''}">${estreito?m.rot[0]:m.rot}</text></g>`; });
+  o+=`<line x1="${ml}" x2="${W-6}" y1="${base+.5}" y2="${base+.5}" class="bl"/>`; svg.innerHTML=o;
+  $('#tab-serie').innerHTML=`<thead><tr><th>Mês</th><th>Serviços</th><th class="dir">Custo</th><th class="dir">Lucro</th><th class="dir">Total</th></tr></thead><tbody>${[...s].reverse().map(m=>`<tr><td>${m.rot}/${m.ano}</td><td>${m.n}</td><td class="dir">${moeda(m.custo)}</td><td class="dir">${moeda(m.lucro)}</td><td class="dir"><b>${moeda(m.custo+m.lucro)}</b></td></tr>`).join('')}</tbody>`;
+  dicas(svg);
+}
+function dicas(raiz=document) {
+  const tip=$('#tooltip');
+  raiz.querySelectorAll('[data-tip]').forEach(el=>{ el.addEventListener('mousemove',ev=>{ const p=el.getAttribute('data-tip').split('|'); tip.innerHTML=p.map((t,i)=>i===0&&p.length>1?`<strong>${esc(t)}</strong>`:`<div>${esc(t)}</div>`).join(''); tip.hidden=false;
+    let x=ev.clientX+14,y=ev.clientY+14; if(x+tip.offsetWidth>innerWidth-8)x=ev.clientX-tip.offsetWidth-14; if(y+tip.offsetHeight>innerHeight-8)y=ev.clientY-tip.offsetHeight-14; tip.style.left=x+'px'; tip.style.top=y+'px'; });
+    el.addEventListener('mouseleave',()=>tip.hidden=true); });
+}
+
+/* ═════════ Configurações e colaboradores (admin) ═════════ */
+function vConfig() {
+  const linha = v => `<div class="linha-email"><input type="email" name="em" value="${esc(v)}" placeholder="nome@scimoveis.com.br" aria-label="E-mail para aviso"><button type="button" class="botao botao-pequeno botao-perigo" data-rm>Remover</button></div>`;
+  const emails = (CONF.notificar_emails||[]).length ? CONF.notificar_emails : [''];
+  return `<div class="cab-pag"><div><p class="rotulo">Administração</p><h1>Configurações</h1></div></div>
+  <form id="f-cfg" class="grade-ch" novalidate><section class="cartao"><h2>Aviso de novo chamado</h2><p class="suave pequeno">Sempre que um inquilino abre um chamado, estes e-mails recebem o aviso com os dados e o link para avaliar.</p>
+    <div id="cfg-erro"></div><div class="lista-emails" id="lista-em">${emails.map(linha).join('')}</div>
+    <p><button type="button" class="botao botao-pequeno" id="add-em">+ Incluir outro e-mail</button></p><hr class="sep">
+    <label class="opcao"><input type="checkbox" id="cfg-colab" ${CONF.notificar_colaboradores?'checked':''}><span><strong>Avisar também os colaboradores</strong> com perfil Administrador ou Manutenção (que entram com e-mail próprio)</span></label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="botao botao-primario" value="salvar">Salvar</button><button class="botao botao-contorno" value="testar">Salvar e enviar e-mail de teste</button></div></section>
+  <section class="cartao"><h2>E-mail de contato nos PDFs</h2><p class="suave pequeno">Aparece nos PDFs para prestadores e proprietários responderem.</p><label>E-mail de contato<input type="email" id="cfg-contato" value="${esc(CONF.contato_email||'')}"></label>
+    <hr class="sep"><h2>Taxa da imobiliária</h2><label>Percentual sobre o orçamento (%)<input id="cfg-taxa" inputmode="decimal" value="${esc(String(TAXA()).replace('.',','))}"></label><p class="suave pequeno">Vale para as novas propostas. As já geradas mantêm a taxa da época.</p></section></form>
+  <template id="tpl-em">${linha('')}</template>`;
+}
+async function vColab() {
+  const { data, error } = await sb.from('manut_usuarios').select('*').order('nome');
+  if (error) throw error;
+  return `<div class="cab-pag"><div><p class="rotulo">Administração</p><h1>Colaboradores</h1></div></div><div class="grade-ch">
+  <section class="cartao"><h2>Equipe com acesso</h2><div class="scroll"><table class="tabela"><thead><tr><th>Nome</th><th>Perfil</th><th></th></tr></thead><tbody>
+  ${data.map(u=>`<tr style="${u.ativo?'':'opacity:.55'}"><td><strong>${esc(u.nome||'—')}</strong><br><span class="suave pequeno">${esc(u.email.endsWith('@'+DOMINIO)?'usuário: '+u.email.split('@')[0]:u.email)}</span>${u.ativo?'':' <span class="badge" style="--c:#9A968F"><i></i>Inativo</span>'}</td>
+    <td><select data-perfil="${esc(u.email)}" ${u.email===USER.email?'disabled':''}>${Object.entries(PERFIS).map(([k,v])=>`<option value="${k}" ${u.perfil===k?'selected':''}>${v}</option>`).join('')}</select></td>
+    <td><details class="bloco"><summary>Opções</summary>${u.email.endsWith('@'+DOMINIO)?`<p style="margin-top:8px"><input type="text" placeholder="Nova senha (mín. 8)" data-novasenha="${esc(u.email)}"><button class="botao botao-pequeno" data-redef="${esc(u.email)}" style="margin-top:6px">Redefinir senha</button></p>`:'<p class="suave pequeno">Login de outros sistemas: a pessoa troca a senha em "Minha senha".</p>'}
+      ${u.email!==USER.email?`<p><button class="botao botao-pequeno" data-ativo="${esc(u.email)}">${u.ativo?'Desativar acesso':'Reativar acesso'}</button> <button class="botao botao-pequeno botao-perigo" data-excluir="${esc(u.email)}">Excluir</button></p>`:''}</details></td></tr>`).join('')}
+  </tbody></table></div></section>
+  <section class="cartao"><h2>Novo colaborador</h2><form class="form" id="f-novo"><div id="novo-erro"></div><label>Nome completo<input id="n-nome" required></label>
+    <label>Usuário de acesso<input id="n-user" placeholder="ex.: marina" autocapitalize="none"><small>Ele entra com este usuário e a senha abaixo. Ou informe o e-mail de quem já tem login em outro sistema do ajudaimob (aí não precisa de senha).</small></label>
+    <label>Senha inicial (mín. 8)<input id="n-senha" type="text"></label>
+    <label>Perfil<select id="n-perfil"><option value="manutencao">Manutenção — avalia e conduz chamados</option><option value="administrativo">Administrativo — consulta e baixa arquivos</option><option value="admin">Administrador — tudo + colaboradores e configurações</option></select></label>
+    <button class="botao botao-primario">Cadastrar</button></form></section></div>`;
+}
+
+/* ═════════ Eventos ═════════ */
+function bind(h) {
+  $('#tooltip').hidden = true;
+  document.querySelectorAll('tr.clic').forEach(tr => tr.onclick = e => { if (e.target.tagName!=='A') ir('chamado-'+tr.dataset.id); });
+  const tenta = fn => async e => { if (e && e.preventDefault) e.preventDefault(); carregando(true); try { await fn(e); } catch (er) { toast(esc(erroMsg(er))); } finally { carregando(false); } };
+
+  if (h==='abrir') {
+    const nv=$('#novo-ch'); if (nv) nv.onclick=()=>{ inq.ultimo=null; };
+    const fc=$('#f-cpf'); if (fc) { const i=$('#cpf'); i.oninput=()=>{i.value=mascCPF(i.value);i.classList.remove('invalido');$('#cpf-erro').hidden=true;}; fc.onsubmit=e=>{e.preventDefault(); if(!cpfValido(i.value)){i.classList.add('invalido');$('#cpf-erro').hidden=false;i.focus();return;} inq.cpf=soDig(i.value); inq.fotos=[]; render();}; }
+    const f=$('#f-ch'); if (f) {
+      $('#trocar').onclick=e=>{e.preventDefault();inq.cpf=null;render();}; $('#tel').oninput=e=>e.target.value=mascTel(e.target.value);
+      f.querySelectorAll('input[name=tipo]').forEach(cb=>cb.onchange=()=>{ $('#campo-outro').hidden=!f.querySelector('input[value="Outro"]').checked; });
+      const mini=()=>{ $('#minis').innerHTML=inq.fotos.map((b,i)=>`<div class="mini"><img src="${URL.createObjectURL(b)}" alt="Foto ${i+1}"><button type="button" data-i="${i}" aria-label="Remover foto">×</button></div>`).join('')+(inq.fotos.length?`<span class="suave pequeno">${inq.fotos.length} de 10 fotos</span>`:''); $('#minis').querySelectorAll('button').forEach(b=>b.onclick=()=>{inq.fotos.splice(+b.dataset.i,1);mini();}); };
+      $('#fotos').onchange=async e=>{ const arqs=[...e.target.files].slice(0,10-inq.fotos.length); e.target.value=''; for (const a of arqs) { try { inq.fotos.push(await comprimir(a)); } catch(er) { toast(esc(er.message)); } } mini(); };
+      mini();
+      f.onsubmit=async e=>{ e.preventDefault(); const er=[]; const g=id=>$('#'+id).value.trim(); const tipos=[...f.querySelectorAll('input[name=tipo]:checked')].map(x=>x.value);
+        if(!g('codigo')) er.push('Informe o código do imóvel.'); if(g('nome').length<5||!g('nome').includes(' ')) er.push('Informe seu nome completo.'); if(soDig(g('tel')).length<10) er.push('Informe um telefone/WhatsApp com DDD.');
+        if(g('email')&&!reEmail.test(g('email'))) er.push('O e-mail informado não é válido.');
+        if(!tipos.length) er.push('Selecione pelo menos um tipo de manutenção.'); if(tipos.includes('Outro')&&!g('outro')) er.push('Descreva o tipo "Outro".'); if(g('desc').length<10) er.push('Descreva o problema (mínimo 10 letras).'); if(!inq.fotos.length) er.push('Envie pelo menos uma foto do que precisa ser feito.');
+        if(er.length){ $('#erros').innerHTML=`<div class="alerta alerta-erro"><strong>Confira:</strong><ul style="margin:6px 0 0;padding-left:20px">${er.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`; $('#erros').scrollIntoView({behavior:'smooth',block:'center'}); return; }
+        const bt=$('#enviar'); bt.disabled=true; bt.textContent='Enviando fotos…';
+        try {
+          const pasta='inquilino/'+uuid(), paths=[];
+          for (let i=0;i<inq.fotos.length;i++) { const p=`${pasta}/${i}.jpg`; const { error } = await sb.storage.from('manutencao').upload(p, inq.fotos[i], { contentType:'image/jpeg', upsert:false }); if (error) throw error; paths.push(p); }
+          bt.textContent='Registrando chamado…';
+          const { data:prot, error } = await sb.rpc('manut_abrir', { p_cpf:inq.cpf, p_nome:g('nome'), p_telefone:g('tel'), p_email:g('email'), p_codigo:g('codigo'), p_tipos:tipos, p_outro:g('outro'), p_descricao:g('desc'), p_fotos:paths });
+          if (error) throw error;
+          fetch('api/notificar', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({protocolo:prot, cpf:inq.cpf}) }).catch(()=>{});
+          inq = {cpf:null, fotos:[], ultimo:prot, ultimoCpf:inq.cpf}; render();
+        } catch (x) { bt.disabled=false; bt.textContent='Enviar chamado'; $('#erros').innerHTML=`<div class="alerta alerta-erro">${esc(erroMsg(x))}</div>`; $('#erros').scrollIntoView({behavior:'smooth',block:'center'}); }
+      };
+    }
+  }
+  if (h==='acompanhar') { const ac=$('#f-ac'); $('#ac-c').oninput=e=>e.target.value=mascCPF(e.target.value);
+    ac.onsubmit=tenta(async ()=>{ const { data:st, error } = await sb.rpc('manut_consultar', { p_protocolo:$('#ac-p').value, p_cpf:$('#ac-c').value }); if (error) throw error;
+      if(!st){ $('#res').innerHTML='<div class="alerta alerta-erro">Não encontramos um chamado com esse protocolo e CPF.</div>'; return; }
+      const et=['Recebido pela imobiliária','Aguardando orçamento','Orçamento aprovado','Agendamento do serviço','Serviço concluído']; const pos={novo:0,orcamento:1,aguardando:1,aprovado:2,execucao:3,concluido:4}[st];
+      $('#res').innerHTML=`<p class="suave pequeno" style="margin:0">Protocolo <strong>${esc($('#ac-p').value.trim().toUpperCase())}</strong></p>${pos==null?'<div class="alerta alerta-aviso" style="margin-top:14px">Este chamado foi encerrado sem execução do serviço. Dúvidas: (48) 3239-1900.</div>':`<p class="status-atual">${et[pos]}</p><ol class="linha-tempo">${et.map((x,i)=>`<li class="${i<pos||pos===4?'feito':i===pos?'atual':''}">${x}</li>`).join('')}</ol>`}<p><a href="#acompanhar" id="outro-ac">Consultar outro chamado</a></p>`;
+      ac.hidden=true; $('#outro-ac').onclick=e=>{e.preventDefault();render();}; }); }
+  if (h==='login') $('#f-login').onsubmit=tenta(async ()=>{ let u=$('#l-u').value.trim().toLowerCase(); if(!u.includes('@')) u+='@'+DOMINIO;
+    const { error } = await sb.auth.signInWithPassword({ email:u, password:$('#l-s').value }); if (error) { $('#login-erro').innerHTML='<div class="alerta alerta-erro">Usuário ou senha incorretos.</div>'; return; }
+    await iniciarSessao(); if (USER) ir(USER.perfil==='administrativo'?'dashboard':'painel'); else $('#login-erro').innerHTML='<div class="alerta alerta-erro">Este login não tem acesso ao sistema de manutenções.</div>'; });
+  if (h==='senha') $('#f-senha').onsubmit=tenta(async ()=>{ const n=$('#s-n').value; if(n.length<8) return toast('A senha precisa ter pelo menos 8 caracteres.'); if(n!==$('#s-c').value) return toast('A confirmação não confere.');
+    const { error } = await sb.auth.updateUser({ password:n }); if (error) throw error; toast('Senha alterada.'); $('#f-senha').reset(); });
+  if (h==='painel') { document.querySelectorAll('.resumo a').forEach(a=>a.onclick=()=>{filtroPainel=a.dataset.f;rerender();}); $('#f-busca').onsubmit=e=>{e.preventDefault();buscaPainel=$('#busca').value.trim();rerender();};
+    $('#atualizar').onclick=tenta(async ()=>{ await carregarTudo(); await rerender(); toast('Lista atualizada.'); }); }
+  if (h==='dashboard') {
+    const mv=d=>{ if(per.modo==='mes'){const x=new Date(per.a,per.m+d,1);per.a=x.getFullYear();per.m=x.getMonth();} else per.a+=d; rerender(); };
+    $('#per-ant').onclick=()=>mv(-1); $('#per-prox').onclick=()=>mv(1); $('#per-sel').onchange=e=>{ const [a,m]=e.target.value.split('-'); per.a=+a; if(m!=null) per.m=+m; rerender(); };
+    $('#m-mes').onclick=()=>{per.modo='mes';rerender();}; $('#m-ano').onclick=()=>{per.modo='ano';rerender();};
+    document.querySelectorAll('.etapa-card').forEach(a=>a.onclick=()=>{filtroPainel=a.dataset.f;ir('painel');}); $('#ver-lista').onclick=e=>{e.preventDefault();filtroPainel='todos';ir('painel');};
+    if (roGraf) roGraf.disconnect(); roGraf=new ResizeObserver(desenharGrafico); roGraf.observe($('#graf')); dicas($('#app'));
+  }
+  if (h==='configuracoes') {
+    const lista=$('#lista-em');
+    $('#add-em').onclick=()=>{ lista.appendChild($('#tpl-em').content.cloneNode(true)); lista.lastElementChild.querySelector('input').focus(); };
+    lista.onclick=e=>{ if(!e.target.matches('[data-rm]'))return; if(lista.children.length===1){lista.querySelector('input').value='';return;} e.target.closest('.linha-email').remove(); };
+    $('#f-cfg').onsubmit=tenta(async e=>{ const ems=[...new Set([...lista.querySelectorAll('input')].map(i=>i.value.trim().toLowerCase()).filter(Boolean))]; const inv=ems.filter(x=>!reEmail.test(x)); const ct=$('#cfg-contato').value.trim().toLowerCase(); const tx=+String($('#cfg-taxa').value).replace(',','.');
+      lista.querySelectorAll('input').forEach(i=>i.classList.toggle('invalido', !!i.value.trim() && !reEmail.test(i.value.trim())));
+      const erro=inv.length?'Corrija os e-mails inválidos: '+inv.join(', '):!ems.length?'Deixe pelo menos um e-mail para receber os avisos.':(ct&&!reEmail.test(ct))?'O e-mail de contato dos PDFs não é válido.':(!(tx>=0&&tx<=100))?'Informe uma taxa entre 0 e 100.':'';
+      if(erro){ $('#cfg-erro').innerHTML=`<div class="alerta alerta-erro">${esc(erro)}</div>`; return; }
+      const linhas=[{chave:'notificar_emails',valor:ems},{chave:'notificar_colaboradores',valor:$('#cfg-colab').checked},{chave:'contato_email',valor:ct||CONF.contato_email},{chave:'taxa_percentual',valor:tx}].map(x=>({...x, atualizado:new Date().toISOString()}));
+      const { error } = await sb.from('manut_config').upsert(linhas); if (error) throw error; linhas.forEach(x=>CONF[x.chave]=x.valor);
+      if (e.submitter && e.submitter.value==='testar') {
+        const { data:s } = await sb.auth.getSession();
+        const r = await fetch('api/notificar', { method:'POST', headers:{'content-type':'application/json', authorization:'Bearer '+(s.session?s.session.access_token:'')}, body:JSON.stringify({teste:true}) }).then(r=>r.json()).catch(()=>({ok:false}));
+        toast(r.ok?`Configurações salvas e e-mail de teste enviado para ${esc(ems.join(', '))}. Confira a caixa de entrada (e o spam).`:'Configurações salvas, mas o e-mail de teste não saiu: '+esc(r.motivo||'o envio de e-mail ainda não foi configurado na Vercel.'), 8000);
+      } else toast('Configurações salvas.');
+      await rerender(); });
+  }
+  if (h==='colaboradores') {
+    document.querySelectorAll('[data-perfil]').forEach(s=>s.onchange=tenta(async ()=>{ const { error } = await sb.from('manut_usuarios').update({perfil:s.value}).eq('email', s.dataset.perfil); if (error) throw error; toast('Perfil atualizado.'); }));
+    document.querySelectorAll('[data-ativo]').forEach(b=>b.onclick=tenta(async ()=>{ const ativo=b.textContent.startsWith('Reativar'); const { error } = await sb.from('manut_usuarios').update({ativo}).eq('email', b.dataset.ativo); if (error) throw error; toast(ativo?'Acesso reativado.':'Acesso desativado.'); await rerender(); }));
+    document.querySelectorAll('[data-excluir]').forEach(b=>b.onclick=tenta(async ()=>{ if(!b.dataset.ok){ b.dataset.ok=1; b.textContent='Confirmar exclusão?'; return; } const { error } = await sb.rpc('manut_excluir_login', {p_email:b.dataset.excluir}); if (error) throw error; toast('Colaborador excluído.'); await rerender(); }));
+    document.querySelectorAll('[data-redef]').forEach(b=>b.onclick=tenta(async ()=>{ const em=b.dataset.redef, s=document.querySelector(`[data-novasenha="${CSS.escape(em)}"]`).value; const { error } = await sb.rpc('manut_salvar_login', {p_usuario:em.split('@')[0], p_senha:s}); if (error) throw error; toast('Senha redefinida.'); await rerender(); }));
+    $('#f-novo').onsubmit=tenta(async ()=>{ const nome=$('#n-nome').value.trim(), u=$('#n-user').value.trim().toLowerCase(), senha=$('#n-senha').value, perfil=$('#n-perfil').value;
+      if(!nome||!u){ $('#novo-erro').innerHTML='<div class="alerta alerta-erro">Preencha nome e usuário (ou e-mail).</div>'; return; }
+      let email=u; if(!u.includes('@')){ const { data, error } = await sb.rpc('manut_salvar_login', {p_usuario:u, p_senha:senha}); if (error) throw error; email=data; } else if(!reEmail.test(u)) { $('#novo-erro').innerHTML='<div class="alerta alerta-erro">E-mail inválido.</div>'; return; }
+      const { error } = await sb.from('manut_usuarios').upsert({email, nome, perfil, ativo:true}); if (error) throw error;
+      toast(u.includes('@')?`${esc(nome)} cadastrado. Ele entra com o mesmo e-mail e senha dos outros sistemas.`:`${esc(nome)} cadastrado. Usuário: <b>${esc(u)}</b> · informe a senha inicial a ele.`, 8000); await rerender(); });
+  }
+  if (h.startsWith('chamado-')) {
+    let c=CHAMADOS.find(x=>x.id===+h.slice(8)); if(!c) return; const fim = async (n, msg) => { c = n; await rerender(); if (msg) toast(msg); };
+    document.querySelectorAll('[data-doc]').forEach(b=>b.onclick=()=>abrirPDF(c,b.dataset.doc).catch(e=>toast(esc(erroMsg(e)))));
+    document.querySelectorAll('[data-abrirpdf]').forEach(b=>b.onclick=tenta(async ()=>{ const [u]=await urlsAssinadas([b.dataset.abrirpdf]); if(u) window.open(u,'_blank','noopener'); }));
+    const fa=$('#f-aval'); if(fa){ fa.querySelectorAll('input[name=dec]').forEach(r=>r.onchange=()=>{const ap=fa.querySelector('input[name=dec]:checked').value==='ap';$('#b-ap').hidden=!ap;$('#b-rp').hidden=ap;}); $('#ptel').oninput=e=>e.target.value=mascTel(e.target.value);
+      fa.onsubmit=tenta(async ()=>{ const agora=new Date().toISOString(); if(fa.querySelector('input[name=dec]:checked').value==='ap'){ if(!$('#pnome').value.trim()) return toast('Informe o nome do proprietário.');
+          await fim(await atualizar(c,{status:'orcamento',parecer:$('#parecer').value.trim(),endereco:$('#end').value.trim(),prop_nome:$('#pnome').value.trim(),prop_tel:$('#ptel').value.trim(),prop_email:$('#pemail').value.trim(),avaliado_por:USER.nome,avaliado_em:agora},'Manutenção aprovada para orçamento',$('#parecer').value.trim()),'Manutenção aprovada. Os PDFs de <b>solicitação de orçamento</b> e <b>comunicado ao proprietário</b> já estão disponíveis.'); }
+        else { if(!$('#motivo').value.trim()) return toast('Informe o motivo da não aprovação.'); await fim(await atualizar(c,{status:'reprovado',motivo:$('#motivo').value.trim(),avaliado_por:USER.nome,avaliado_em:agora},'Manutenção não aprovada',$('#motivo').value.trim()),'Chamado marcado como não aprovado.'); } }); }
+    const fo=$('#f-orc'); if(fo){ $('#o-v').oninput=e=>e.target.value=mascMoeda(e.target.value); fo.onsubmit=tenta(async ()=>{ const v=valor($('#o-v').value); if(!$('#o-f').value.trim()||v<=0) return toast('Informe o fornecedor e um valor maior que zero.');
+      const o={id:uuid(),fornecedor:$('#o-f').value.trim(),contato:$('#o-c').value.trim(),valor:v,prazo:$('#o-p').value.trim(),descricao:$('#o-d').value.trim(),criado:new Date().toISOString()};
+      await fim(await atualizar(c,{orcamentos:[...c.orcs,o]},'Orçamento registrado',o.fornecedor+' · '+moeda(v)),'Orçamento registrado. O mais barato é selecionado automaticamente.'); }); }
+    document.querySelectorAll('[data-rmorc]').forEach(b=>b.onclick=tenta(async ()=>{ const o=c.orcs.find(x=>x.id===b.dataset.rmorc); await fim(await atualizar(c,{orcamentos:c.orcs.filter(x=>x.id!==o.id),orc_id:c.orcId===o.id?null:c.orcId},'Orçamento removido',o.fornecedor+' · '+moeda(o.valor))); }));
+    const fp=$('#f-prop'); if(fp){ const vi=$('#p-v'); const calc=()=>{const v=valor(vi.value),t=Math.round(v*TAXA())/100;$('#p-tx').textContent=moeda(t);$('#p-tot').textContent=moeda(v+t);}; vi.oninput=()=>{vi.value=mascMoeda(vi.value);calc();}; calc();
+      $('#p-o').onchange=()=>{ const o=c.orcs.find(x=>x.id===$('#p-o').value); vi.value=mascMoeda(Math.round(o.valor*100)); if(o.descricao)$('#p-d').value=o.descricao; if(o.prazo)$('#p-pz').value=o.prazo; calc(); };
+      fp.onsubmit=tenta(async ()=>{ const v=valor(vi.value); if(v<=0) return toast('Informe o valor do serviço.'); if(!$('#p-d').value.trim()) return toast('Escreva o descritivo dos serviços.'); if(!c.prop.nome) return toast('Cadastre o nome do proprietário no quadro "Imóvel e proprietário".');
+        const tx=TAXA(), vt=Math.round(v*tx)/100;
+        await fim(await atualizar(c,{status:'aguardando',orc_id:$('#p-o').value,valor_servico:v,taxa:tx,valor_taxa:vt,valor_total:Math.round((v+vt)*100)/100,descritivo:$('#p-d').value.trim(),prazo:$('#p-pz').value.trim(),proposta_em:new Date().toISOString()},'Proposta gerada para o proprietário',moeda(v)+' + '+tx+'% = '+moeda(v+vt)),`Proposta gerada: <b>${moeda(v+vt)}</b>. Abra o PDF “Proposta para aprovação” e envie ao proprietário.`); }); }
+    const fr=$('#f-apr'); if(fr){ fr.onsubmit=tenta(async ()=>{ const files=[...$('#a-f').files].slice(0,6); if(!files.length&&!$('#a-o').value.trim()) return toast('Anexe o print/e-mail ou cole o texto da resposta do proprietário.');
+        const paths=[...c.comprovP];
+        for (const [i,f] of files.entries()) { const pdf=/pdf$/i.test(f.type); const blob=pdf?f:await comprimir(f); const p=`comprovantes/${c.id}/${Date.now()}-${i}.${pdf?'pdf':'jpg'}`;
+          const { error } = await sb.storage.from('manutencao').upload(p, blob, {contentType:pdf?'application/pdf':'image/jpeg'}); if (error) throw error; paths.push(p); }
+        await fim(await atualizar(c,{status:'aprovado',aprov_meio:$('#a-m').value,aprov_data:$('#a-d').value||hojeISO(),aprov_obs:$('#a-o').value.trim(),comprovantes:paths,aprovado_por:USER.nome,aprovado_em:new Date().toISOString()},'Aprovado pelo proprietário',$('#a-m').value+' · '+files.length+' comprovante(s)'),'Aprovação registrada. O <b>arquivo para o setor administrativo</b> está pronto.'); });
+      $('#f-rec').onsubmit=tenta(async ()=>{ await fim(await atualizar(c,{status:'recusado',recusa:$('#r-m').value.trim()},'Recusado pelo proprietário',$('#r-m').value.trim()),'Recusa registrada.'); }); }
+    const fd=$('#f-dados'); if(fd){ $('#d-pt').oninput=e=>e.target.value=mascTel(e.target.value); fd.onsubmit=tenta(async ()=>{ await fim(await atualizar(c,{endereco:$('#d-end').value.trim(),prop_nome:$('#d-pn').value.trim(),prop_email:$('#d-pe').value.trim(),prop_tel:$('#d-pt').value.trim()},'Dados do imóvel/proprietário atualizados'),'Dados salvos.'); }); }
+    const bi=$('#b-ini'); if(bi) bi.onclick=tenta(async ()=>{ await fim(await atualizar(c,{status:'execucao',execucao_em:new Date().toISOString()},'Manutenção iniciada'),'Chamado em manutenção.'); });
+    const bf=$('#b-fim'); if(bf) bf.onclick=tenta(async ()=>{ if(!bf.dataset.ok){ bf.dataset.ok=1; bf.textContent='Confirmar: finalizar manutenção?'; return; } await fim(await atualizar(c,{status:'concluido',concluido_em:new Date().toISOString()},'Manutenção finalizada'),'Chamado finalizado.'); });
+    const bv=$('#b-voltar'); if(bv) bv.onclick=tenta(async ()=>{ const volta={reprovado:'novo',recusado:'orcamento',aguardando:'orcamento',aprovado:'aguardando',execucao:'aprovado',concluido:'execucao'}[c.status]; if(!bv.dataset.ok){ bv.dataset.ok=1; bv.textContent='Confirmar: voltar para "'+STATUS[volta][0]+'"?'; return; }
+      await fim(await atualizar(c,{status:volta},'Etapa reaberta',STATUS[c.status][0]+' → '+STATUS[volta][0]),'Chamado voltou para: '+STATUS[volta][0]+'.'); });
+    const bx=$('#b-excluir'); if(bx) bx.onclick=tenta(async ()=>{ if($('#ex-p').value.trim()!==c.protocolo) return toast('Digite o protocolo exatamente para confirmar.'); const { error } = await sb.from('manut_chamados').delete().eq('id',c.id); if (error) throw error; CHAMADOS=CHAMADOS.filter(x=>x.id!==c.id); toast('Chamado excluído.'); ir('painel'); });
+  }
+}
+
+/* ═════════ Início ═════════ */
+(async () => {
+  try { await iniciarSessao(); } catch (e) { toast(esc(erroMsg(e))); }
+  sb.auth.onAuthStateChange((ev) => { if (ev==='SIGNED_OUT' && USER) { USER=null; CHAMADOS=[]; ir('login'); } });
+  render().catch(e => toast(esc(erroMsg(e))));
+})();
+}
+
+</script>
+</body>
+</html>
