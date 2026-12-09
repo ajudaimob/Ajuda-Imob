@@ -186,7 +186,7 @@ details.bloco summary{cursor:pointer;font-weight:600;color:var(--azul);min-heigh
 .folha small{font-size:.6rem;letter-spacing:.14em;color:var(--suave)}
 .folha .preencher td{border:1px solid var(--areia);padding:18px 10px 6px;font-size:.66rem;color:var(--suave);vertical-align:bottom}
 .folha .fts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.folha .fts img{width:100%;height:200px;object-fit:cover;border:1px solid var(--linha)}
-.folha .comp{text-align:center;margin:10px 0}.folha .comp img{max-width:70%;max-height:520px;border:1px solid var(--linha)}
+.folha .comp{text-align:center;margin:10px 0}.folha .comp img{max-width:70%;max-height:640px;border:1px solid var(--linha)}
 .folha .assin div small{display:block}
 </style>
 </head>
@@ -467,7 +467,7 @@ async function vChamado(id) {
     <label>Print da aprovação do proprietário * <small>Foto da tela do WhatsApp ou do e-mail (obrigatório). Pode anexar PDF também.</small><input type="file" id="a-f" accept="image/*,application/pdf" multiple></label><label>Texto da mensagem / observações<textarea id="a-o" rows="3" placeholder="Cole aqui a resposta do proprietário, se preferir."></textarea></label><div><button class="botao botao-primario">Marcar como aprovado</button></div></form>
     <hr class="sep"><details class="bloco"><summary>Proprietário recusou</summary><form class="form" id="f-rec" style="margin-top:12px"><label>Motivo / observação<textarea id="r-m" rows="2"></textarea></label><div><button class="botao botao-perigo">Registrar recusa</button></div></form></details></section>`);
   if (FIN.includes(s)) H.push(`<section class="cartao etapa"><h2><span class="num">4</span> Aprovação do proprietário</h2><dl class="dados"><div><dt>Meio</dt><dd>${esc(c.aprovMeio)}</dd></div><div><dt>Data</dt><dd>${dataBR(c.aprovData,false)}</dd></div><div><dt>Registrado por</dt><dd>${esc(c.aprovadoPor)}</dd></div></dl>${c.aprovObs?`<p class="descricao">${esc(c.aprovObs)}</p>`:''}${comps.length?`<div class="galeria" style="margin-top:14px">${comps.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Comprovante"></a>`).join('')}</div>`:''}${compsPdf.length?`<p style="margin-top:10px">${compsPdf.map((p,i)=>`<button class="botao botao-pequeno" data-abrirpdf="${esc(p)}">📄 Comprovante PDF ${i+1}</button>`).join(' ')}</p>`:''}
-    ${s==='aprovado'&&op?'<hr class="sep"><button class="botao botao-primario" id="b-ini">Iniciar manutenção</button>':''}${s==='execucao'&&op?`<hr class="sep"><p class="suave pequeno">Em manutenção desde ${dataBR(c.execucaoEm)}.</p>${pendencias(c).length?`<div class="alerta alerta-aviso"><b>Para finalizar, falta:</b> ${esc(pendencias(c).join(', '))}.</div>`:`<p class="suave pequeno">Finalizando agora, o pagamento sai na <b>sexta ${dataBR(dataPagamento().sexta,false)}</b> (corte: quarta às 14:00).</p>`}<button class="botao botao-sol" id="b-fim">Finalizar manutenção</button>`:''}${s==='concluido'?`<hr class="sep"><p class="suave pequeno">Finalizado em ${dataBR(c.concluidoEm)}.</p><p>${c.pagoEm?`<span class="badge" style="--c:#008A17"><i></i>Pago em ${dataBR(c.pagoEm)}</span>`:`<span class="badge" style="--c:#F47230"><i></i>Liberado para pagamento · ${diaPag(c.pagamentoPrevisto)}${c.antecipado?' (antecipado)':''}</span>`} <button class="botao botao-pequeno" data-pdffinal="${c.id}">PDF final</button></p>`:''}</section>`);
+    ${s==='aprovado'&&op?'<hr class="sep"><button class="botao botao-primario" id="b-ini">Iniciar manutenção</button>':''}${s==='execucao'&&op?`<hr class="sep"><p class="suave pequeno">Em manutenção desde ${dataBR(c.execucaoEm)}.</p>${pendencias(c).length?`<div class="alerta alerta-aviso"><b>Para finalizar, falta:</b> ${esc(pendencias(c).join(', '))}.</div>`:`<p class="suave pequeno">Finalizando agora, o pagamento sai na <b>sexta ${dataBR(dataPagamento().sexta,false)}</b> (corte: quarta às 14:00).</p>`}<button class="botao botao-sol" id="b-fim">Finalizar manutenção</button>`:''}${s==='concluido'?`<hr class="sep"><p class="suave pequeno">Finalizado em ${dataBR(c.concluidoEm)}.</p><p>${c.pagoEm?`<span class="badge" style="--c:#008A17"><i></i>Pago em ${dataBR(c.pagoEm)}</span>`:`<span class="badge" style="--c:#F47230"><i></i>Liberado para pagamento · ${diaPag(c.pagamentoPrevisto)}${c.antecipado?' (antecipado)':''}</span>`} <button class="botao botao-pequeno" data-pdffinal="${c.id}">PDF final</button>${op&&!c.pagoEm?` <button class="botao botao-pequeno botao-contorno" id="b-refazpdf">Refazer PDF final</button>`:''}</p>`:''}</section>`);
   H.push('</div><aside>');
   const docs=[]; if (fase>=1||s==='recusado') docs.push(['orcamento','Solicitação de orçamento','Para enviar aos prestadores'],['comunicado','Comunicado ao proprietário','Informa que estamos orçando']);
   if (fase>=2||s==='recusado') docs.push(['proposta','Proposta para aprovação','Valor total com descritivo · ao proprietário']); if (fase>=3) docs.push(['administrativo','Arquivo para o administrativo','Dossiê completo com comprovante']);
@@ -503,13 +503,17 @@ function dataPagamento(d=new Date()) {
 async function guardarPdfFinal(c) {
   await carregarHtml2pdf();
   const {tit, html} = await htmlPDF(c, 'administrativo');
-  const box=document.createElement('div'); box.style.cssText='position:fixed;left:-10000px;top:0;width:820px'; box.innerHTML=html; document.body.appendChild(box);
+  // A folha é montada no topo da página (atrás do conteúdo), igual à pré-visualização: fora da tela o html2canvas desloca as quebras de página
+  const sx=window.scrollX, sy=window.scrollY; window.scrollTo(0,0);
+  const box=document.createElement('div'); box.style.cssText='position:absolute;left:0;top:0;width:820px;z-index:-1;pointer-events:none'; box.setAttribute('aria-hidden','true'); box.innerHTML=html; document.body.appendChild(box);
+  const folha=box.querySelector('.folha')||box.firstElementChild; folha.style.boxShadow='none'; folha.style.borderRadius='0';
   try {
-    const blob = await html2pdf().set({ margin:[8,0,8,0], image:{type:'jpeg',quality:.9}, html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'}, jsPDF:{unit:'mm',format:'a4'}, pagebreak:{mode:['css','legacy'], before:'.qp', avoid:['tr','.cx','.fts img','.comp','.assin']} }).from(box.firstElementChild).outputPdf('blob');
+    await Promise.all([...box.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;})));
+    const blob = await html2pdf().set({ margin:[8,0,8,0], image:{type:'jpeg',quality:.92}, html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0}, jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}, pagebreak:{mode:['css','legacy'], before:'.qp', avoid:['tr','.cx','.fts img','.comp','.assin']} }).from(folha).outputPdf('blob');
     const b64 = await new Promise(ok=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
     const nome = `${c.protocolo} - Arquivo administrativo - Imovel ${String(c.codigo).replace(/[^\w-]+/g,'')}.pdf`;
     const { error } = await sb.from('manut_pdfs').upsert({ chamado_id:c.id, nome, conteudo:b64, criado:new Date().toISOString() }); if (error) throw error;
-  } finally { box.remove(); }
+  } finally { box.remove(); window.scrollTo(sx,sy); }
 }
 async function enviarAntecipacao(id, data, motivo) {
   const { data:s } = await sb.auth.getSession();
@@ -608,9 +612,9 @@ async function htmlPDF(c, doc) {
     <h3>Inquilino e solicitação</h3><p>${esc(c.nome)} · CPF ${cpfFmt(c.cpf)} · ${esc(c.telefone)}<br>Protocolo <b>${esc(c.protocolo)}</b> · aberto em ${dataBR(c.criado)} · avaliado por ${esc(c.avaliadoPor)} em ${dataBR(c.avaliadoEm)}</p><div class="cx"><small>RELATO DO INQUILINO</small><br>${esc(c.descricao)}</div>
     <h3>Descritivo aprovado</h3><div class="cx">${esc(c.descritivo)}</div><p>Prazo de execução: ${esc(c.prazo||'—')} · proposta enviada em ${dataBR(c.propostaEm)}</p>
     <h3>Orçamentos recebidos</h3><table>${[...c.orcs].sort((a,b)=>a.valor-b.valor).map(o=>`<tr style="${o.id===c.orcId?'background:#FFF6C7':''}"><td><b>${esc(o.fornecedor)}</b>${o.id===c.orcId?' · ESCOLHIDO':''}${o.descricao?'<br><small>'+esc(o.descricao)+'</small>':''}</td><td>${esc(o.contato||'')}</td><td>${esc(o.prazo||'')}</td><td style="text-align:right">${moeda(o.valor)}</td></tr>`).join('')}</table>
-    <h3 class="qp">Comprovante de aprovação do proprietário</h3><p>Meio: <b>${esc(c.aprovMeio)}</b> · Data: <b>${dataBR(c.aprovData,false)}</b> · Registrado em ${dataBR(c.aprovadoEm)} por ${esc(c.aprovadoPor)}</p>${c.aprovObs?`<div class="cx">${esc(c.aprovObs)}</div>`:''}
-    ${comps.map(u=>`<div class="comp"><img src="${esc(u)}" crossorigin="anonymous" alt=""></div>`).join('')}${c.comprovP.some(p=>/\.pdf$/i.test(p))?'<p><small>Há comprovante em PDF anexado no sistema.</small></p>':''}
     <h3>Histórico do chamado</h3><table>${c.hist.filter(x=>x.a!=='PDF gerado').map(x=>`<tr><td style="white-space:nowrap">${dataBR(x.q)}</td><td><b>${esc(x.a)}</b>${x.d?' — '+esc(x.d):''}</td><td>${esc(x.u)}</td></tr>`).join('')}</table>
+    <h3>Comprovante de aprovação do proprietário</h3><p>Meio: <b>${esc(c.aprovMeio)}</b> · Data: <b>${dataBR(c.aprovData,false)}</b> · Registrado em ${dataBR(c.aprovadoEm)} por ${esc(c.aprovadoPor)}</p>${c.aprovObs?`<div class="cx">${esc(c.aprovObs)}</div>`:''}
+    ${comps.map(u=>`<div class="comp"><img src="${esc(u)}" crossorigin="anonymous" alt=""></div>`).join('')}${c.comprovP.some(p=>/\.pdf$/i.test(p))?'<p><small>Há comprovante em PDF anexado no sistema.</small></p>':''}
     ${fotos.length?'<h3 class="qp">Fotos do problema</h3>'+fts(10):''}`;
   }
   return {tit, html:`<article class="folha"><div class="folha-cab"><img src="${LOGO}" alt="SC Imóveis"><div class="t"><small>SC IMÓVEIS MANUTENÇÕES</small><b>${tit}</b></div></div>${b}
@@ -633,7 +637,7 @@ async function abrirPDF(c, doc) {
       const bt=$('#baixar'); bt.disabled=true; bt.textContent='Gerando…';
       try {
         await carregarHtml2pdf();
-        await html2pdf().set({ margin:[8,0,8,0], filename:nome, image:{type:'jpeg',quality:.92}, html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},
+        await html2pdf().set({ margin:[8,0,8,0], filename:nome, image:{type:'jpeg',quality:.92}, html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0},
           jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}, pagebreak:{mode:['css','legacy'], before:'.qp', avoid:['tr','.cx','.fts img','.comp','.assin']} }).from($('#modal .folha')).save();
         atualizar(c, {}, 'PDF gerado', tit).then(n => { c = n; }).catch(()=>{});
       } catch (e) { toast('Não foi possível gerar o PDF: '+esc(erroMsg(e))); }
@@ -873,6 +877,7 @@ function bind(h) {
       $('#f-rec').onsubmit=tenta(async ()=>{ await fim(await atualizar(c,{status:'recusado',recusa:$('#r-m').value.trim()},'Recusado pelo proprietário',$('#r-m').value.trim()),'Recusa registrada.'); }); }
     const fd=$('#f-dados'); if(fd){ $('#d-pt').oninput=e=>e.target.value=mascTel(e.target.value); fd.onsubmit=tenta(async ()=>{ await fim(await atualizar(c,{endereco:$('#d-end').value.trim(),prop_nome:$('#d-pn').value.trim(),prop_email:$('#d-pe').value.trim(),prop_tel:$('#d-pt').value.trim()},'Dados do imóvel/proprietário atualizados'),'Dados salvos.'); }); }
     document.querySelectorAll('[data-pdffinal]').forEach(b=>b.onclick=tenta(()=>baixarPdfFinal(+b.dataset.pdffinal)));
+    const brp=$('#b-refazpdf'); if(brp) brp.onclick=tenta(async ()=>{ brp.disabled=true; brp.textContent='Gerando PDF…'; carregando(true); try { await guardarPdfFinal(c); } finally { carregando(false); } toast('PDF final refeito e guardado. Use "PDF final" para baixar.'); brp.disabled=false; brp.textContent='Refazer PDF final'; });
     const bi=$('#b-ini'); if(bi) bi.onclick=tenta(async ()=>{ await fim(await atualizar(c,{status:'execucao',execucao_em:new Date().toISOString()},'Manutenção iniciada'),'Chamado em manutenção.'); });
     const bf=$('#b-fim'); if(bf) bf.onclick=tenta(async ()=>{
       const faltam=pendencias(c); if(faltam.length){ toast('<b>Não é possível finalizar.</b> Falta: '+esc(faltam.join(', '))+'.', 9000); return; }
