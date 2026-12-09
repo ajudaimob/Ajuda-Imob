@@ -179,6 +179,7 @@ details.bloco summary{cursor:pointer;font-weight:600;color:var(--azul);min-heigh
 .ocupado{cursor:progress}.ocupado button,.ocupado .botao{pointer-events:none;opacity:.7}
 .botao:disabled{opacity:.6;cursor:wait}
 .galeria a{display:block}
+.col-cheia{grid-column:1/-1}.dica-codigo{display:block;background:var(--sol-claro);color:#5A4A00!important;padding:6px 9px;border-radius:7px;margin-top:2px}
 .folha small{font-size:.6rem;letter-spacing:.14em;color:var(--suave)}
 .folha .preencher td{border:1px solid var(--areia);padding:18px 10px 6px;font-size:.66rem;color:var(--suave);vertical-align:bottom}
 .folha .fts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.folha .fts img{width:100%;height:200px;object-fit:cover;border:1px solid var(--linha)}
@@ -364,9 +365,10 @@ function vAbrir() {
   return passos(2)+`<form class="cartao form form-chamado" id="f-ch" novalidate>
     <div class="cab-form"><div><p class="rotulo">Abra seu sinistro</p><h1>Dados do chamado</h1></div><div class="info-auto"><span>CPF <strong>${cpfFmt(inq.cpf)}</strong> <a href="#abrir" id="trocar" class="pequeno">trocar</a></span><span>Data da solicitação <strong>${dataBR(hojeISO(),false)}</strong></span></div></div>
     <div id="erros"></div>
-    <div class="grade-campos"><label>Código do imóvel *<input id="codigo" maxlength="40" placeholder="Ex.: 1234"><small>Está no seu contrato ou no boleto do aluguel.</small></label>
+    <div class="grade-campos"><label>Código do imóvel *<input id="codigo" maxlength="40" placeholder="Ex.: 1234"><small class="dica-codigo">📄 Você encontra este código no <b>contrato de locação assinado com a SC Imóveis</b>.</small></label>
       <label>Nome completo *<input id="nome" maxlength="160" autocomplete="name"></label>
-      <label>Telefone / WhatsApp *<input id="tel" inputmode="tel" autocomplete="tel" placeholder="(48) 99999-9999"></label>
+      <label class="col-cheia">Endereço completo do imóvel *<input id="endereco" maxlength="250" autocomplete="street-address" placeholder="Rua, número, complemento (apto/bloco), bairro e cidade"></label>
+      <label>WhatsApp para contato *<input id="tel" inputmode="tel" autocomplete="tel" placeholder="(48) 99999-9999"><small>Nossa equipe vai falar com você por este número.</small></label>
       <label>E-mail<input id="email" type="email" autocomplete="email"><small>Opcional — para receber o protocolo.</small></label></div>
     <fieldset><legend>Tipo de manutenção * <span class="suave">(marque um ou mais)</span></legend><div class="opcoes">${TIPOS.map(t=>`<label class="opcao"><input type="checkbox" name="tipo" value="${esc(t)}"><span>${esc(t)}</span></label>`).join('')}</div>
       <label id="campo-outro" hidden style="margin-top:10px">Qual?<input id="outro" maxlength="200"></label></fieldset>
@@ -422,12 +424,12 @@ async function vChamado(id) {
   const orcs=[...c.orcs].sort((a,b)=>a.valor-b.valor), barato=orcs[0], esc_=c.orcs.find(o=>o.id===c.orcId)||barato;
   const H = [];
   H.push(`<div class="cab-pag"><div><p class="rotulo"><a href="#painel">← Chamados</a></p><h1>${esc(c.protocolo)} · Imóvel ${esc(c.codigo)}</h1><span class="suave pequeno">Aberto em ${dataBR(c.criado)}</span></div><div>${badge(s)}</div></div><div class="grade-ch"><div>`);
-  H.push(`<section class="cartao"><h2>Solicitação do inquilino</h2><dl class="dados"><div><dt>Inquilino</dt><dd>${esc(c.nome)}</dd></div><div><dt>CPF</dt><dd>${cpfFmt(c.cpf)}</dd></div><div><dt>Telefone</dt><dd><a href="https://wa.me/55${soDig(c.telefone)}" target="_blank" rel="noopener">${esc(c.telefone)}</a></dd></div><div><dt>E-mail</dt><dd>${esc(c.email||'—')}</dd></div><div><dt>Código do imóvel</dt><dd><strong>${esc(c.codigo)}</strong></dd></div><div><dt>Data da solicitação</dt><dd>${dataBR(c.criado)}</dd></div><div style="grid-column:1/-1"><dt>Tipo de manutenção</dt><dd>${esc(c.tipos.join(' · '))}${c.outro?' — '+esc(c.outro):''}</dd></div></dl><p class="descricao">${esc(c.descricao)}</p></section>`);
+  H.push(`<section class="cartao"><h2>Solicitação do inquilino</h2><dl class="dados"><div><dt>Inquilino</dt><dd>${esc(c.nome)}</dd></div><div><dt>CPF</dt><dd>${cpfFmt(c.cpf)}</dd></div><div><dt>WhatsApp</dt><dd><a href="https://wa.me/55${soDig(c.telefone)}" target="_blank" rel="noopener">${esc(c.telefone)}</a></dd></div><div><dt>E-mail</dt><dd>${esc(c.email||'—')}</dd></div><div><dt>Código do imóvel</dt><dd><strong>${esc(c.codigo)}</strong></dd></div><div style="grid-column:1/-1"><dt>Endereço do imóvel</dt><dd>${esc(c.endereco||'—')}</dd></div><div><dt>Data da solicitação</dt><dd>${dataBR(c.criado)}</dd></div><div style="grid-column:1/-1"><dt>Tipo de manutenção</dt><dd>${esc(c.tipos.join(' · '))}${c.outro?' — '+esc(c.outro):''}</dd></div></dl><p class="descricao">${esc(c.descricao)}</p></section>`);
   H.push(`<section class="cartao"><h2>Fotos (${c.fotosP.length})</h2><div class="galeria">${fotos.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Foto enviada pelo inquilino" loading="lazy"></a>`).join('')}</div></section>`);
   if (s==='novo' && op) H.push(`<section class="cartao etapa"><h2><span class="num">1</span> Avaliação da manutenção</h2><form class="form" id="f-aval">
     <div class="radio-linha"><label><input type="radio" name="dec" value="ap" checked> <strong>Aprovar</strong> — seguir para orçamentos</label><label><input type="radio" name="dec" value="rp"> <strong>Não aprovar</strong></label></div>
     <div id="b-ap" class="form"><label>Observações técnicas para os prestadores<small>Saem no PDF de solicitação de orçamento.</small><textarea id="parecer" rows="3" placeholder="Ex.: trocar sifão da pia da cozinha e verificar vedação do registro.">${esc(c.parecer)}</textarea></label>
-    <label>Endereço do imóvel<input id="end" value="${esc(c.endereco)}" placeholder="Opcional · aparece nos PDFs"></label><div class="grade-campos"><label>Proprietário *<input id="pnome" value="${esc(c.prop.nome)}"></label><label>Telefone do proprietário<input id="ptel" value="${esc(c.prop.tel)}"></label><label>E-mail do proprietário<input id="pemail" type="email" value="${esc(c.prop.email)}"></label></div></div>
+    <label>Endereço do imóvel<input id="end" value="${esc(c.endereco)}" placeholder="Informado pelo inquilino · aparece nos PDFs"></label><div class="grade-campos"><label>Proprietário *<input id="pnome" value="${esc(c.prop.nome)}"></label><label>Telefone do proprietário<input id="ptel" value="${esc(c.prop.tel)}"></label><label>E-mail do proprietário<input id="pemail" type="email" value="${esc(c.prop.email)}"></label></div></div>
     <div id="b-rp" hidden><label>Motivo *<textarea id="motivo" rows="3" placeholder="Ex.: manutenção de responsabilidade do inquilino conforme contrato."></textarea></label></div>
     <div><button class="botao botao-primario">Registrar avaliação</button></div></form></section>`);
   if (s==='reprovado') H.push(`<section class="cartao etapa"><h2>Não aprovado</h2><p>${esc(c.motivo)}</p><p class="suave pequeno">Por ${esc(c.avaliadoPor)} em ${dataBR(c.avaliadoEm)}</p></section>`);
@@ -653,7 +655,7 @@ function bind(h) {
       $('#fotos').onchange=async e=>{ const arqs=[...e.target.files].slice(0,10-inq.fotos.length); e.target.value=''; for (const a of arqs) { try { inq.fotos.push(await comprimir(a)); } catch(er) { toast(esc(er.message)); } } mini(); };
       mini();
       f.onsubmit=async e=>{ e.preventDefault(); const er=[]; const g=id=>$('#'+id).value.trim(); const tipos=[...f.querySelectorAll('input[name=tipo]:checked')].map(x=>x.value);
-        if(!g('codigo')) er.push('Informe o código do imóvel.'); if(g('nome').length<5||!g('nome').includes(' ')) er.push('Informe seu nome completo.'); if(soDig(g('tel')).length<10) er.push('Informe um telefone/WhatsApp com DDD.');
+        if(!g('codigo')) er.push('Informe o código do imóvel (está no contrato assinado com a imobiliária).'); if(g('endereco').length<10) er.push('Informe o endereço completo do imóvel (rua, número, complemento, bairro e cidade).'); if(g('nome').length<5||!g('nome').includes(' ')) er.push('Informe seu nome completo.'); if(soDig(g('tel')).length<10) er.push('Informe o WhatsApp para contato, com DDD.');
         if(g('email')&&!reEmail.test(g('email'))) er.push('O e-mail informado não é válido.');
         if(!tipos.length) er.push('Selecione pelo menos um tipo de manutenção.'); if(tipos.includes('Outro')&&!g('outro')) er.push('Descreva o tipo "Outro".'); if(g('desc').length<10) er.push('Descreva o problema (mínimo 10 letras).'); if(!inq.fotos.length) er.push('Envie pelo menos uma foto do que precisa ser feito.');
         if(er.length){ $('#erros').innerHTML=`<div class="alerta alerta-erro"><strong>Confira:</strong><ul style="margin:6px 0 0;padding-left:20px">${er.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`; $('#erros').scrollIntoView({behavior:'smooth',block:'center'}); return; }
@@ -662,7 +664,9 @@ function bind(h) {
           const pasta='inquilino/'+uuid(), paths=[];
           for (let i=0;i<inq.fotos.length;i++) { const p=`${pasta}/${i}.jpg`; const { error } = await sb.storage.from('manutencao').upload(p, inq.fotos[i], { contentType:'image/jpeg', upsert:false }); if (error) throw error; paths.push(p); }
           bt.textContent='Registrando chamado…';
-          const { data:prot, error } = await sb.rpc('manut_abrir', { p_cpf:inq.cpf, p_nome:g('nome'), p_telefone:g('tel'), p_email:g('email'), p_codigo:g('codigo'), p_tipos:tipos, p_outro:g('outro'), p_descricao:g('desc'), p_fotos:paths });
+          const base = { p_cpf:inq.cpf, p_nome:g('nome'), p_telefone:g('tel'), p_email:g('email'), p_codigo:g('codigo'), p_tipos:tipos, p_outro:g('outro'), p_fotos:paths };
+          let { data:prot, error } = await sb.rpc('manut_abrir', { ...base, p_endereco:g('endereco'), p_descricao:g('desc') });
+          if (error && /function|schema cache|p_endereco/i.test(error.message||'')) ({ data:prot, error } = await sb.rpc('manut_abrir', { ...base, p_descricao:'Endereço: '+g('endereco')+'\n\n'+g('desc') }));
           if (error) throw error;
           fetch('api/notificar', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({protocolo:prot, cpf:inq.cpf}) }).catch(()=>{});
           inq = {cpf:null, fotos:[], ultimo:prot, ultimoCpf:inq.cpf}; render();
