@@ -57,6 +57,12 @@ input[type=checkbox],input[type=radio]{width:auto;min-height:0;display:inline;ma
 .plate{display:inline-flex;flex-direction:column;border:2px solid #1b1d20;border-radius:6px;background:#fff;color:#111;overflow:hidden;flex:none;box-shadow:0 2px 0 rgba(0,0,0,.18)}
 .plate b{background:var(--blue);color:#fff;font:600 9px/1.5 Barlow,sans-serif;text-align:center;letter-spacing:.2em}
 .plate span{font:700 26px/1.15 'Barlow Condensed',sans-serif;padding:0 10px;letter-spacing:.05em;white-space:nowrap}
+.plate.np span{font-size:15px;line-height:1.6;color:#7a7f86;letter-spacing:.02em}
+.st{font-style:normal;font-size:13px;font-weight:700;padding:2px 9px;border-radius:20px;white-space:nowrap}
+.st.ok{background:#1f7a46;color:#fff}.st.ab{background:var(--yel);color:var(--yink)}.st.ve{background:var(--red);color:#fff}
+.mcard{border-left-color:var(--line)}.mcard.ok{border-left-color:#1f7a46}.mcard.ve{border-left-color:var(--red)}
+.mbtns{display:flex;flex-direction:column;gap:6px}
+#mensBody .kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}@media(max-width:600px){#mensBody .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#mensBody .kpi strong{font-size:24px}}
 .plate.big{display:flex;border-width:3px;border-radius:10px}
 .plate.big b{font-size:12px;padding:2px 0}
 .plate.big input{border:0;border-radius:0;margin:0;background:#fff;color:#111;text-align:center;font:700 clamp(38px,9vw,54px)/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;min-height:70px}
@@ -145,6 +151,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <nav class="tabs scroll" id="tabs" hidden>
   <button data-tab="patio" class="on">Pátio</button>
   <button data-tab="lav">Lavação</button>
+  <button data-tab="mens">Mensal</button>
   <button data-tab="mov">Movimento</button>
   <button data-tab="fech" data-m="1">Fechamento</button>
   <button data-tab="aj" data-m="1">Ajustes</button>
@@ -172,7 +179,9 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       <img id="ph" alt="Foto da placa" hidden>
       <div class="plate big"><b>BRASIL</b><input id="ePlaca" placeholder="ABC1D23" maxlength="8" autocapitalize="characters" spellcheck="false" aria-label="Placa"></div>
       <p class="small mute" id="ocrMsg" style="margin:6px 0 0">Fotografe a placa ou digite.</p>
-      <div class="row2"><label>Modelo<input id="eModelo" placeholder="opcional"></label><label>Cor<input id="eCor" placeholder="opcional"></label></div>
+      <p class="small mute" style="margin:-4px 0 0">Sem placa? Deixe em branco e descreva o veículo abaixo.</p>
+      <label>Cliente<select id="eMens"><option value="">Avulso (cobra diária)</option></select></label>
+      <div class="row2"><label>Veículo / modelo<input id="eModelo" placeholder="Ex.: Gol, moto, van"></label><label>Cor<input id="eCor" placeholder="opcional"></label></div>
       <label>Lavação<select id="eLav"></select></label>
       <label class="chk"><input type="checkbox" id="eSoLav"> Somente lavação (não cobra diária)</label>
       <div class="when"><span>Entrada registrada às</span><strong id="eHora">--:--</strong></div>
@@ -180,7 +189,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     </form>
   </div></div>
   <div class="band"><div class="wrap">
-    <div class="lhead"><h2 style="margin:0">No pátio</h2><input id="pBusca" placeholder="Buscar placa" aria-label="Buscar placa" autocapitalize="characters"></div>
+    <div class="lhead"><h2 style="margin:0">No pátio</h2><input id="pBusca" placeholder="Buscar placa ou veículo" aria-label="Buscar placa ou veículo"></div>
     <ul class="cars" id="pList"></ul>
   </div></div>
 </section>
@@ -194,6 +203,12 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <div class="row2"><label>Tipo<input id="laNome" required placeholder="Ex.: Lavação simples"></label><label>Valor (R$)<input id="laVal" type="number" step="0.01" min="0" required inputmode="decimal"></label></div>
     <button class="btn primary">Adicionar</button>
   </form>
+</div></section>
+
+<section id="v-mens" class="band" hidden><div class="wrap">
+  <div class="lhead"><h2 style="margin:0">Mensalistas</h2><button class="btn primary" id="bNovoMens" type="button">Novo mensalista</button></div>
+  <div class="ctrl"><label>Mês<input type="month" id="mensMes"></label><label>Buscar<input id="mensBusca" placeholder="Nome, veículo ou placa" autocomplete="off"></label></div>
+  <div id="mensBody"><p class="mute">Carregando…</p></div>
 </div></section>
 
 <section id="v-mov" class="band" hidden><div class="wrap">
@@ -380,6 +395,7 @@ window.ESTAC_CONFIG = {
     email: () => sessao?.user?.email || '',
     uid: () => sessao?.user?.id || null,
     atualizar: () => { for (const l of ouvintes) l.agendar(); },
+    rpc: async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw { code: 'api', message: String(error.message || 'Não foi possível concluir.').replace(/^.*?exception:\s*/i, '') }; return data; },
     token: async () => { const { data } = await sb.auth.getSession(); return data.session?.access_token || sessao?.access_token || ''; },
     async trocarSenha(p) { const { error } = await sb.auth.updateUser({ password: p }); if (error) throw { code: 'api', message: msgErro(error) }; }
   };
@@ -444,8 +460,12 @@ const pl=(n,a,b)=>n+' '+(n===1?a:b);
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 
-const S={db:null,user:null,canEdit:null,cfg:{nome:'Estacionamento',diaria:25,tolerancia:15,vagas:0},cfgLoaded:false,users:[],usersLoaded:false,lav:[],patio:{},today:{ent:[],sai:{}},me:null,tab:'patio',rep:null,repMonth:mkey(new Date()),subs:[],day:dayStart(new Date()),pick:null};
+const S={mens:[],mensPag:[],mensMes:mkey(new Date()),mensUnsub:null,db:null,user:null,canEdit:null,cfg:{nome:'Estacionamento',diaria:25,tolerancia:15,vagas:0},cfgLoaded:false,users:[],usersLoaded:false,lav:[],patio:{},today:{ent:[],sai:{}},me:null,tab:'patio',rep:null,repMonth:mkey(new Date()),subs:[],day:dayStart(new Date()),pick:null};
 const isMaster=()=>S.me?.papel==='master';
+const plateHtml=t=>t&&t.placa?`<div class="plate"><b>BRASIL</b><span>${esc(showPlate(t.placa))}</span></div>`:'<div class="plate np"><b>BRASIL</b><span>SEM PLACA</span></div>';
+const ident=t=>t.placa?showPlate(t.placa):(t.modelo||'veículo sem placa');
+const descV=t=>[t.modelo,t.cor].filter(Boolean).join(' · ')||'Veículo';
+const casa=(t,q)=>{if(!q)return true;const P=normPlate(q),L=q.toLowerCase();return (P&&String(t.placa||'').includes(P))||[t.modelo,t.cor,t.mensalista?.nome].some(x=>String(x||'').toLowerCase().includes(L))};
 const col=m=>S.db.collection(`meses/${m}/tickets`);
 const calcDiarias=(ent,sai)=>{const t=Math.max(0,sai-ent-(num(S.cfg.tolerancia)*60000));return Math.max(1,Math.ceil(t/86400000))};
 
@@ -473,6 +493,7 @@ function route(){
 function renderTab(){
   if(S.tab==='patio')renderPatio();
   if(S.tab==='lav')renderLav();
+  if(S.tab==='mens')renderMens();
   if(S.tab==='aj')renderAj();
   if(S.tab==='mov'||S.tab==='fech'){$$('.mPick').forEach(i=>i.value=S.repMonth);if(!S.rep||S.rep.k!==S.repMonth)loadMonth();else renderRep()}
 }
@@ -480,9 +501,9 @@ $('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.d
 $('#who').onclick=e=>{if(e.target.id==='bOut')window.EstacConta.sair();if(e.target.id==='bSenha')trocarMinhaSenha()};
 
 /* ---------- conta e usuários (servidor) ---------- */
-async function api(acao,dados){
-  const r=await fetch('/api/usuarios',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+(await window.EstacConta.token())},body:JSON.stringify({acao,...dados})});
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw{code:'api',message:j.erro||'Não foi possível concluir.'};window.EstacConta.atualizar();return j}
+async function api(acao,d){
+  const fn={criar:['estac_criar_funcionario',{p_nome:d.nome,p_usuario:d.usuario,p_senha:d.senha}],senha:['estac_senha_funcionario',{p_id:d.id,p_senha:d.senha}],ativo:['estac_ativar_funcionario',{p_id:d.id,p_ativo:d.ativo}]}[acao];
+  const r=await window.EstacConta.rpc(fn[0],fn[1]);window.EstacConta.atualizar();return r||{}}
 function trocarMinhaSenha(){
   openModal(`<h3>Trocar minha senha</h3><form id="fMs" class="stackf"><label>Nova senha (mín. 8)<input id="ms1" type="password" minlength="8" required autocomplete="new-password"></label><label>Repita a senha<input id="ms2" type="password" minlength="8" required autocomplete="new-password"></label><div class="acts"><button type="button" class="btn" data-a="x">Cancelar</button><button class="btn primary">Salvar senha</button></div></form>`);
   $('#sheet').onclick=ev=>{if(ev.target.closest('[data-a=x]'))closeModal()};
@@ -506,15 +527,18 @@ function renderHero(){
 function renderPatio(){
   renderHero();
   if(S.tab!=='patio')return;
-  const q=normPlate($('#pBusca').value),now=Date.now();
-  const arr=Object.entries(S.patio).filter(([,t])=>!q||String(t.placa).includes(q)).sort((a,b)=>b[1].entrada-a[1].entrada);
-  $('#pList').innerHTML=arr.length?arr.map(([k,t])=>{const d=t.soLavacao?0:calcDiarias(t.entrada,now),est=d*num(S.cfg.diaria)+num(t.lavagem?.valor);
-    return`<li class="car"><div class="plate"><b>BRASIL</b><span>${esc(showPlate(t.placa))}</span></div><div class="info"><strong>${esc([t.modelo,t.cor].filter(Boolean).join(' · ')||'Veículo')}</strong><span class="mute">Entrou ${fmtDT(t.entrada)} · há ${dur(now-t.entrada)}</span><span class="tags">${t.soLavacao?'<em class="tag">Só lavação</em>':`<em class="tag">${d} diária${d>1?'s':''}</em>`}${t.lavagem?`<em class="tag y">${esc(t.lavagem.nome)}</em>`:''}<em class="tag">${brl(est)}</em></span></div><button class="btn dark" data-k="${esc(k)}">Saída</button></li>`}).join('')
-    :`<li class="empty">${q?'Nenhum carro com essa placa no pátio.':'Pátio vazio. As entradas registradas aparecem aqui.'}</li>`;
+  const q=$('#pBusca').value.trim(),now=Date.now();
+  const arr=Object.entries(S.patio).filter(([,t])=>casa(t,q)).sort((a,b)=>b[1].entrada-a[1].entrada);
+  $('#pList').innerHTML=arr.length?arr.map(([k,t])=>{const d=t.soLavacao||t.mensalista?0:calcDiarias(t.entrada,now),est=d*num(S.cfg.diaria)+num(t.lavagem?.valor);
+    return`<li class="car">${plateHtml(t)}<div class="info"><strong>${esc(descV(t))}</strong><span class="mute">Entrou ${fmtDT(t.entrada)} · há ${dur(now-t.entrada)}</span><span class="tags">${t.mensalista?`<em class="tag y">Mensalista · ${esc(t.mensalista.nome)}</em>`:t.soLavacao?'<em class="tag">Só lavação</em>':`<em class="tag">${d} diária${d>1?'s':''}</em>`}${t.lavagem?`<em class="tag y">${esc(t.lavagem.nome)}</em>`:''}<em class="tag">${brl(est)}</em></span></div><button class="btn dark" data-k="${esc(k)}">Saída</button></li>`}).join('')
+    :`<li class="empty">${q?'Nenhum veículo encontrado no pátio.':'Pátio vazio. As entradas registradas aparecem aqui.'}</li>`;
 }
 $('#pBusca').oninput=renderPatio;
 $('#pList').onclick=e=>{const b=e.target.closest('[data-k]');if(b)openSaida(b.dataset.k)};
-$('#ePlaca').oninput=e=>{const v=normPlate(e.target.value);if(e.target.value!==v)e.target.value=v};
+$('#ePlaca').oninput=e=>{const v=normPlate(e.target.value);if(e.target.value!==v)e.target.value=v;autoMens()};
+function autoMens(){const p=normPlate($('#ePlaca').value);if(p.length<7||$('#eMens').value)return;const m=S.mens.find(x=>x.ativo!==false&&x.placa===p);if(m){$('#eMens').value=m.id;if(!$('#eModelo').value)$('#eModelo').value=m.veiculo||'';$('#ocrMsg').textContent='Mensalista: '+m.nome+'. A saída não cobra diária.'}}
+function renderMensSelect(){const s=$('#eMens'),v=s.value;s.innerHTML='<option value="">Avulso (cobra diária)</option>'+S.mens.filter(m=>m.ativo!==false).sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>`<option value="${esc(m.id)}">Mensalista: ${esc(m.nome)}${m.veiculo||m.placa?' — '+esc([m.veiculo,m.placa&&showPlate(m.placa)].filter(Boolean).join(' ')):''}</option>`).join('');s.value=v}
+$('#eMens').onchange=()=>{const m=S.mens.find(x=>x.id===$('#eMens').value);if(!m)return;if(!$('#ePlaca').value&&m.placa)$('#ePlaca').value=m.placa;if(!$('#eModelo').value&&m.veiculo)$('#eModelo').value=m.veiculo};
 
 async function shrink(file,max){
   const url=URL.createObjectURL(file);
@@ -551,23 +575,25 @@ async function handlePhoto(f){const msg=$('#ocrMsg');
   try{
     const r=await sample.json('Você lê placas de veículos brasileiras (padrão antigo ABC1234 ou Mercosul ABC1D23) em fotos. Responda somente JSON no formato {"placa":"ABC1D23","modelo":"","cor":""}. placa: somente letras e números, maiúsculas, sem hífen; string vazia se não for possível ler com segurança. modelo: marca e modelo do veículo se reconhecível, senão vazio. cor: cor do veículo em português se visível, senão vazio.',{images:[blob],modelTier:'quick',cache:false});
     const p=normPlate(r&&r.placa);
-    if(p.length>=7){$('#ePlaca').value=p;if(r.modelo&&!$('#eModelo').value)$('#eModelo').value=String(r.modelo).slice(0,40);if(r.cor&&!$('#eCor').value)$('#eCor').value=String(r.cor).slice(0,20);msg.textContent=plateOk(p)?'Placa lida. Confira antes de registrar.':'Confira a placa: o formato parece incomum.'}
+    if(p.length>=7){$('#ePlaca').value=p;if(r.modelo&&!$('#eModelo').value)$('#eModelo').value=String(r.modelo).slice(0,40);if(r.cor&&!$('#eCor').value)$('#eCor').value=String(r.cor).slice(0,20);msg.textContent=plateOk(p)?'Placa lida. Confira antes de registrar.':'Confira a placa: o formato parece incomum.';autoMens()}
     else{msg.textContent='Não consegui ler a placa. Tire outra foto mais de perto ou digite.';$('#ePlaca').focus()}
   }catch(x){msg.textContent=x&&x.code==='not_granted'?'Leitura automática não autorizada. Digite a placa.':x&&x.code==='rate_limited'?'Muitas leituras seguidas. Digite a placa.':'Não consegui ler a placa. Digite.'}
 }
 $('#fEnt').onsubmit=async e=>{e.preventDefault();
-  const p=normPlate($('#ePlaca').value);if(p.length<7){toast('Informe a placa completa (7 caracteres)',true);$('#ePlaca').focus();return}
-  if(Object.values(S.patio).some(t=>t.placa===p)&&!await ask(`A placa ${showPlate(p)} já está no pátio. Registrar outra entrada mesmo assim?`,'Registrar'))return;
-  const now=Date.now(),lv=S.lav.find(l=>l.id===$('#eLav').value);
-  const doc={placa:p,modelo:$('#eModelo').value.trim(),cor:$('#eCor').value.trim(),entrada:now,status:'patio',soLavacao:$('#eSoLav').checked,lavagem:lv?{id:lv.id,nome:lv.nome,valor:num(lv.valor)}:null,entradaPor:S.me.id,entradaNome:S.me.nome};
+  const p=normPlate($('#ePlaca').value),mod=$('#eModelo').value.trim();
+  if(!p&&!mod){toast('Informe a placa ou descreva o veículo',true);$('#eModelo').focus();return}
+  if(p&&p.length<7&&!await ask(`A placa "${p}" tem menos de 7 caracteres. Registrar assim mesmo?`,'Registrar'))return;
+  if(p&&Object.values(S.patio).some(t=>t.placa===p)&&!await ask(`A placa ${showPlate(p)} já está no pátio. Registrar outra entrada mesmo assim?`,'Registrar'))return;
+  const now=Date.now(),lv=S.lav.find(l=>l.id===$('#eLav').value),mm=S.mens.find(x=>x.id===$('#eMens').value);
+  const doc={placa:p,modelo:mod,cor:$('#eCor').value.trim(),entrada:now,status:'patio',soLavacao:$('#eSoLav').checked,mensalista:mm?{id:mm.id,nome:mm.nome}:null,lavagem:lv?{id:lv.id,nome:lv.nome,valor:num(lv.valor)}:null,entradaPor:S.me.id,entradaNome:S.me.nome};
   await busy($('#bEnt'),async()=>{await col(mkey(new Date(now))).add(doc);
-    toast(`Entrada de ${showPlate(p)} às ${fmtH(now)}`);
-    $('#fEnt').reset();renderLavSelect();$('#ph').hidden=true;$('#ocrMsg').textContent='Fotografe a placa ou digite.'});
+    toast(`Entrada de ${ident(doc)} às ${fmtH(now)}`);
+    $('#fEnt').reset();renderLavSelect();renderMensSelect();$('#ph').hidden=true;$('#ocrMsg').textContent='Fotografe a placa ou digite.'});
 };
 
 function openSaida(key){
   const t=S.patio[key];if(!t)return;let manual=false;const m=isMaster();
-  openModal(`<div class="mhead"><div class="plate"><b>BRASIL</b><span>${esc(showPlate(t.placa))}</span></div><div><strong>${esc([t.modelo,t.cor].filter(Boolean).join(' · ')||'Veículo')}</strong><div class="mute small">Entrada ${fmtDT(t.entrada)}${t.entradaNome?' · '+esc(t.entradaNome):''}</div></div></div>
+  openModal(`<div class="mhead">${plateHtml(t)}<div><strong>${esc(descV(t))}</strong>${t.mensalista?`<div><em class="tag y">Mensalista · ${esc(t.mensalista.nome)}</em></div>`:''}<div class="mute small">Entrada ${fmtDT(t.entrada)}${t.entradaNome?' · '+esc(t.entradaNome):''}</div></div></div>
   <label>Saída<input type="datetime-local" id="sSai" value="${toLocalInput(Date.now())}"></label>
   <p class="mute small" id="sTempo" style="margin:4px 0 0"></p>
   <div class="row2"><label>Diárias<input type="number" id="sDias" min="0" step="1" inputmode="numeric"></label><label>Valor da diária<input type="number" id="sVd" step="0.01" min="0" value="${num(S.cfg.diaria)}" ${m?'':'readonly'}></label></div>
@@ -578,8 +604,8 @@ function openSaida(key){
   ${m?'<button class="link danger" data-a="del">Excluir este registro</button>':''}`);
   const lvOf=id=>S.lav.find(l=>l.id===id)||(t.lavagem&&t.lavagem.id===id?t.lavagem:null);
   const calc=()=>{const sai=fromLocalInput($('#sSai').value)||Date.now();
-    if(!manual)$('#sDias').value=t.soLavacao?0:calcDiarias(t.entrada,sai);
-    $('#sTempo').textContent='Permanência: '+dur(sai-t.entrada)+(t.soLavacao?' · somente lavação':'');
+    if(!manual)$('#sDias').value=t.soLavacao||t.mensalista?0:calcDiarias(t.entrada,sai);
+    $('#sTempo').textContent='Permanência: '+dur(sai-t.entrada)+(t.mensalista?' · mensalista: não cobra diária':t.soLavacao?' · somente lavação':'');
     $('#sTot').textContent=brl(num($('#sDias').value)*num($('#sVd').value)+num($('#sVl').value))};
   calc();
   $('#sheet').oninput=e=>{if(e.target.id==='sDias')manual=true;if(e.target.id==='sLav'){const l=lvOf(e.target.value);$('#sVl').value=l?num(l.valor):0}calc()};
@@ -587,11 +613,11 @@ function openSaida(key){
     const ref=col(t._m).doc(t._id),l=lvOf($('#sLav').value),lavObj=l?{id:l.id,nome:l.nome,valor:num($('#sVl').value)}:null;
     if(a==='x')return closeModal();
     if(a==='keep')return busy(e.target,async()=>{await ref.update({lavagem:lavObj});closeModal();toast('Lavação atualizada')});
-    if(a==='del'){if(await ask(`Excluir o registro da placa ${showPlate(t.placa)}? Não dá para desfazer.`,'Excluir'))busy(null,async()=>{await ref.delete();toast('Registro excluído')});return}
+    if(a==='del'){if(await ask(`Excluir o registro de ${ident(t)}? Não dá para desfazer.`,'Excluir'))busy(null,async()=>{await ref.delete();toast('Registro excluído')});return}
     if(a==='ok'){const sai=fromLocalInput($('#sSai').value);if(!sai||sai<t.entrada-60000)return toast('A saída não pode ser antes da entrada',true);
       const dias=Math.max(0,Math.round(num($('#sDias').value))),vd=num($('#sVd').value),vl=lavObj?num($('#sVl').value):0;
       const data={status:'saiu',saida:sai,diarias:dias,valorDiaria:vd,valorDiarias:dias*vd,lavagem:lavObj,valorLavagem:vl,total:dias*vd+vl,pagamento:($('#sheet').querySelector('[name=pg]:checked')||{}).value||'Dinheiro',saidaPor:S.me.id,saidaNome:S.me.nome};
-      busy(e.target,async()=>{await ref.update(data);closeModal();toast(`Saída de ${showPlate(t.placa)}: ${brl(data.total)}`);if(S.rep)S.rep=null})}
+      busy(e.target,async()=>{await ref.update(data);closeModal();toast(`Saída de ${ident(t)}: ${brl(data.total)}`);if(S.rep)S.rep=null})}
   };
 }
 
@@ -610,6 +636,71 @@ $('#lavBody').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)retur
 };
 $('#lavAdd').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{await S.db.collection('lavagens').add({nome:$('#laNome').value.trim(),valor:num($('#laVal').value),criado:Date.now()});$('#lavAdd').reset();toast('Tipo de lavação adicionado')})};
 
+/* ---------- mensalistas ---------- */
+function subMensPag(){if(S.mensUnsub)S.mensUnsub();S.mensPag=null;
+  S.mensUnsub=S.db.collection(`meses/${S.mensMes}/mensalidades`).onSnapshot(q=>{S.mensPag=q.docs.map(d=>({...d.data(),_id:d.id}));if(S.tab==='mens')renderMens()},e=>toast(errTxt(e),true))}
+$('#mensMes').value=S.mensMes;
+$('#mensMes').onchange=e=>{if(!e.target.value)return;S.mensMes=e.target.value;subMensPag();renderMens()};
+$('#mensBusca').oninput=()=>renderMens();
+function situacao(m){const pg=(S.mensPag||[]).filter(x=>x.mensalistaId===m.id);if(pg.length)return{c:'ok',t:'Pago',pg};
+  const cur=mkey(new Date()),dia=Math.min(28,Math.max(1,Math.round(num(m.vencimento)||1)));
+  const venc=S.mensMes<cur||(S.mensMes===cur&&new Date().getDate()>dia);return{c:venc?'ve':'ab',t:venc?'Vencido':'Em aberto',pg}}
+function renderMens(){
+  if(!S.me)return;$('#mensMes').value=S.mensMes;
+  if(S.mensPag===null){$('#mensBody').innerHTML='<p class="mute">Carregando…</p>';return}
+  const q=$('#mensBusca').value.trim().toLowerCase(),P=normPlate(q);
+  const match=m=>!q||[m.nome,m.veiculo,m.telefone].some(x=>String(x||'').toLowerCase().includes(q))||(P&&String(m.placa||'').includes(P));
+  const ativos=S.mens.filter(m=>m.ativo!==false),inat=S.mens.filter(m=>m.ativo===false);
+  const sit=new Map(ativos.map(m=>[m.id,situacao(m)])),ord={ve:0,ab:1,ok:2};
+  const lista=ativos.filter(match).sort((a,b)=>ord[sit.get(a.id).c]-ord[sit.get(b.id).c]||num(a.vencimento)-num(b.vencimento)||a.nome.localeCompare(b.nome));
+  const pagos=ativos.filter(m=>sit.get(m.id).c==='ok').length,vencidos=ativos.filter(m=>sit.get(m.id).c==='ve').length;
+  const recebido=(S.mensPag||[]).reduce((a,x)=>a+num(x.valor),0),previsto=ativos.reduce((a,m)=>a+num(m.valor),0);
+  const card=m=>{const st=sit.get(m.id)||situacao(m),pg=st.pg[0];
+    return`<li class="car mcard ${st.c}" data-id="${esc(m.id)}">${plateHtml({placa:m.placa})}<div class="info"><strong>${esc(m.nome)}</strong><span class="mute">${esc([m.veiculo,m.telefone].filter(Boolean).join(' · ')||'—')}</span><span class="mute">Vence dia ${esc(Math.round(num(m.vencimento))||'—')} · ${brl(m.valor)} por mês</span><span class="tags"><em class="st ${st.c}">${st.t}</em>${pg?`<em class="tag">${pad(new Date(pg.data).getDate())}/${pad(new Date(pg.data).getMonth()+1)} · ${brl(st.pg.reduce((a,x)=>a+num(x.valor),0))} · ${esc(pg.pagamento||'')}</em>`:''}${m.obs?`<em class="tag">${esc(m.obs)}</em>`:''}</span></div><div class="mbtns">${st.c==='ok'?`<button class="btn sm" data-a="ver">Recibo</button>`:`<button class="btn dark sm" data-a="rec">Receber</button>`}<button class="btn sm" data-a="edit">Editar</button></div></li>`};
+  $('#mensBody').innerHTML=`<div class="kpis"><div class="kpi"><span>Mensalistas ativos</span><strong>${ativos.length}</strong></div><div class="kpi"><span>Pagos em ${esc(mName(S.mensMes).split(' de ')[0])}</span><strong>${pagos} de ${ativos.length}</strong></div><div class="kpi"><span>Vencidos</span><strong>${vencidos}</strong></div><div class="kpi"><span>Recebido no mês</span><strong>${brl(recebido)}</strong><span class="small mute">previsto ${brl(previsto)}</span></div></div>
+  <ul class="cars">${lista.length?lista.map(card).join(''):`<li class="empty">${q?'Nenhum mensalista encontrado.':'Nenhum mensalista cadastrado. Toque em "Novo mensalista".'}</li>`}</ul>
+  ${inat.filter(match).length?`<details style="margin-top:20px"><summary class="mute" style="cursor:pointer;min-height:44px">Inativos (${inat.length})</summary><ul class="cars" style="margin-top:10px">${inat.filter(match).map(m=>`<li class="car mcard" data-id="${esc(m.id)}">${plateHtml({placa:m.placa})}<div class="info"><strong>${esc(m.nome)}</strong><span class="mute">${esc(m.veiculo||'')} · inativo</span></div><div class="mbtns"><button class="btn sm" data-a="edit">Editar</button></div></li>`).join('')}</ul></details>`:''}`;
+}
+$('#mensBody').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const m=S.mens.find(x=>x.id===b.closest('[data-id]').dataset.id);if(!m)return;
+  if(b.dataset.a==='edit')editMens(m);if(b.dataset.a==='rec')receberMens(m);if(b.dataset.a==='ver')verPag(m)};
+$('#bNovoMens').onclick=()=>editMens(null);
+function editMens(m){const n=!m;m=m||{};
+  openModal(`<h3>${n?'Novo mensalista':'Editar mensalista'}</h3><form id="fMens" class="stackf" autocomplete="off">
+  <label>Nome do cliente<input id="mNome" required value="${esc(m.nome||'')}"></label>
+  <label>Telefone / WhatsApp<input id="mTel" inputmode="tel" value="${esc(m.telefone||'')}" placeholder="opcional"></label>
+  <div class="row2"><label>Veículo<input id="mVei" value="${esc(m.veiculo||'')}" placeholder="Ex.: Hilux prata, moto, carreta"></label><label>Placa<input id="mPlaca" value="${esc(m.placa||'')}" maxlength="8" autocapitalize="characters" placeholder="opcional"></label></div>
+  <div class="row2"><label>Valor mensal (R$)<input id="mVal" type="number" step="0.01" min="0" required inputmode="decimal" value="${m.valor!=null?esc(num(m.valor)):''}"></label><label>Dia do vencimento<input id="mVenc" type="number" min="1" max="31" step="1" required inputmode="numeric" value="${esc(m.vencimento||10)}"></label></div>
+  <label>Observação<input id="mObs" value="${esc(m.obs||'')}" placeholder="opcional"></label>
+  ${n?'':`<label class="chk"><input type="checkbox" id="mAtivo"${m.ativo===false?'':' checked'}> Ativo (desmarque quando o cliente sair)</label>`}
+  <div class="acts"><button type="button" class="btn" data-a="x">Cancelar</button><button class="btn primary">Salvar</button></div>
+  ${!n&&isMaster()?'<button type="button" class="link danger" data-a="del">Excluir mensalista</button>':''}</form>`);
+  $('#mPlaca').oninput=e=>{const v=normPlate(e.target.value);if(e.target.value!==v)e.target.value=v};
+  $('#sheet').onclick=async ev=>{const a=ev.target.closest('[data-a]')?.dataset.a;if(a==='x')closeModal();
+    if(a==='del'&&await ask(`Excluir ${m.nome} da lista de mensalistas? Os recebimentos já lançados continuam no fechamento.`,'Excluir'))busy(null,async()=>{await S.db.doc('mensalistas/'+m.id).delete();toast('Mensalista excluído')})};
+  $('#fMens').onsubmit=ev=>{ev.preventDefault();const d={nome:$('#mNome').value.trim(),telefone:$('#mTel').value.trim(),veiculo:$('#mVei').value.trim(),placa:normPlate($('#mPlaca').value),valor:num($('#mVal').value),vencimento:Math.min(31,Math.max(1,Math.round(num($('#mVenc').value)||1))),obs:$('#mObs').value.trim(),ativo:n?true:$('#mAtivo').checked};
+    if(!d.nome)return toast('Informe o nome',true);
+    busy(ev.submitter,async()=>{if(n)await S.db.collection('mensalistas').add({...d,criado:Date.now(),criadoPor:S.me.nome});else await S.db.doc('mensalistas/'+m.id).update({...d,alterado:Date.now(),alteradoPor:S.me.nome});closeModal();toast(n?'Mensalista cadastrado':'Mensalista atualizado')})};
+}
+function receberMens(m){const hoje=new Date(),[y,mo]=mParts(S.mensMes),dd=mkey(hoje)===S.mensMes?hoje:new Date(y,mo-1,1);
+  openModal(`<h3>Receber mensalidade</h3><p style="margin:0"><strong>${esc(m.nome)}</strong> · referente a ${esc(mName(S.mensMes))}</p><form id="fRec" class="stackf">
+  <div class="row2"><label>Valor recebido (R$)<input id="rVal" type="number" step="0.01" min="0" required inputmode="decimal" value="${esc(num(m.valor))}"></label><label>Data<input id="rData" type="date" required value="${dd.getFullYear()}-${pad(dd.getMonth()+1)}-${pad(dd.getDate())}"></label></div>
+  <label class="chk"><input type="checkbox" id="rFixo"> Usar este valor também nos próximos meses</label>
+  <fieldset class="pay"><legend>Pagamento</legend>${['Dinheiro','Pix','Cartão'].map((p,i)=>`<label class="pill"><input type="radio" name="rpg" value="${p}"${i?'':' checked'}><span>${p}</span></label>`).join('')}</fieldset>
+  <div class="total"><span>Total</span><strong id="rTot">${brl(m.valor)}</strong></div>
+  <div class="acts"><button type="button" class="btn" data-a="x">Cancelar</button><button class="btn primary">Confirmar recebimento</button></div></form>`);
+  $('#sheet').onclick=ev=>{if(ev.target.closest('[data-a=x]'))closeModal()};
+  $('#rVal').oninput=()=>{$('#rTot').textContent=brl($('#rVal').value);$('#rFixo').checked=num($('#rVal').value)!==num(m.valor)&&$('#rFixo').checked};
+  $('#fRec').onsubmit=ev=>{ev.preventDefault();const[a,b,c]=$('#rData').value.split('-').map(Number),v=num($('#rVal').value);
+    const d={mensalistaId:m.id,nome:m.nome,veiculo:m.veiculo||'',placa:m.placa||'',valor:v,valorCadastro:num(m.valor),pagamento:($('#sheet').querySelector('[name=rpg]:checked')||{}).value||'Dinheiro',data:new Date(a,b-1,c,12).getTime(),ref:S.mensMes,recebidoPor:S.me.id,recebidoNome:S.me.nome,lancado:Date.now()};
+    busy(ev.submitter,async()=>{await S.db.collection(`meses/${S.mensMes}/mensalidades`).add(d);if($('#rFixo').checked&&v!==num(m.valor))await S.db.doc('mensalistas/'+m.id).update({valor:v,alterado:Date.now(),alteradoPor:S.me.nome});closeModal();toast(`Mensalidade de ${m.nome}: ${brl(v)}`);if(S.rep&&S.rep.k===S.mensMes)S.rep=null})};
+}
+function verPag(m){const pg=(S.mensPag||[]).filter(x=>x.mensalistaId===m.id);
+  openModal(`<h3>${esc(m.nome)} · ${esc(mName(S.mensMes))}</h3><table><tbody>${pg.map(x=>`<tr><td>${pad(new Date(x.data).getDate())}/${pad(new Date(x.data).getMonth()+1)}</td><td>${esc(x.pagamento)}</td><td>${esc(x.recebidoNome||'')}</td><td class="r"><strong>${brl(x.valor)}</strong></td>${isMaster()?`<td class="r"><button class="btn sm ghost danger" data-del="${esc(x._id)}">Desfazer</button></td>`:''}</tr>`).join('')}</tbody></table>
+  <div class="acts"><button class="btn" data-a="mais">Lançar outro recebimento</button><button class="btn primary" data-a="x">Fechar</button></div>`);
+  $('#sheet').onclick=async ev=>{const a=ev.target.closest('[data-a]')?.dataset.a,d=ev.target.closest('[data-del]');if(a==='x')return closeModal();if(a==='mais')return receberMens(m);
+    if(d&&await ask('Desfazer este recebimento? Ele sai do fechamento do mês.','Desfazer'))busy(null,async()=>{await S.db.doc(`meses/${S.mensMes}/mensalidades/${d.dataset.del}`).delete();toast('Recebimento desfeito');if(S.rep&&S.rep.k===S.mensMes)S.rep=null})};
+}
+
 /* ---------- relatórios ---------- */
 async function loadMonth(){
   const k=S.repMonth,st=monthStart(k),body=['#movBody','#fechBody'];
@@ -618,28 +709,30 @@ async function loadMonth(){
     const res=new Map(),add=(m,q)=>q.docs.forEach(d=>res.set(m+'/'+d.id,{...d.data(),_m:m,_id:d.id}));
     add(k,await col(k).get());
     for(const m of[1,2,3].map(i=>shiftMonth(k,-i))){add(m,await col(m).where('status','==','patio').get());add(m,await col(m).where('saida','>=',st).get())}
-    const dq=await S.db.collection(`meses/${k}/despesas`).get();
-    S.rep={k,tickets:[...res.values()],desp:dq.docs.map(d=>({...d.data(),_id:d.id}))};
+    const dq=await S.db.collection(`meses/${k}/despesas`).get(),mq=await S.db.collection(`meses/${k}/mensalidades`).get();
+    S.rep={k,tickets:[...res.values()],desp:dq.docs.map(d=>({...d.data(),_id:d.id})),mens:mq.docs.map(d=>({...d.data(),_id:d.id}))};
     renderRep();
   }catch(e){body.forEach(b=>$(b).innerHTML='<p class="empty">Não foi possível carregar o mês. Toque em Atualizar.</p>')}
 }
 $$('.mPick').forEach(i=>i.onchange=()=>{if(!i.value)return;S.repMonth=i.value;$$('.mPick').forEach(x=>x.value=i.value);loadMonth()});
 $$('.mRef').forEach(b=>b.onclick=loadMonth);
 function stats(){
-  const{k,tickets,desp}=S.rep,st=monthStart(k),en=monthEnd(k),now=Date.now();
+  const{k,tickets,desp}=S.rep,mens=S.rep.mens||[],st=monthStart(k),en=monthEnd(k),now=Date.now();
   const saidas=tickets.filter(t=>t.status==='saiu'&&t.saida>=st&&t.saida<en);
   const days=[];
   for(let d=new Date(st);d.getTime()<en&&d.getTime()<=now;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)){
     const ds=d.getTime(),de=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime(),aberto=t=>t.status!=='saiu'||t.saida==null;
-    days.push({d,pres:tickets.filter(t=>t.entrada<de&&(aberto(t)||t.saida>=ds)).length,ent:tickets.filter(t=>t.entrada>=ds&&t.entrada<de).length,sai:saidas.filter(t=>t.saida>=ds&&t.saida<de).length,pern:tickets.filter(t=>t.entrada<de&&(aberto(t)||t.saida>=de)&&de<=now).length,rec:saidas.filter(t=>t.saida>=ds&&t.saida<de).reduce((a,t)=>a+num(t.total),0)});
+    days.push({d,pres:tickets.filter(t=>t.entrada<de&&(aberto(t)||t.saida>=ds)).length,ent:tickets.filter(t=>t.entrada>=ds&&t.entrada<de).length,sai:saidas.filter(t=>t.saida>=ds&&t.saida<de).length,pern:tickets.filter(t=>t.entrada<de&&(aberto(t)||t.saida>=de)&&de<=now).length,rec:saidas.filter(t=>t.saida>=ds&&t.saida<de).reduce((a,t)=>a+num(t.total),0)+mens.filter(x=>x.data>=ds&&x.data<de).reduce((a,x)=>a+num(x.valor),0)});
   }
   const sum=(a,f)=>a.reduce((s,t)=>s+num(f(t)),0),group=(a,f)=>{const g={};a.forEach(t=>{const key=f(t);if(key==null)return;(g[key]||(g[key]={n:0,v:0})).n++});return g};
   const pag={},lav={},func={};
   saidas.forEach(t=>{const p=t.pagamento||'—';(pag[p]||(pag[p]={n:0,v:0})).n++;pag[p].v+=num(t.total);
     if(t.lavagem){const l=t.lavagem.nome;(lav[l]||(lav[l]={n:0,v:0})).n++;lav[l].v+=num(t.valorLavagem)}
     const f=t.saidaNome||'—';(func[f]||(func[f]={n:0,v:0})).n++;func[f].v+=num(t.total)});
+  mens.forEach(x=>{const p=x.pagamento||'—';(pag[p]||(pag[p]={n:0,v:0})).n++;pag[p].v+=num(x.valor);const f=x.recebidoNome||'—';(func[f]||(func[f]={n:0,v:0})).n++;func[f].v+=num(x.valor)});
   const recD=sum(saidas,t=>t.valorDiarias),recL=sum(saidas,t=>t.valorLavagem),totD=sum(desp,d=>d.valor),abertos=tickets.filter(t=>t.status==='patio');
-  return{k,saidas,days,pag,lav,func,recD,recL,rec:recD+recL,totD,res:recD+recL-totD,qDias:sum(saidas,t=>t.diarias),qLav:saidas.filter(t=>t.lavagem).length,abertos};
+  const recM=sum(mens,x=>x.valor);
+  return{k,saidas,days,pag,lav,func,recD,recL,recM,qMens:mens.length,rec:recD+recL+recM,totD,res:recD+recL+recM-totD,qDias:sum(saidas,t=>t.diarias),qLav:saidas.filter(t=>t.lavagem).length,abertos};
 }
 function renderRep(){if(!S.rep)return;const s=stats();if(S.tab==='mov')renderMov(s);if(S.tab==='fech')renderFech(s)}
 function renderMov(s){
@@ -648,9 +741,9 @@ function renderMov(s){
   $('#movBody').innerHTML=`<div class="kpis"><div class="kpi"><span>Carros no pátio agora</span><strong>${Object.keys(S.patio).length}</strong></div><div class="kpi"><span>Média por dia no pátio</span><strong>${avg.toLocaleString('pt-BR',{maximumFractionDigits:1})}</strong></div><div class="kpi"><span>Dia mais cheio</span><strong>${pico?pad(pico.d.getDate())+'/'+pad(pico.d.getMonth()+1)+' · '+pico.pres:'—'}</strong></div><div class="kpi"><span>Entradas no mês</span><strong>${list.filter(t=>t.entrada>=monthStart(s.k)).length}</strong></div></div>
   <div class="box"><h3>Pátio dia a dia — ${esc(mName(s.k))}</h3><p class="small mute">No pátio = carros que estiveram no pátio no dia. Pernoite = carros que ficaram de um dia para o outro.</p>
   ${s.days.length?`<div class="scroll"><table><thead><tr><th>Dia</th><th class="r">No pátio</th><th style="width:40%"></th><th class="r">Entradas</th><th class="r">Saídas</th><th class="r">Pernoite</th></tr></thead><tbody>${s.days.slice().reverse().map(d=>`<tr><td>${DOW[d.d.getDay()]} ${pad(d.d.getDate())}</td><td class="r"><strong>${d.pres}</strong></td><td><span class="bar" style="width:${d.pres/max*100}%"></span></td><td class="r">${d.ent}</td><td class="r">${d.sai}</td><td class="r">${d.pern}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Este mês ainda não começou.</p>'}</div>
-  <div class="box"><div class="lhead"><h3 style="margin:0">Registros</h3><input id="mBusca" placeholder="Buscar placa" aria-label="Buscar placa nos registros"></div><div id="mList"></div></div>`;
-  const draw=()=>{const q=normPlate($('#mBusca').value),l=list.filter(t=>!q||String(t.placa).includes(q));
-    $('#mList').innerHTML=l.length?`<table class="stack"><thead><tr><th>Placa</th><th>Entrada</th><th>Saída</th><th class="r">Diárias</th><th>Lavação</th><th class="r">Total</th><th>Pagamento</th><th>Atendente</th></tr></thead><tbody>${l.map(t=>`<tr class="click" data-k="${esc(t._m+'/'+t._id)}"><td><strong>${esc(showPlate(t.placa))}</strong></td><td>${fmtDT(t.entrada)}</td><td>${t.status==='saiu'?fmtDT(t.saida):'<em class="tag y">no pátio</em>'}</td><td class="r">${t.status==='saiu'?esc(t.diarias):''}</td><td>${esc(t.lavagem?.nome||'')}</td><td class="r">${t.status==='saiu'?brl(t.total):''}</td><td>${esc(t.pagamento||'')}</td><td>${esc(t.saidaNome||t.entradaNome||'')}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Nenhum registro.</p>'};
+  <div class="box"><div class="lhead"><h3 style="margin:0">Registros</h3><input id="mBusca" placeholder="Buscar placa ou veículo" aria-label="Buscar nos registros"></div><div id="mList"></div></div>`;
+  const draw=()=>{const q=$('#mBusca').value.trim(),l=list.filter(t=>casa(t,q));
+    $('#mList').innerHTML=l.length?`<table class="stack"><thead><tr><th>Veículo</th><th>Entrada</th><th>Saída</th><th class="r">Diárias</th><th>Lavação</th><th class="r">Total</th><th>Pagamento</th><th>Atendente</th></tr></thead><tbody>${l.map(t=>`<tr class="click" data-k="${esc(t._m+'/'+t._id)}"><td><strong>${esc(ident(t))}</strong>${t.mensalista?' <em class="tag y">Mensal</em>':''}</td><td>${fmtDT(t.entrada)}</td><td>${t.status==='saiu'?fmtDT(t.saida):'<em class="tag y">no pátio</em>'}</td><td class="r">${t.status==='saiu'?esc(t.diarias):''}</td><td>${esc(t.lavagem?.nome||'')}</td><td class="r">${t.status==='saiu'?brl(t.total):''}</td><td>${esc(t.pagamento||'')}</td><td>${esc(t.saidaNome||t.entradaNome||'')}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Nenhum registro.</p>'};
   draw();$('#mBusca').oninput=draw;
   $('#mList').onclick=e=>{const r=e.target.closest('[data-k]');if(r)openDetalhe(r.dataset.k)};
 }
@@ -658,20 +751,20 @@ function openDetalhe(key){
   const t=S.rep.tickets.find(x=>x._m+'/'+x._id===key);if(!t)return;
   if(t.status==='patio'&&S.patio[key])return openSaida(key);
   const m=isMaster();
-  openModal(`<div class="mhead"><div class="plate"><b>BRASIL</b><span>${esc(showPlate(t.placa))}</span></div><strong>${esc([t.modelo,t.cor].filter(Boolean).join(' · ')||'Veículo')}</strong></div>
+  openModal(`<div class="mhead">${plateHtml(t)}<strong>${esc(descV(t))}${t.mensalista?' · mensalista '+esc(t.mensalista.nome):''}</strong></div>
   <table><tbody><tr><td>Entrada</td><td class="r">${fmtDT(t.entrada)} · ${esc(t.entradaNome||'')}</td></tr><tr><td>Saída</td><td class="r">${t.saida?fmtDT(t.saida)+' · '+esc(t.saidaNome||''):'—'}</td></tr><tr><td>Permanência</td><td class="r">${t.saida?dur(t.saida-t.entrada):'—'}</td></tr><tr><td>Diárias</td><td class="r">${esc(t.diarias??'—')} × ${brl(t.valorDiaria)}</td></tr><tr><td>Lavação</td><td class="r">${t.lavagem?esc(t.lavagem.nome)+' · '+brl(t.valorLavagem):'—'}</td></tr><tr><td>Pagamento</td><td class="r">${esc(t.pagamento||'—')}</td></tr><tr><td><strong>Total</strong></td><td class="r"><strong>${brl(t.total)}</strong></td></tr></tbody></table>
   <div class="acts">${m?'<button class="btn danger" data-a="del">Excluir</button><button class="btn" data-a="re">Voltar ao pátio</button>':''}<button class="btn primary" data-a="x">Fechar</button></div>`);
   $('#sheet').onclick=async e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;if(a==='x')return closeModal();const ref=col(t._m).doc(t._id);
     if(a==='re')return busy(e.target,async()=>{await ref.update({status:'patio',saida:null,total:null,diarias:null,valorDiarias:null,valorLavagem:null,pagamento:null});closeModal();toast('Carro voltou para o pátio');loadMonth()});
-    if(a==='del'&&await ask(`Excluir o registro da placa ${showPlate(t.placa)}? Não dá para desfazer.`,'Excluir'))busy(null,async()=>{await ref.delete();toast('Registro excluído');loadMonth()})};
+    if(a==='del'&&await ask(`Excluir o registro de ${ident(t)}? Não dá para desfazer.`,'Excluir'))busy(null,async()=>{await ref.delete();toast('Registro excluído');loadMonth()})};
 }
 const rows=(g,tot)=>{const e=Object.entries(g).sort((a,b)=>b[1].v-a[1].v),mx=Math.max(1,...e.map(x=>x[1].v));return e.length?`<table><tbody>${e.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r mute">${v.n}×</td><td style="width:35%"><span class="bar" style="width:${v.v/mx*100}%"></span></td><td class="r"><strong>${brl(v.v)}</strong></td></tr>`).join('')}</tbody></table>`:'<p class="mute small">Sem movimento.</p>'};
 function renderFech(s){
   $('#fTitle').textContent='Fechamento de '+mName(s.k);
   const mx=Math.max(1,...s.days.map(d=>d.rec)),estAb=s.abertos.reduce((a,t)=>a+(t.soLavacao?0:calcDiarias(t.entrada,Date.now())*num(S.cfg.diaria))+num(t.lavagem?.valor),0);
-  $('#fechBody').innerHTML=`<div class="kpis"><div class="kpi main${s.res<0?' neg':''}"><span>Resultado do mês</span><strong>${brl(s.res)}</strong></div><div class="kpi"><span>Receita total</span><strong>${brl(s.rec)}</strong><span class="small mute">${pl(s.saidas.length,'saída','saídas')}</span></div><div class="kpi"><span>Diárias</span><strong>${brl(s.recD)}</strong><span class="small mute">${pl(s.qDias,'diária cobrada','diárias cobradas')}</span></div><div class="kpi"><span>Lavações</span><strong>${brl(s.recL)}</strong><span class="small mute">${pl(s.qLav,'lavação','lavações')}</span></div><div class="kpi"><span>Despesas</span><strong>${brl(s.totD)}</strong><span class="small mute">${pl(S.rep.desp.length,'lançamento','lançamentos')}</span></div></div>
+  $('#fechBody').innerHTML=`<div class="kpis"><div class="kpi main${s.res<0?' neg':''}"><span>Resultado do mês</span><strong>${brl(s.res)}</strong></div><div class="kpi"><span>Receita total</span><strong>${brl(s.rec)}</strong><span class="small mute">${pl(s.saidas.length,'saída','saídas')}${s.qMens?' + '+pl(s.qMens,'mensalidade','mensalidades'):''}</span></div><div class="kpi"><span>Diárias</span><strong>${brl(s.recD)}</strong><span class="small mute">${pl(s.qDias,'diária cobrada','diárias cobradas')}</span></div><div class="kpi"><span>Lavações</span><strong>${brl(s.recL)}</strong><span class="small mute">${pl(s.qLav,'lavação','lavações')}</span></div><div class="kpi"><span>Mensalidades</span><strong>${brl(s.recM)}</strong><span class="small mute">${pl(s.qMens,'recebimento','recebimentos')}</span></div><div class="kpi"><span>Despesas</span><strong>${brl(s.totD)}</strong><span class="small mute">${pl(S.rep.desp.length,'lançamento','lançamentos')}</span></div></div>
   ${s.abertos.length?`<p class="notice">${s.abertos.length} carro${s.abertos.length>1?'s':''} ainda no pátio (cerca de ${brl(estAb)} a receber até agora). Esse valor entra no mês em que o carro sair.</p>`:''}
-  <div class="cols"><div class="box"><h3>Por forma de pagamento</h3>${rows(s.pag)}</div><div class="box"><h3>Por tipo de lavação</h3>${rows(s.lav)}</div><div class="box"><h3>Por atendente (saídas)</h3>${rows(s.func)}</div>
+  <div class="cols"><div class="box"><h3>Por forma de pagamento</h3>${rows(s.pag)}</div><div class="box"><h3>Por tipo de lavação</h3>${rows(s.lav)}</div><div class="box"><h3>Por atendente</h3>${rows(s.func)}</div>
   <div class="box"><h3>Despesas do mês</h3><div id="dList">${S.rep.desp.length?`<table><tbody>${S.rep.desp.slice().sort((a,b)=>a.data-b.data).map(d=>`<tr><td>${pad(new Date(d.data).getDate())}/${pad(new Date(d.data).getMonth()+1)}</td><td>${esc(d.desc)}</td><td class="r">${brl(d.valor)}</td><td class="r"><button class="btn sm ghost danger" data-del="${esc(d._id)}" aria-label="Excluir despesa">Excluir</button></td></tr>`).join('')}</tbody></table>`:'<p class="mute small">Nenhuma despesa lançada.</p>'}</div>
   <form id="fDesp" class="stackf" style="margin-top:12px"><label>Descrição<input id="dDesc" required placeholder="Ex.: aluguel, água, produtos de lavação"></label><div class="row2"><label>Valor (R$)<input id="dVal" type="number" step="0.01" min="0" required inputmode="decimal"></label><label>Data<input id="dData" type="date" required></label></div><button class="btn">Lançar despesa</button></form></div></div>
   <div class="box"><h3>Receita por dia</h3>${s.days.length?`<div class="scroll"><table><tbody>${s.days.slice().reverse().map(d=>`<tr><td>${DOW[d.d.getDay()]} ${pad(d.d.getDate())}</td><td style="width:55%"><span class="bar" style="width:${d.rec/mx*100}%"></span></td><td class="r"><strong>${brl(d.rec)}</strong></td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Sem dias neste mês ainda.</p>'}</div>`;
@@ -680,7 +773,7 @@ function renderFech(s){
     busy(e.submitter,async()=>{const doc={desc:$('#dDesc').value.trim(),valor:num($('#dVal').value),data,por:S.me.nome};const r=await S.db.collection(`meses/${s.k}/despesas`).add(doc);S.rep.desp.push({...doc,_id:r.id});renderRep();toast('Despesa lançada')})};
   $('#dList').onclick=async e=>{const b=e.target.closest('[data-del]');if(!b)return;if(!await ask('Excluir esta despesa?','Excluir'))return;busy(null,async()=>{await S.db.doc(`meses/${s.k}/despesas/${b.dataset.del}`).delete();S.rep.desp=S.rep.desp.filter(d=>d._id!==b.dataset.del);renderRep()})};
 }
-$('#bCopy').onclick=async()=>{if(!S.rep)return;const s=stats(),L=[`Fechamento ${mName(s.k)} — ${S.cfg.nome}`,`Saídas: ${s.saidas.length}`,`Diárias: ${s.qDias} = ${brl(s.recD)}`,`Lavações: ${s.qLav} = ${brl(s.recL)}`,`Receita total: ${brl(s.rec)}`,`Despesas: ${brl(s.totD)}`,`Resultado: ${brl(s.res)}`,'',...Object.entries(s.pag).map(([k,v])=>`${k}: ${brl(v.v)}`)].join('\n');
+$('#bCopy').onclick=async()=>{if(!S.rep)return;const s=stats(),L=[`Fechamento ${mName(s.k)} — ${S.cfg.nome}`,`Saídas: ${s.saidas.length}`,`Diárias: ${s.qDias} = ${brl(s.recD)}`,`Lavações: ${s.qLav} = ${brl(s.recL)}`,`Mensalidades: ${s.qMens} = ${brl(s.recM)}`,`Receita total: ${brl(s.rec)}`,`Despesas: ${brl(s.totD)}`,`Resultado: ${brl(s.res)}`,'',...Object.entries(s.pag).map(([k,v])=>`${k}: ${brl(v.v)}`)].join('\n');
   try{await navigator.clipboard.writeText(L);toast('Resumo copiado')}catch(e){openModal(`<h3>Resumo do mês</h3><textarea style="width:100%;min-height:220px;font:15px Barlow" readonly>${esc(L)}</textarea><div class="acts"><button class="btn primary">Fechar</button></div>`);$('#sheet').onclick=e=>{if(e.target.matches('button'))closeModal()}}};
 
 /* ---------- ajustes ---------- */
@@ -723,6 +816,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden
   db.doc('config/geral').onSnapshot(s=>{if(s.exists)Object.assign(S.cfg,s.data());S.cfgLoaded=true;$('#bName').textContent=S.cfg.nome||'Estacionamento';if(S.me&&S.usersLoaded){renderHero();if(S.tab==='aj')renderAj()}},()=>{});
   db.collection('usuarios').onSnapshot(q=>{clearTimeout(timer);S.users=q.docs.map(d=>({id:d.id,...d.data()}));S.usersLoaded=true;route()},e=>{clearTimeout(timer);$('#loadMsg').textContent='Não foi possível ler os usuários. '+errTxt(e)});
   db.collection('lavagens').onSnapshot(q=>{S.lav=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>num(a.valor)-num(b.valor));renderLavSelect();if(S.tab==='lav')renderLav()},()=>{});
+  db.collection('mensalistas').onSnapshot(q=>{S.mens=q.docs.map(d=>({id:d.id,...d.data()}));renderMensSelect();if(S.tab==='mens')renderMens()},e=>toast(errTxt(e),true));
+  subMensPag();
   subTickets();
   renderLavSelect();
 })();

@@ -14,7 +14,9 @@ Arquivos:
 
 Cada pessoa tem o próprio login (usuário e senha do Supabase Auth). Funcionários entram só com o usuário (ex.: `gustavo`), que vira `gustavo@estacionamento.ajudaimob.com.br` por trás, sem precisar de e-mail de verdade. O **master** (André) cadastra funcionários, troca senhas e desativa em **Ajustes**. Só o master altera ajustes, usuários e tabela de lavação (garantido pelas regras do banco).
 
-Arquivos extras: `public/estacionamento/api/usuarios.mjs` (cadastro de logins, precisa de `SUPABASE_SECRET_KEY` na Vercel) e `ESTACIONAMENTO_SUPABASE_2_LOGINS.sql`.
+Os logins são criados por funções no banco (`ESTACIONAMENTO_SUPABASE_2_LOGINS.sql` e `ESTACIONAMENTO_SUPABASE_3_FUNCIONARIOS.sql`), sem chave secreta na Vercel.
+
+**Mensalistas:** aba Mensal. Qualquer atendente cadastra, recebe e altera o valor. Os recebimentos ficam em `meses/<mês>/mensalidades` e entram no fechamento do mês de referência. Na entrada do pátio, o cliente pode ser marcado como mensalista (não cobra diária). A placa é opcional: sem placa, basta descrever o veículo.
 
 ## Configuração (uma vez só)
 
