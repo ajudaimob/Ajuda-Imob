@@ -504,14 +504,14 @@ function pagamentosDe(t){const r=[];
   return r}
 const pagoTotal=t=>pagamentosDe(t).reduce((a,x)=>a+num(x.total),0);
 /* ---------- preços por data ---------- */
-const PRECOS_PADRAO={padrao:[{nome:'Diária',tipo:'diaria',valor:50},{nome:'Hora',tipo:'hora',valor:30}],
-  especiais:[{data:'2026-12-31',opcoes:[{nome:'Meia diária (até 18:00)',tipo:'ate',ate:'18:00',valor:80},{nome:'Diária Réveillon',tipo:'diaria',valor:150}]}]};
+const PRECOS_PADRAO={padrao:[{nome:'Diária',tipo:'diaria',valor:50},{nome:'Hora',tipo:'hora',valor:30},{nome:'Diária moto',tipo:'diaria',valor:25}],
+  especiais:[{data:'2026-12-31',opcoes:[{nome:'Meia diária (até 18:00)',tipo:'ate',ate:'18:00',valor:80},{nome:'Diária Réveillon',tipo:'diaria',valor:150},{nome:'Moto Réveillon',tipo:'diaria',valor:75}]}]};
 const precos=()=>S.precos&&Array.isArray(S.precos.padrao)&&S.precos.padrao.length?S.precos:PRECOS_PADRAO;
 const dataKey=ms=>{const d=new Date(ms);return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const ateMs=(ms,hhmm)=>{const d=new Date(ms),[h,m]=String(hhmm||'18:00').split(':').map(Number);return new Date(d.getFullYear(),d.getMonth(),d.getDate(),h||0,m||0).getTime()};
 const especialEm=ms=>(precos().especiais||[]).find(x=>x.data===dataKey(ms));
 function tarifasEm(ms){const e=especialEm(ms),ops=((e?e.opcoes:precos().padrao)||[]).filter(o=>o.tipo!=='ate'||ateMs(ms,o.ate)>ms);return{ops,esp:e||null}}
-const tarifaDiariaEm=ms=>{const e=especialEm(ms),ops=(e?e.opcoes:precos().padrao)||[];return ops.find(o=>o.tipo==='diaria')||precos().padrao.find(o=>o.tipo==='diaria')||{nome:'Diária',tipo:'diaria',valor:50}};
+const tarifaDiariaEm=ms=>{const e=especialEm(ms),ops=(e?e.opcoes:precos().padrao)||[];return ops.find(o=>o.tipo==='diaria'&&!/moto/i.test(o.nome))||ops.find(o=>o.tipo==='diaria')||precos().padrao.find(o=>o.tipo==='diaria')||{nome:'Diária',tipo:'diaria',valor:50}};
 const uni=o=>o&&o.tipo==='hora'?['hora','horas']:o&&o.tipo==='ate'?['período','períodos']:['diária','diárias'];
 function pagoAteDe(o,ini,q){if(!q||!o)return null;if(o.tipo==='hora')return ini+q*3600000;if(o.tipo==='ate')return ateMs(ini,o.ate)+(q-1)*DIA;return ini+q*DIA}
 function excedente(t,sai){
