@@ -20,7 +20,7 @@ Os logins são criados por funções no banco (`ESTACIONAMENTO_SUPABASE_2_LOGINS
 
 **Tabela de preços (Ajustes):** preço normal (Diária R$ 50 a cada 24h com tolerância; Hora R$ 30 sem tolerância; Diária moto R$ 25) e datas especiais (31/12/2026: Meia diária até 18:00 R$ 80; Diária Réveillon R$ 150; Moto Réveillon R$ 75). A entrada mostra só as tarifas do dia; valores editáveis por todos na cobrança. Excedente na saída: por hora, por diária ou, no 'até horário', pela diária do dia. Fica em `config/precos`.
 
-**Financeiro (master):** divisão semanal, semana de sábado a sexta, acerto na sexta. Estacionamento (diárias + mensalidades): André 50%, Arthur 25%, Gustavo 25%. Lavação e polimento: André 10% (repasse sobre o faturamento), Arthur 45%, Gustavo 45%. Regras editáveis (`config/divisao`); semanas pagas ficam em `acertos/<data do sábado>`. Funcionários podem alterar a tabela de lavação/polimento e o valor na hora de cobrar (`ESTACIONAMENTO_SUPABASE_4_PERMISSOES.sql`).
+**Financeiro (master):** divisão semanal, semana de sábado a sexta. Duas partes: André e "Gustavo e Arthur". Estacionamento (avulso + mensalidades) 50/50; lavação e polimento 10% André (repasse sobre o faturamento) / 90% Gustavo e Arthur. Toda sexta Gustavo e Arthur pagam a parte do André pelo Pix (chave CPF 005.010.289-35). Abas por pessoa e dia a dia; regras e chave Pix editáveis (`config/divisao`); pagamentos registrados em `acertos/<data do sábado>`.
 
 **Mensalistas:** aba Mensal. Qualquer atendente cadastra, recebe e altera o valor. Os recebimentos ficam em `meses/<mês>/mensalidades` e entram no fechamento do mês de referência. Na entrada do pátio, o cliente pode ser marcado como mensalista (não cobra diária). A placa é opcional: sem placa, basta descrever o veículo.
 

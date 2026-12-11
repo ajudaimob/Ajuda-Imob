@@ -66,6 +66,9 @@ input[type=checkbox],input[type=radio]{width:auto;min-height:0;display:inline;ma
 .prow .pa[disabled]{opacity:.35}.pesp{border:1.5px dashed var(--line);border-radius:10px;padding:10px;margin-top:10px}
 @media(max-width:600px){.prow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:8px 0;border-bottom:1px solid var(--line)}.prow .pn{grid-column:1/-1}.prow [data-x]{justify-self:end;width:auto}}
 .wk{cursor:pointer}.wk.sel td{background:var(--card);font-weight:600}.wk.sel td:first-child{box-shadow:inset 4px 0 0 var(--yel)}
+.ftabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 12px}.ftabs button{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:24px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}.ftabs button.on{background:var(--asph);color:#fff;border-color:var(--asph)}
+.fbig{font:700 clamp(40px,8vw,56px)/1 'Barlow Condensed',sans-serif;margin:4px 0 10px}
+.pixbox{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--yel);color:var(--yink);border-radius:12px;padding:12px 14px;margin-top:12px}.pixbox strong{font:700 26px 'Barlow Condensed',sans-serif;letter-spacing:.03em}
 .div3{display:grid;grid-template-columns:minmax(0,1fr) 90px 90px;gap:8px;align-items:end}.div3 input{margin:0}
 .cobra{border:2px solid var(--line);border-radius:12px;padding:12px}.cobra>*+*{margin-top:10px}.cobra .total strong{font-size:32px}
 .tag.r{background:var(--red);color:#fff;border-color:var(--red)}.tag.g{background:#1f7a46;color:#fff;border-color:#1f7a46}
@@ -245,7 +248,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 
 <section id="v-fin" class="band" hidden><div class="wrap">
   <h2>Financeiro · divisão semanal</h2>
-  <p class="mute small" style="margin-top:-6px">Semana de sábado a sexta. O acerto é pago na sexta. Valores sobre o que foi recebido (sem descontar despesas).</p>
+  <p class="mute small" style="margin-top:-6px">Semana de sábado a sexta. Toda sexta, Gustavo e Arthur pagam a parte do André pelo Pix. Valores sobre o que foi recebido (sem descontar despesas).</p>
   <div class="ctrl"><label>Mês<input type="month" id="finMes"></label><button class="btn" type="button" id="finRef">Atualizar</button><button class="btn" type="button" id="finCopy">Copiar resumo da semana</button></div>
   <div id="finBody"><p class="mute">Carregando…</p></div>
 </div></section>
@@ -487,7 +490,7 @@ const pl=(n,a,b)=>n+' '+(n===1?a:b);
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 
-const S={fin:{mes:mkey(new Date()),dados:null,sel:null},div:null,acertos:{},mens:[],mensPag:[],mensMes:mkey(new Date()),mensUnsub:null,db:null,user:null,canEdit:null,cfg:{nome:'Estacionamento',diaria:25,tolerancia:15,vagas:0},cfgLoaded:false,users:[],usersLoaded:false,lav:[],patio:{},today:{ent:[],sai:{}},me:null,tab:'patio',rep:null,repMonth:mkey(new Date()),subs:[],day:dayStart(new Date()),pick:null};
+const S={fin:{mes:mkey(new Date()),dados:null,sel:null,aba:0},div:null,acertos:{},mens:[],mensPag:[],mensMes:mkey(new Date()),mensUnsub:null,db:null,user:null,canEdit:null,cfg:{nome:'Estacionamento',diaria:25,tolerancia:15,vagas:0},cfgLoaded:false,users:[],usersLoaded:false,lav:[],patio:{},today:{ent:[],sai:{}},me:null,tab:'patio',rep:null,repMonth:mkey(new Date()),subs:[],day:dayStart(new Date()),pick:null};
 const isMaster=()=>S.me?.papel==='master';
 const plateHtml=t=>t&&t.placa?`<div class="plate"><b>BRASIL</b><span>${esc(showPlate(t.placa))}</span></div>`:'<div class="plate np"><b>BRASIL</b><span>SEM PLACA</span></div>';
 const ident=t=>t.placa?showPlate(t.placa):(t.modelo||'veículo sem placa');
@@ -862,8 +865,8 @@ function verPag(m){const pg=(S.mensPag||[]).filter(x=>x.mensalistaId===m.id);
 }
 
 /* ---------- financeiro (divisão semanal) ---------- */
-const DIV_PADRAO={pessoas:['André','Arthur','Gustavo'],estac:[50,25,25],lav:[10,45,45]};
-const divAtual=()=>{const d=S.div;return d&&Array.isArray(d.pessoas)&&d.pessoas.length===3?d:DIV_PADRAO};
+const DIV_PADRAO={pessoas:['André','Gustavo e Arthur'],estac:[50,50],lav:[10,90],pix:'005.010.289-35',pixTipo:'CPF'};
+const divAtual=()=>{const d=S.div;return d&&Array.isArray(d.pessoas)&&d.pessoas.length>=2?{...DIV_PADRAO,...d}:DIV_PADRAO};
 const addDias=(ms,n)=>{const d=new Date(ms);d.setDate(d.getDate()+n);return d.getTime()};
 const semIni=ms=>{const d=new Date(ms);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+1)%7));return d.getTime()};
 const semKey=ws=>{const d=new Date(ws);return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
@@ -895,38 +898,47 @@ function calcSemana(ws){const we=addDias(ws,7),D=S.fin.dados,P=D.pays.filter(x=>
   const dv=divAtual(),partes=dv.pessoas.map((n,i)=>({nome:n,estac:cents(estac*num(dv.estac[i])/100),lav:cents(lav*num(dv.lav[i])/100)}));partes.forEach(x=>x.total=cents(x.estac+x.lav));
   const dias=[];for(let i=0;i<7;i++){const a=addDias(ws,i),b=addDias(ws,i+1);dias.push({d:new Date(a),estac:P.filter(x=>x.data>=a&&x.data<b).reduce((s,x)=>s+num(x.valorDiarias),0)+M.filter(x=>x.data>=a&&x.data<b).reduce((s,x)=>s+num(x.valor),0),lav:P.filter(x=>x.data>=a&&x.data<b).reduce((s,x)=>s+num(x.valorLavagem),0)})}
   const ac=S.acertos[semKey(ws)],sex=addDias(ws,6),hoje=Date.now();
-  const status=ac&&ac.pago?{c:'ok',t:`Paga em ${dm(ac.data)} por ${ac.por||''}`}:hoje<we&&hoje>=ws?{c:'ab',t:`Em andamento · paga sexta ${dm(sex)}`}:hoje<ws?{c:'ab',t:'Ainda não começou'}:{c:'ve',t:`A pagar (sexta ${dm(sex)})`};
+  const status=ac&&ac.pago?{c:'ok',t:`Pago ao André em ${dm(ac.data)}`}:hoje<we&&hoje>=ws?{c:'ab',t:`Em andamento · pagar sexta ${dm(sex)}`}:hoje<ws?{c:'ab',t:'Ainda não começou'}:{c:'ve',t:`Pagar ao André (sexta ${dm(sex)})`};
   return{ws,we,sex,diar,mens,estac,lav,total:estac+lav,partes,dias,status,qP:P.length,qM:M.length}}
 function renderFin(){
   const D=S.fin.dados;if(!D)return;const dv=divAtual(),W=D.ws.map(calcSemana),sel=W.find(w=>w.ws===S.fin.sel)||W[W.length-1];
   const tE=W.reduce((a,w)=>a+w.estac,0),tL=W.reduce((a,w)=>a+w.lav,0);
   const pct=(arr,i)=>`${String(num(arr[i])).replace('.',',')}%`;
   $('#finBody').innerHTML=`<div class="kpis"><div class="kpi"><span>Estacionamento no mês</span><strong>${brl(tE)}</strong><span class="small mute">diárias + mensalidades</span></div><div class="kpi"><span>Lavação e polimento no mês</span><strong>${brl(tL)}</strong></div><div class="kpi"><span>Total recebido</span><strong>${brl(tE+tL)}</strong><span class="small mute">semanas que fecham em ${esc(mName(D.mes).split(' de ')[0])}</span></div></div>
-  <div class="box"><h3>Semanas</h3><div class="scroll"><table><thead><tr><th>Semana</th><th class="r">Estacionamento</th><th class="r">Lavação/polimento</th><th>Situação</th></tr></thead><tbody>${W.map(w=>`<tr class="wk${w.ws===sel.ws?' sel':''}" data-ws="${w.ws}"><td>sáb ${dm(w.ws)} a sex ${dm(w.sex)}</td><td class="r">${brl(w.estac)}</td><td class="r">${brl(w.lav)}</td><td><em class="st ${w.status.c}">${esc(w.status.t)}</em></td></tr>`).join('')}</tbody></table></div></div>
+  <div class="box"><h3>Semanas</h3><div class="scroll"><table class="stack"><thead><tr><th>Semana</th><th class="r">Estacionamento</th><th class="r">Lavação/polimento</th><th>Situação</th></tr></thead><tbody>${W.map(w=>`<tr class="wk${w.ws===sel.ws?' sel':''}" data-ws="${w.ws}"><td>sáb ${dm(w.ws)} a sex ${dm(w.sex)}</td><td class="r">${brl(w.estac)}</td><td class="r">${brl(w.lav)}</td><td><em class="st ${w.status.c}">${esc(w.status.t)}</em></td></tr>`).join('')}</tbody></table></div></div>
   <div class="box"><div class="lhead"><h3 style="margin:0">Acerto da semana: sáb ${dm(sel.ws)} a sex ${dm(sel.sex)}</h3><em class="st ${sel.status.c}">${esc(sel.status.t)}</em></div>
-  <div class="kpis"><div class="kpi"><span>Estacionamento</span><strong>${brl(sel.estac)}</strong><span class="small mute">avulso ${brl(sel.diar)} + mensalidades ${brl(sel.mens)}</span></div><div class="kpi"><span>Lavação e polimento</span><strong>${brl(sel.lav)}</strong></div><div class="kpi main"><span>Total da semana</span><strong>${brl(sel.total)}</strong></div></div>
-  <table><thead><tr><th>Pessoa</th><th class="r">Estacionamento</th><th class="r">Lavação</th><th class="r">Total a receber</th></tr></thead><tbody>${sel.partes.map((x,i)=>`<tr><td><strong>${esc(x.nome)}</strong></td><td class="r">${brl(x.estac)} <span class="mute small">(${pct(dv.estac,i)})</span></td><td class="r">${brl(x.lav)} <span class="mute small">(${pct(dv.lav,i)})</span></td><td class="r"><strong>${brl(x.total)}</strong></td></tr>`).join('')}</tbody></table>
-  <p class="small mute">Estacionamento: ${dv.pessoas.map((n,i)=>esc(n)+' '+pct(dv.estac,i)).join(', ')}. Lavação e polimento: ${dv.pessoas.map((n,i)=>esc(n)+' '+pct(dv.lav,i)).join(', ')}${num(dv.lav[0])>0?` (os ${pct(dv.lav,0)} de ${esc(dv.pessoas[0])} são o repasse sobre o faturamento das lavações)`:''}.</p>
-  <div class="acts" style="justify-content:flex-start">${S.acertos[semKey(sel.ws)]?.pago?'<button class="btn" data-a="desf">Desfazer pagamento</button>':`<button class="btn primary" data-a="pagar">Marcar semana como paga</button>`}</div>
-  <h3 style="margin-top:20px">Dia a dia</h3><div class="scroll"><table><thead><tr><th>Dia</th><th class="r">Estacionamento</th><th class="r">Lavação</th></tr></thead><tbody>${sel.dias.map(d=>`<tr><td>${DOW[d.d.getDay()]} ${pad(d.d.getDate())}/${pad(d.d.getMonth()+1)}</td><td class="r">${brl(d.estac)}</td><td class="r">${brl(d.lav)}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="kpis" style="margin-top:12px"><div class="kpi"><span>Estacionamento</span><strong>${brl(sel.estac)}</strong><span class="small mute">avulso ${brl(sel.diar)} + mensalidades ${brl(sel.mens)}</span></div><div class="kpi"><span>Lavação e polimento</span><strong>${brl(sel.lav)}</strong></div><div class="kpi main"><span>Total da semana</span><strong>${brl(sel.total)}</strong></div></div>
+  <div class="ftabs" role="tablist">${sel.partes.map((x,i)=>`<button type="button" role="tab" data-aba="${i}" class="${S.fin.aba===i?'on':''}">${esc(x.nome)} · ${brl(x.total)}</button>`).join('')}<button type="button" role="tab" data-aba="dia" class="${S.fin.aba==='dia'?'on':''}">Dia a dia</button></div>
+  ${S.fin.aba==='dia'?`<div class="scroll"><table><thead><tr><th>Dia</th><th class="r">Estacionamento</th><th class="r">Lavação/polimento</th>${sel.partes.map(x=>`<th class="r">${esc(x.nome)}</th>`).join('')}</tr></thead><tbody>${sel.dias.map(d=>`<tr><td>${DOW[d.d.getDay()]} ${pad(d.d.getDate())}/${pad(d.d.getMonth()+1)}</td><td class="r">${brl(d.estac)}</td><td class="r">${brl(d.lav)}</td>${sel.partes.map((x,i)=>`<td class="r">${brl(d.estac*num(dv.estac[i])/100+d.lav*num(dv.lav[i])/100)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+  :(()=>{const i=Math.min(Number(S.fin.aba)||0,sel.partes.length-1),x=sel.partes[i],andre=sel.partes[0],ehAndre=i===0;
+    return`<div class="kpi" style="background:var(--card)"><span>${ehAndre?`${esc(x.nome)} recebe nesta semana`:`Fica com ${esc(x.nome)}`}</span><div class="fbig">${brl(x.total)}</div>
+    <table><tbody><tr><td>Estacionamento (${pct(dv.estac,i)} de ${brl(sel.estac)})</td><td class="r"><strong>${brl(x.estac)}</strong></td></tr><tr><td>Lavação e polimento (${pct(dv.lav,i)} de ${brl(sel.lav)})${ehAndre?' · repasse sobre o faturamento':''}</td><td class="r"><strong>${brl(x.lav)}</strong></td></tr></tbody></table>
+    ${ehAndre?`<p class="small" style="margin:12px 0 0">Pago toda sexta-feira por ${esc(sel.partes.slice(1).map(y=>y.nome).join(', '))} via Pix.</p>`:`<p class="small" style="margin:12px 0 0">Pagar ao ${esc(andre.nome)} na sexta ${dm(sel.sex)}: <strong>${brl(andre.total)}</strong> (estacionamento ${brl(andre.estac)} + repasse das lavações ${brl(andre.lav)}).</p>`}
+    <div class="pixbox"><div><span class="small">Pix do ${esc(andre.nome)} (${esc(dv.pixTipo||'chave')}) · valor ${brl(andre.total)}</span><br><strong>${esc(dv.pix||'')}</strong></div><div class="acts"><button type="button" class="btn sm" data-a="pix">Copiar chave</button><button type="button" class="btn sm" data-a="msg">Copiar mensagem</button></div></div></div>`})()}
+  <div class="acts" style="justify-content:flex-start;margin-top:12px">${S.acertos[semKey(sel.ws)]?.pago?'<button class="btn" data-a="desf">Desfazer pagamento</button>':`<button class="btn primary" data-a="pagar">Marcar pagamento ao André como feito</button>`}</div></div>
   <details class="box"><summary style="cursor:pointer;min-height:44px;font-weight:600">Regras da divisão</summary>
   <form id="fDiv" class="stackf" style="margin-top:10px"><div class="div3"><span class="small mute">Pessoa</span><span class="small mute">Estac. %</span><span class="small mute">Lavação %</span></div>
   ${dv.pessoas.map((n,i)=>`<div class="div3"><input class="dvN" value="${esc(n)}" aria-label="Pessoa ${i+1}" required><input class="dvE" type="number" step="0.5" min="0" max="100" value="${esc(num(dv.estac[i]))}" aria-label="Estacionamento %"><input class="dvL" type="number" step="0.5" min="0" max="100" value="${esc(num(dv.lav[i]))}" aria-label="Lavação %"></div>`).join('')}
-  <p class="small mute" style="margin:0">Cada coluna precisa somar 100%.</p><button class="btn">Salvar regras</button></form></details>`;
+  <label>Chave Pix de quem recebe na sexta (${esc(dv.pessoas[0])})<input id="dvPix" value="${esc(dv.pix||'')}"></label>
+  <p class="small mute" style="margin:0">Cada coluna precisa somar 100%. A primeira pessoa é quem recebe o Pix na sexta.</p><button class="btn">Salvar regras</button></form></details>`;
 }
 $('#finMes').value=S.fin.mes;
 $('#finMes').onchange=e=>{if(!e.target.value)return;S.fin.mes=e.target.value;S.fin.sel=null;loadFin()};
 $('#finRef').onclick=loadFin;
+const msgPix=w=>{const dv=divAtual(),a=w.partes[0];return[`*Acerto da semana · ${S.cfg.nome||'Estacionamento'}*`,`Sábado ${dm(w.ws)} a sexta ${dm(w.sex)}`,'',`Estacionamento: ${brl(w.estac)} → ${a.nome} ${String(num(dv.estac[0])).replace('.',',')}% = ${brl(a.estac)}`,`Lavação e polimento: ${brl(w.lav)} → repasse ${String(num(dv.lav[0])).replace('.',',')}% = ${brl(a.lav)}`,'',`*Pix para ${a.nome}: ${brl(a.total)}*`,`Chave (${dv.pixTipo||'Pix'}): ${dv.pix||''}`,'',...w.partes.slice(1).map(x=>`Fica com ${x.nome}: ${brl(x.total)}`)].join('\n')};
+async function copiar(txt,ok){try{await navigator.clipboard.writeText(txt);toast(ok)}catch(e){openModal(`<h3>Copiar</h3><textarea style="width:100%;min-height:200px;font:15px Barlow" readonly>${esc(txt)}</textarea><div class="acts"><button class="btn primary">Fechar</button></div>`);$('#sheet').onclick=ev=>{if(ev.target.matches('button'))closeModal()}}}
 $('#finBody').onclick=async e=>{const r=e.target.closest('[data-ws]');if(r){S.fin.sel=Number(r.dataset.ws);renderFin();return}
+  const ab=e.target.closest('[data-aba]');if(ab){S.fin.aba=ab.dataset.aba==='dia'?'dia':Number(ab.dataset.aba);renderFin();return}
+  const ax=e.target.closest('[data-a]')?.dataset.a;if(ax==='pix'){copiar(divAtual().pix||'','Chave Pix copiada');return}if(ax==='msg'){copiar(msgPix(calcSemana(S.fin.sel)),'Mensagem copiada');return}
   const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;const w=calcSemana(S.fin.sel),key=semKey(w.ws);
-  if(a==='pagar'){if(!await ask(`Marcar como paga a semana de ${dm(w.ws)} a ${dm(w.sex)}? ${w.partes.map(x=>x.nome+' '+brl(x.total)).join(' · ')}`,'Marcar como paga'))return;
-    busy(null,async()=>{await S.db.doc('acertos/'+key).set({pago:true,data:Date.now(),por:S.me.nome,ws:w.ws,estac:w.estac,lav:w.lav,partes:w.partes});toast('Semana marcada como paga')})}
+  if(a==='pagar'){if(!await ask(`Confirmar que ${w.partes[0].nome} recebeu ${brl(w.partes[0].total)} pelo Pix referente à semana de ${dm(w.ws)} a ${dm(w.sex)}?`,'Confirmar pagamento'))return;
+    busy(null,async()=>{await S.db.doc('acertos/'+key).set({pago:true,data:Date.now(),por:S.me.nome,ws:w.ws,estac:w.estac,lav:w.lav,partes:w.partes});toast('Pagamento ao André registrado')})}
   if(a==='desf'&&await ask('Desfazer o pagamento desta semana?','Desfazer'))busy(null,async()=>{await S.db.doc('acertos/'+key).delete();toast('Pagamento desfeito')})};
 $('#finBody').addEventListener('submit',e=>{if(e.target.id!=='fDiv')return;e.preventDefault();
   const n=$$('#fDiv .dvN').map(i=>i.value.trim()),es=$$('#fDiv .dvE').map(i=>num(i.value)),ls=$$('#fDiv .dvL').map(i=>num(i.value));
   const sE=es.reduce((a,b)=>a+b,0),sL=ls.reduce((a,b)=>a+b,0);if(Math.abs(sE-100)>0.01||Math.abs(sL-100)>0.01)return toast(`As porcentagens precisam somar 100% (estacionamento ${sE}%, lavação ${sL}%)`,true);
-  busy(e.submitter,async()=>{await S.db.doc('config/divisao').set({pessoas:n,estac:es,lav:ls});toast('Regras salvas')})});
-$('#finCopy').onclick=async()=>{if(!S.fin.dados)return;const w=calcSemana(S.fin.sel);
+  busy(e.submitter,async()=>{await S.db.doc('config/divisao').set({pessoas:n,estac:es,lav:ls,pix:$('#dvPix').value.trim(),pixTipo:divAtual().pixTipo||'CPF'});toast('Regras salvas')})});
+$('#finCopy').onclick=async()=>{if(!S.fin.dados)return;const w=calcSemana(S.fin.sel);return copiar(msgPix(w),'Resumo copiado');
   const L=[`*${S.cfg.nome||'Estacionamento'} · acerto da semana*`,`Sábado ${dm(w.ws)} a sexta ${dm(w.sex)}`,'',`Estacionamento: ${brl(w.estac)} (avulso ${brl(w.diar)} + mensalidades ${brl(w.mens)})`,`Lavação e polimento: ${brl(w.lav)}`,`Total: ${brl(w.total)}`,'',...w.partes.map(x=>`${x.nome}: ${brl(x.total)} (estac. ${brl(x.estac)} + lavação ${brl(x.lav)})`),'',w.status.t].join('\n');
   try{await navigator.clipboard.writeText(L);toast('Resumo copiado')}catch(e){openModal(`<h3>Resumo da semana</h3><textarea style="width:100%;min-height:240px;font:15px Barlow" readonly>${esc(L)}</textarea><div class="acts"><button class="btn primary">Fechar</button></div>`);$('#sheet').onclick=ev=>{if(ev.target.matches('button'))closeModal()}}};
 
