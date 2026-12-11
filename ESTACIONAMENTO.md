@@ -18,6 +18,8 @@ Os logins são criados por funções no banco (`ESTACIONAMENTO_SUPABASE_2_LOGINS
 
 **Cobrança na entrada e recibo:** a entrada registra as diárias pagas (1 por padrão), a lavação e a forma de pagamento (`pgEntrada`) e abre o recibo em imagem/texto para enviar pelo WhatsApp (compartilhar imagem no celular, ou link wa.me com o texto para o número do cliente). A saída cobra só a diferença (`pgSaida`) e gera o recibo de saída. O fechamento soma os pagamentos pela data em que foram recebidos.
 
+**Financeiro (master):** divisão semanal, semana de sábado a sexta, acerto na sexta. Estacionamento (diárias + mensalidades): André 50%, Arthur 25%, Gustavo 25%. Lavação e polimento: André 10% (repasse sobre o faturamento), Arthur 45%, Gustavo 45%. Regras editáveis (`config/divisao`); semanas pagas ficam em `acertos/<data do sábado>`. Funcionários podem alterar a tabela de lavação/polimento e o valor na hora de cobrar (`ESTACIONAMENTO_SUPABASE_4_PERMISSOES.sql`).
+
 **Mensalistas:** aba Mensal. Qualquer atendente cadastra, recebe e altera o valor. Os recebimentos ficam em `meses/<mês>/mensalidades` e entram no fechamento do mês de referência. Na entrada do pátio, o cliente pode ser marcado como mensalista (não cobra diária). A placa é opcional: sem placa, basta descrever o veículo.
 
 ## Configuração (uma vez só)
