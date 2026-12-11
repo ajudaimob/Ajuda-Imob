@@ -62,6 +62,9 @@ input[type=checkbox],input[type=radio]{width:auto;min-height:0;display:inline;ma
 .st.ok{background:#1f7a46;color:#fff}.st.ab{background:var(--yel);color:var(--yink)}.st.ve{background:var(--red);color:#fff}
 .mcard{border-left-color:var(--line)}.mcard.ok{border-left-color:#1f7a46}.mcard.ve{border-left-color:var(--red)}
 .mbtns{display:flex;flex-direction:column;gap:6px}
+.prow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 92px 96px 44px;gap:6px;align-items:center;margin-top:6px}.prow input,.prow select{margin:0;min-height:42px;padding:6px 8px}
+.prow .pa[disabled]{opacity:.35}.pesp{border:1.5px dashed var(--line);border-radius:10px;padding:10px;margin-top:10px}
+@media(max-width:600px){.prow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:8px 0;border-bottom:1px solid var(--line)}.prow .pn{grid-column:1/-1}.prow [data-x]{justify-self:end;width:auto}}
 .wk{cursor:pointer}.wk.sel td{background:var(--card);font-weight:600}.wk.sel td:first-child{box-shadow:inset 4px 0 0 var(--yel)}
 .div3{display:grid;grid-template-columns:minmax(0,1fr) 90px 90px;gap:8px;align-items:end}.div3 input{margin:0}
 .cobra{border:2px solid var(--line);border-radius:12px;padding:12px}.cobra>*+*{margin-top:10px}.cobra .total strong{font-size:32px}
@@ -194,7 +197,9 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       <label class="chk"><input type="checkbox" id="eSoLav"> Somente lavação (não cobra diária)</label>
       <label>WhatsApp do cliente<input id="eTel" type="tel" inputmode="tel" autocomplete="off" placeholder="(48) 99999-9999 · opcional"></label>
       <div class="cobra">
-        <div class="row2"><label>Diárias pagas agora<input id="eDias" type="number" min="0" step="1" value="1" inputmode="numeric"></label><label>Valor da diária<input id="eVd" type="number" step="0.01" min="0" inputmode="decimal"></label></div>
+        <label>Tarifa<select id="eTar"></select></label>
+        <p class="small" id="eEsp" style="margin:0;font-weight:600" hidden></p>
+        <div class="row2"><label><span id="eQtdL">Quantidade</span><input id="eDias" type="number" min="0" step="1" value="1" inputmode="numeric"></label><label>Valor unitário (R$)<input id="eVd" type="number" step="0.01" min="0" inputmode="decimal"></label></div>
         <fieldset class="pay" style="margin:0"><legend>Pagamento</legend><label class="pill"><input type="radio" name="epg" value="Dinheiro" checked><span>Dinheiro</span></label><label class="pill"><input type="radio" name="epg" value="Pix"><span>Pix</span></label><label class="pill"><input type="radio" name="epg" value="Cartão"><span>Cartão</span></label></fieldset>
         <div class="total"><span>Cobrar agora</span><strong id="eTot">R$ 0,00</strong></div>
         <p class="small mute" id="eAte" style="margin:0"></p>
@@ -251,12 +256,12 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   <form id="fCfg" class="stackf box">
     <h3>Estacionamento</h3>
     <label>Nome<input id="cNome" required></label>
-    <div class="row2"><label>Valor da diária (R$)<input id="cDiaria" type="number" step="0.01" min="0" required inputmode="decimal"></label>
-    <label>Tolerância (minutos)<input id="cTol" type="number" min="0" step="1" inputmode="numeric"></label></div>
+    <label>Tolerância da diária (minutos)<input id="cTol" type="number" min="0" step="1" inputmode="numeric"></label>
     <label>Total de vagas (0 = não controlar)<input id="cVagas" type="number" min="0" step="1" inputmode="numeric"></label>
-    <p class="small mute" style="margin:0">A diária conta por período de 24 horas a partir da entrada. A tolerância evita cobrar mais uma diária por poucos minutos.</p>
+    <p class="small mute" style="margin:0">A diária conta por período de 24 horas a partir da entrada. A tolerância evita cobrar mais uma diária por poucos minutos (a hora não tem tolerância). Os preços ficam na Tabela de preços, abaixo.</p>
     <button class="btn primary">Salvar ajustes</button>
   </form>
+  <div class="box"><h3>Tabela de preços</h3><p class="small mute" style="margin:0 0 6px">Tipos: <strong>Diária</strong> (a cada 24h, com tolerância), <strong>Hora</strong> (a cada hora, sem tolerância), <strong>Até horário</strong> (vale até o horário indicado no mesmo dia; depois cobra a diária do dia). Nas datas especiais, só as tarifas daquela data aparecem na entrada.</p><div id="precosEd"></div></div>
   <div class="box users"><h3>Usuários</h3><div id="uList"></div></div>
   <form id="fUser" class="stackf box">
     <h3>Novo funcionário</h3>
@@ -498,8 +503,39 @@ function pagamentosDe(t){const r=[];
   if(!t.pgEntrada&&!t.pgSaida&&t.status==='saiu'&&num(t.total)>0)r.push({data:t.saida,diarias:t.diarias,valorDiarias:t.valorDiarias,lavagem:t.lavagem?.nome,valorLavagem:t.valorLavagem,total:t.total,pagamento:t.pagamento,nome:t.saidaNome,tipo:'saida'});
   return r}
 const pagoTotal=t=>pagamentosDe(t).reduce((a,x)=>a+num(x.total),0);
-function aCobrar(t,ate){const dias=t.soLavacao||t.mensalista?0:calcDiarias(t.entrada,ate||Date.now()),pe=t.pgEntrada||{};
-  return Math.max(0,dias-num(pe.diarias))*num(S.cfg.diaria)+Math.max(0,num(t.lavagem?.valor)-num(pe.valorLavagem))}
+/* ---------- preços por data ---------- */
+const PRECOS_PADRAO={padrao:[{nome:'Diária',tipo:'diaria',valor:50},{nome:'Hora',tipo:'hora',valor:30}],
+  especiais:[{data:'2026-12-31',opcoes:[{nome:'Meia diária (até 18:00)',tipo:'ate',ate:'18:00',valor:80},{nome:'Diária Réveillon',tipo:'diaria',valor:150}]}]};
+const precos=()=>S.precos&&Array.isArray(S.precos.padrao)&&S.precos.padrao.length?S.precos:PRECOS_PADRAO;
+const dataKey=ms=>{const d=new Date(ms);return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const ateMs=(ms,hhmm)=>{const d=new Date(ms),[h,m]=String(hhmm||'18:00').split(':').map(Number);return new Date(d.getFullYear(),d.getMonth(),d.getDate(),h||0,m||0).getTime()};
+const especialEm=ms=>(precos().especiais||[]).find(x=>x.data===dataKey(ms));
+function tarifasEm(ms){const e=especialEm(ms),ops=((e?e.opcoes:precos().padrao)||[]).filter(o=>o.tipo!=='ate'||ateMs(ms,o.ate)>ms);return{ops,esp:e||null}}
+const tarifaDiariaEm=ms=>{const e=especialEm(ms),ops=(e?e.opcoes:precos().padrao)||[];return ops.find(o=>o.tipo==='diaria')||precos().padrao.find(o=>o.tipo==='diaria')||{nome:'Diária',tipo:'diaria',valor:50}};
+const uni=o=>o&&o.tipo==='hora'?['hora','horas']:o&&o.tipo==='ate'?['período','períodos']:['diária','diárias'];
+function pagoAteDe(o,ini,q){if(!q||!o)return null;if(o.tipo==='hora')return ini+q*3600000;if(o.tipo==='ate')return ateMs(ini,o.ate)+(q-1)*DIA;return ini+q*DIA}
+function excedente(t,sai){
+  if(t.soLavacao||t.mensalista)return{qtd:0,unit:0,o:null,desc:''};
+  const pe=t.pgEntrada||{},tol=num(S.cfg.tolerancia)*60000;
+  const o=pe.tarifa||{nome:'Diária',tipo:'diaria',valor:num(pe.valorDiaria)||num(tarifaDiariaEm(t.entrada).valor)};
+  const base=t.pagoAte||null;
+  if(o.tipo==='hora'){if(base&&sai<=base)return{qtd:0,unit:num(o.valor),o,desc:''};const q=Math.max(1,Math.ceil((sai-(base||t.entrada))/3600000));return{qtd:q,unit:num(o.valor),o,desc:pl(q,'hora','horas')+(base?' a mais':'')}}
+  if(o.tipo==='ate'){
+    if(!base){const fim=ateMs(t.entrada,o.ate);if(sai<=fim+tol)return{qtd:1,unit:num(o.valor),o,desc:o.nome};const od=tarifaDiariaEm(fim),q=Math.ceil((sai-fim-tol)/DIA);return{qtd:q,unit:num(od.valor),o:od,desc:pl(q,od.nome,od.nome)+' após '+(o.ate||'')}}
+    if(sai<=base+tol)return{qtd:0,unit:0,o,desc:''};const od=tarifaDiariaEm(base),q=Math.max(1,Math.ceil((sai-base-tol)/DIA));return{qtd:q,unit:num(od.valor),o:od,desc:`${q} × ${od.nome} (passou das ${o.ate})`}}
+  if(base&&sai<=base+tol)return{qtd:0,unit:num(o.valor),o,desc:''};
+  const q=Math.max(1,Math.ceil((sai-(base||t.entrada)-tol)/DIA));return{qtd:q,unit:num(o.valor),o,desc:pl(q,'diária','diárias')+(base?' a mais':'')}
+}
+function aCobrar(t,ate){const ex=excedente(t,ate||Date.now()),pe=t.pgEntrada||{};return ex.qtd*ex.unit+Math.max(0,num(t.lavagem?.valor)-num(pe.valorLavagem))}
+let tarSig='';
+function renderTarSelect(force){const{ops,esp}=tarifasEm(Date.now()),sig=JSON.stringify([ops,esp&&esp.data]);if(sig===tarSig&&!force)return;tarSig=sig;
+  const s=$('#eTar'),prev=s.selectedOptions[0]?.textContent.split(' — ')[0];
+  s.innerHTML=ops.map((o,i)=>`<option value="${i}">${esc(o.nome)} — ${brl(o.valor)}${o.tipo==='ate'&&!/até/i.test(o.nome)?' (até '+esc(o.ate)+')':''}</option>`).join('')||'<option value="">Sem tarifa cadastrada</option>';
+  const keep=ops.findIndex(o=>o.nome===prev);s.value=String(keep>=0?keep:0);
+  $('#eEsp').hidden=!esp;$('#eEsp').textContent=esp?`Tarifa especial de ${dm(ateMs(Date.now(),'00:00'))}`:'';
+  tarEscolhida();}
+function tarSel(){return tarifasEm(Date.now()).ops[Number($('#eTar').value)]||null}
+function tarEscolhida(){const o=tarSel();$('#eVd').value=o?num(o.valor):0;const u=uni(o);$('#eQtdL').textContent=o&&o.tipo==='ate'?'Quantidade (1 período)':`Quantidade de ${u[1]}`;if(!calcEnt.man&&!$('#eMens').value&&!$('#eSoLav').checked)$('#eDias').value=1;calcEnt()}
 const casa=(t,q)=>{if(!q)return true;const P=normPlate(q),L=q.toLowerCase();return (P&&String(t.placa||'').includes(P))||[t.modelo,t.cor,t.mensalista?.nome].some(x=>String(x||'').toLowerCase().includes(L))};
 const col=m=>S.db.collection(`meses/${m}/tickets`);
 const calcDiarias=(ent,sai)=>{const t=Math.max(0,sai-ent-(num(S.cfg.tolerancia)*60000));return Math.max(1,Math.ceil(t/86400000))};
@@ -559,7 +595,7 @@ function renderHero(){
   const sai=Object.values(S.today.sai).flat(),t0=dayStart(new Date()),uniq=new Map();[...S.today.ent,...sai].forEach(t=>uniq.set(t._id,t));
   const cx=[...uniq.values()].flatMap(pagamentosDe).filter(x=>x.data>=t0).reduce((a,x)=>a+num(x.total),0)+(S.mensPag||[]).filter(x=>x.data>=t0).reduce((a,x)=>a+num(x.valor),0);
   $('#hEnt').textContent=S.today.ent.length;$('#hSai').textContent=sai.length;$('#hCx').textContent=brl(cx);
-  if(document.activeElement!==$('#eVd'))$('#eVd').value=num(S.cfg.diaria);$('#eVd').readOnly=!isMaster();calcEnt();
+  renderTarSelect();calcEnt();
   $('#eHora').textContent=fmtH(Date.now());
 }
 function renderPatio(){
@@ -568,7 +604,7 @@ function renderPatio(){
   const q=$('#pBusca').value.trim(),now=Date.now();
   const arr=Object.entries(S.patio).filter(([,t])=>casa(t,q)).sort((a,b)=>b[1].entrada-a[1].entrada);
   $('#pList').innerHTML=arr.length?arr.map(([k,t])=>{const d=t.soLavacao||t.mensalista?0:calcDiarias(t.entrada,now),falta=aCobrar(t,now),pago=num(t.pgEntrada?.total);
-    return`<li class="car">${plateHtml(t)}<div class="info"><strong>${esc(descV(t))}</strong><span class="mute">Entrou ${fmtDT(t.entrada)} · há ${dur(now-t.entrada)}</span><span class="tags">${t.mensalista?`<em class="tag y">Mensalista · ${esc(t.mensalista.nome)}</em>`:t.soLavacao?'<em class="tag">Só lavação</em>':`<em class="tag">${d} diária${d>1?'s':''}</em>`}${t.lavagem?`<em class="tag y">${esc(t.lavagem.nome)}</em>`:''}${pago?`<em class="tag g">Pago ${brl(pago)}</em>`:''}${falta>0?`<em class="tag r">A cobrar ${brl(falta)}</em>`:t.pagoAte?`<em class="tag">Pago até ${fmtDT(t.pagoAte)}</em>`:''}</span></div><div class="mbtns">${t.pgEntrada?`<button class="btn sm" data-r="${esc(k)}">Recibo</button>`:''}<button class="btn dark" data-k="${esc(k)}">Saída</button></div></li>`}).join('')
+    return`<li class="car">${plateHtml(t)}<div class="info"><strong>${esc(descV(t))}</strong><span class="mute">Entrou ${fmtDT(t.entrada)} · há ${dur(now-t.entrada)}</span><span class="tags">${t.mensalista?`<em class="tag y">Mensalista · ${esc(t.mensalista.nome)}</em>`:t.soLavacao?'<em class="tag">Só lavação</em>':t.pgEntrada?.tarifa?`<em class="tag">${num(t.pgEntrada.diarias)} × ${esc(t.pgEntrada.tarifa.nome)}</em>`:`<em class="tag">${d} diária${d>1?'s':''}</em>`}${t.lavagem?`<em class="tag y">${esc(t.lavagem.nome)}</em>`:''}${pago?`<em class="tag g">Pago ${brl(pago)}</em>`:''}${falta>0?`<em class="tag r">A cobrar ${brl(falta)}</em>`:t.pagoAte?`<em class="tag">Pago até ${fmtDT(t.pagoAte)}</em>`:''}</span></div><div class="mbtns">${t.pgEntrada?`<button class="btn sm" data-r="${esc(k)}">Recibo</button>`:''}<button class="btn dark" data-k="${esc(k)}">Saída</button></div></li>`}).join('')
     :`<li class="empty">${q?'Nenhum veículo encontrado no pátio.':'Pátio vazio. As entradas registradas aparecem aqui.'}</li>`;
 }
 $('#pBusca').oninput=renderPatio;
@@ -577,9 +613,10 @@ $('#ePlaca').oninput=e=>{const v=normPlate(e.target.value);if(e.target.value!==v
 function autoMens(){const p=normPlate($('#ePlaca').value);if(p.length<7||$('#eMens').value)return;const m=S.mens.find(x=>x.ativo!==false&&x.placa===p);if(m){$('#eMens').value=m.id;if(!$('#eModelo').value)$('#eModelo').value=m.veiculo||'';$('#ocrMsg').textContent='Mensalista: '+m.nome+'. A saída não cobra diária.'}}
 function renderMensSelect(){const s=$('#eMens'),v=s.value;s.innerHTML='<option value="">Avulso (cobra diária)</option>'+S.mens.filter(m=>m.ativo!==false).sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>`<option value="${esc(m.id)}">Mensalista: ${esc(m.nome)}${m.veiculo||m.placa?' — '+esc([m.veiculo,m.placa&&showPlate(m.placa)].filter(Boolean).join(' ')):''}</option>`).join('');s.value=v}
 function calcEnt(){const mm=$('#eMens').value,so=$('#eSoLav').checked;if((mm||so)&&num($('#eDias').value)>0&&!calcEnt.man)$('#eDias').value=0;
-  const dias=Math.max(0,Math.round(num($('#eDias').value))),vd=num($('#eVd').value),lv=S.lav.find(l=>l.id===$('#eLav').value),tot=dias*vd+(lv?num($('#eVl').value):0);
+  const dias=Math.max(0,Math.round(num($('#eDias').value))),vd=num($('#eVd').value),lv=S.lav.find(l=>l.id===$('#eLav').value),tot=dias*vd+(lv?num($('#eVl').value):0),o=tarSel(),ate=pagoAteDe(o,Date.now(),dias);
   $('#eTot').textContent=brl(tot);
-  $('#eAte').textContent=dias>0?`Diárias pagas até ${fmtDT(Date.now()+dias*DIA)}. Depois disso, a saída cobra a diferença.`:mm?'Mensalista: não cobra diária.':tot>0?'Cobra só a lavação.':'Nada a cobrar agora; o valor fica para a saída.'}
+  $('#eAte').textContent=dias>0&&ate?`Pago até ${fmtDT(ate)}. Depois disso, a saída cobra o excedente.`:mm?'Mensalista: não cobra estacionamento.':tot>0?'Cobra só a lavação/polimento.':'Nada a cobrar agora; o valor fica para a saída.'}
+$('#eTar').addEventListener('change',()=>{calcEnt.man=false;tarEscolhida()});
 ['#eDias','#eVd','#eLav','#eSoLav'].forEach(id=>$(id).addEventListener('input',e=>{if(id==='#eDias')calcEnt.man=true;if(id==='#eSoLav'&&!e.target.checked&&!$('#eMens').value&&!num($('#eDias').value)){$('#eDias').value=1;calcEnt.man=false}calcEnt()}));
 $('#eLav').addEventListener('change',()=>{const l=S.lav.find(x=>x.id===$('#eLav').value);$('#eVl').value=l?num(l.valor):0;calcEnt()});$('#eVl').addEventListener('input',calcEnt);$('#eSoLav').addEventListener('change',calcEnt);
 $('#eMens').addEventListener('change',()=>{calcEnt.man=false;if(!$('#eMens').value&&!$('#eSoLav').checked)$('#eDias').value=1;calcEnt()});
@@ -630,21 +667,22 @@ $('#fEnt').onsubmit=async e=>{e.preventDefault();
   if(p&&p.length<7&&!await ask(`A placa "${p}" tem menos de 7 caracteres. Registrar assim mesmo?`,'Registrar'))return;
   if(p&&Object.values(S.patio).some(t=>t.placa===p)&&!await ask(`A placa ${showPlate(p)} já está no pátio. Registrar outra entrada mesmo assim?`,'Registrar'))return;
   const now=Date.now(),lv=S.lav.find(l=>l.id===$('#eLav').value),mm=S.mens.find(x=>x.id===$('#eMens').value);
-  const dias=Math.max(0,Math.round(num($('#eDias').value))),vd=num($('#eVd').value),vl=lv?num($('#eVl').value):0,tot=dias*vd+vl;
+  const dias=Math.max(0,Math.round(num($('#eDias').value))),vd=num($('#eVd').value),vl=lv?num($('#eVl').value):0,tot=dias*vd+vl,tar=tarSel()||{nome:'Diária',tipo:'diaria',valor:vd};
   const doc={placa:p,modelo:mod,cor:$('#eCor').value.trim(),telefone:$('#eTel').value.trim(),entrada:now,status:'patio',soLavacao:$('#eSoLav').checked,mensalista:mm?{id:mm.id,nome:mm.nome}:null,lavagem:lv?{id:lv.id,nome:lv.nome,valor:vl}:null,entradaPor:S.me.id,entradaNome:S.me.nome,
-    pagoAte:dias>0?now+dias*DIA:null,pgEntrada:{diarias:dias,valorDiaria:vd,valorDiarias:dias*vd,lavagem:lv?lv.nome:'',valorLavagem:vl,total:tot,pagamento:tot>0?(($('#fEnt').querySelector('[name=epg]:checked')||{}).value||'Dinheiro'):'',data:now,por:S.me.id,nome:S.me.nome}};
+    pagoAte:dias>0?pagoAteDe(tar,now,dias):null,pgEntrada:{tarifa:{nome:tar.nome,tipo:tar.tipo,valor:vd,ate:tar.ate||''},diarias:dias,valorDiaria:vd,valorDiarias:dias*vd,lavagem:lv?lv.nome:'',valorLavagem:vl,total:tot,pagamento:tot>0?(($('#fEnt').querySelector('[name=epg]:checked')||{}).value||'Dinheiro'):'',data:now,por:S.me.id,nome:S.me.nome}};
   await busy($('#bEnt'),async()=>{const ref=await col(mkey(new Date(now))).add(doc);
-    $('#fEnt').reset();$('#eDias').value=1;$('#eVl').value=0;calcEnt.man=false;renderLavSelect();renderMensSelect();renderHero();$('#ph').hidden=true;$('#ocrMsg').textContent='Fotografe a placa ou digite.';
+    $('#fEnt').reset();$('#eDias').value=1;$('#eVl').value=0;calcEnt.man=false;renderTarSelect(true);renderLavSelect();renderMensSelect();renderHero();$('#ph').hidden=true;$('#ocrMsg').textContent='Fotografe a placa ou digite.';
     abrirRecibo({...doc,_id:ref.id},'entrada')});
 };
 
 function openSaida(key){
-  const t=S.patio[key];if(!t)return;let manual=false;const m=isMaster(),pe=t.pgEntrada||null,pagasD=num(pe?.diarias),pagoLav=num(pe?.valorLavagem),pagoTot=num(pe?.total);
+  const t=S.patio[key];if(!t)return;let manual=false;const m=isMaster(),pe=t.pgEntrada||null,pagasD=num(pe?.diarias),pagoLav=num(pe?.valorLavagem),pagoTot=num(pe?.total),tnome=pe?.tarifa?.nome||'diária';
   openModal(`<div class="mhead">${plateHtml(t)}<div><strong>${esc(descV(t))}</strong>${t.mensalista?`<div><em class="tag y">Mensalista · ${esc(t.mensalista.nome)}</em></div>`:''}<div class="mute small">Entrada ${fmtDT(t.entrada)}${t.entradaNome?' · '+esc(t.entradaNome):''}</div></div></div>
-  ${pe&&pagoTot>0?`<p class="notice" style="margin-top:12px">Pago na entrada: ${pagasD?pl(pagasD,'diária','diárias'):''}${pagasD&&pagoLav?' + ':''}${pagoLav?'lavação':''} = <strong>${brl(pagoTot)}</strong> (${esc(pe.pagamento||'')})${t.pagoAte?` · válido até ${fmtDT(t.pagoAte)}`:''}</p>`:''}
+  ${pe&&pagoTot>0?`<p class="notice" style="margin-top:12px">Pago na entrada: ${pagasD?`${pagasD} × ${esc(tnome)}`:''}${pagasD&&pagoLav?' + ':''}${pagoLav?'lavação':''} = <strong>${brl(pagoTot)}</strong> (${esc(pe.pagamento||'')})${t.pagoAte?` · válido até ${fmtDT(t.pagoAte)}`:''}</p>`:''}
   <label>Saída<input type="datetime-local" id="sSai" value="${toLocalInput(Date.now())}"></label>
   <p class="mute small" id="sTempo" style="margin:4px 0 0"></p>
-  <div class="row2"><label>Diárias da estadia<input type="number" id="sDias" min="0" step="1" inputmode="numeric"></label><label>Valor da diária<input type="number" id="sVd" step="0.01" min="0" value="${num(S.cfg.diaria)}" ${m?'':'readonly'}></label></div>
+  <p class="small" id="sEx" style="margin:6px 0 0;font-weight:600"></p>
+  <div class="row2"><label>Quantidade a mais<input type="number" id="sDias" min="0" step="1" inputmode="numeric"></label><label>Valor unitário (R$)<input type="number" id="sVd" step="0.01" min="0"></label></div>
   <div class="row2"><label>Lavação / polimento<select id="sLav">${lavOptions(t.lavagem?.id,t.lavagem)}</select></label><label>Valor da lavação<input type="number" id="sVl" step="0.01" min="0" value="${num(t.lavagem?.valor)}"></label></div>
   <fieldset class="pay" id="sPay"><legend>Pagamento da diferença</legend>${['Dinheiro','Pix','Cartão'].map((p,i)=>`<label class="pill"><input type="radio" name="pg" value="${p}"${i?'':' checked'}><span>${p}</span></label>`).join('')}</fieldset>
   <div class="total"><span>Cobrar agora</span><strong id="sTot"></strong></div>
@@ -652,14 +690,16 @@ function openSaida(key){
   <div class="acts"><button class="btn" data-a="x">Cancelar</button><button class="btn" data-a="keep">Salvar lavação e manter</button><button class="btn primary" data-a="ok">Confirmar saída</button></div>
   ${m?'<button class="link danger" data-a="del">Excluir este registro</button>':''}`);
   const lvOf=id=>S.lav.find(l=>l.id===id)||(t.lavagem&&t.lavagem.id===id?t.lavagem:null);
-  const conta=()=>{const dias=Math.max(0,Math.round(num($('#sDias').value))),vd=num($('#sVd').value),vl=$('#sLav').value?num($('#sVl').value):0,exD=Math.max(0,dias-pagasD),exL=Math.max(0,vl-pagoLav);return{dias,vd,vl,exD,exL,cobrar:exD*vd+exL}};
+  let ex=null;
+  const conta=()=>{const exD=Math.max(0,Math.round(num($('#sDias').value))),vd=num($('#sVd').value),vl=$('#sLav').value?num($('#sVl').value):0,exL=Math.max(0,vl-pagoLav);return{dias:pagasD+exD,vd,vl,exD,exL,cobrar:exD*vd+exL}};
   const calc=()=>{const sai=fromLocalInput($('#sSai').value)||Date.now();
-    if(!manual)$('#sDias').value=t.soLavacao||t.mensalista?0:calcDiarias(t.entrada,sai);
+    ex=excedente(t,sai);if(!manual){$('#sDias').value=ex.qtd;$('#sVd').value=ex.unit||num(ex.o?.valor)}
+    $('#sEx').textContent=t.mensalista||t.soLavacao?'':ex.qtd?`Excedente: ${ex.qtd} × ${ex.o?.nome||'Diária'} (${brl(ex.unit)} cada)${ex.o&&pe?.tarifa?.tipo==='ate'?' · passou das '+pe.tarifa.ate:''} = ${brl(ex.qtd*ex.unit)}`:pagasD?`Dentro do período pago${t.pagoAte?' (até '+fmtDT(t.pagoAte)+')':''}.`:'';
     $('#sTempo').textContent='Permanência: '+dur(sai-t.entrada)+(t.mensalista?' · mensalista: não cobra diária':t.soLavacao?' · somente lavação':'');
     const c=conta();$('#sTot').textContent=brl(c.cobrar);$('#sPay').hidden=!(c.cobrar>0);
-    $('#sResumo').textContent=pe&&pagoTot>0?(c.cobrar>0?`${c.exD?pl(c.exD,'diária a mais','diárias a mais'):''}${c.exD&&c.exL?' + ':''}${c.exL?'lavação':''}. Total da estadia: ${brl(pagoTot+c.cobrar)}.`:'Nada a cobrar: já foi pago na entrada.'):''};
+    $('#sResumo').textContent=pe&&pagoTot>0?(c.cobrar>0?`${c.exD?`${c.exD} × ${brl(c.vd)} de excedente`:''}${c.exD&&c.exL?' + ':''}${c.exL?'lavação/polimento':''}. Total da estadia: ${brl(pagoTot+c.cobrar)}.`:'Nada a cobrar: já foi pago na entrada.'):''};
   calc();
-  $('#sheet').oninput=e=>{if(e.target.id==='sDias')manual=true;if(e.target.id==='sLav'){const l=lvOf(e.target.value);$('#sVl').value=l?num(l.valor):0}calc()};
+  $('#sheet').oninput=e=>{if(e.target.id==='sDias'||e.target.id==='sVd')manual=true;if(e.target.id==='sLav'){const l=lvOf(e.target.value);$('#sVl').value=l?num(l.valor):0}calc()};
   $('#sheet').onclick=async e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;
     const ref=col(t._m).doc(t._id),l=lvOf($('#sLav').value),lavObj=l?{id:l.id,nome:l.nome,valor:num($('#sVl').value)}:null;
     if(a==='x')return closeModal();
@@ -667,7 +707,7 @@ function openSaida(key){
     if(a==='del'){if(await ask(`Excluir o registro de ${ident(t)}? Não dá para desfazer.`,'Excluir'))busy(null,async()=>{await ref.delete();toast('Registro excluído')});return}
     if(a==='ok'){const sai=fromLocalInput($('#sSai').value);if(!sai||sai<t.entrada-60000)return toast('A saída não pode ser antes da entrada',true);
       const c=conta(),forma=($('#sheet').querySelector('[name=pg]:checked')||{}).value||'Dinheiro',agora=Date.now();
-      const pgSaida=c.cobrar>0?{diarias:c.exD,valorDiaria:c.vd,valorDiarias:c.exD*c.vd,lavagem:lavObj?lavObj.nome:'',valorLavagem:c.exL,total:c.cobrar,pagamento:forma,data:agora,por:S.me.id,nome:S.me.nome}:null;
+      const pgSaida=c.cobrar>0?{tarifa:ex&&ex.o?{nome:ex.o.nome,tipo:ex.o.tipo,valor:c.vd}:null,diarias:c.exD,valorDiaria:c.vd,valorDiarias:c.exD*c.vd,lavagem:lavObj?lavObj.nome:'',valorLavagem:c.exL,total:c.cobrar,pagamento:forma,data:agora,por:S.me.id,nome:S.me.nome}:null;
       const data={status:'saiu',saida:sai,diarias:Math.max(c.dias,pagasD),valorDiaria:c.vd,valorDiarias:num(pe?.valorDiarias)+c.exD*c.vd,lavagem:lavObj,valorLavagem:pagoLav+c.exL,total:pagoTot+c.cobrar,pagamento:pgSaida?forma:(pe?.pagamento||''),pgSaida,saidaPor:S.me.id,saidaNome:S.me.nome};
       busy(e.target,async()=>{await ref.update(data);if(S.rep)S.rep=null;
         if(pgSaida)abrirRecibo({...t,...data,_id:t._id},'saida');else{closeModal();toast(`Saída de ${ident(t)} registrada. Nada a cobrar.`)}})}
@@ -682,12 +722,12 @@ function reciboLinhas(t,tipo){
   if(t.telefone)L.push(['WhatsApp',telFmt(t.telefone)]);
   L.push(['Entrada',fmtDTA(t.entrada)]);
   if(tipo==='saida'){L.push(['Saída',fmtDTA(t.saida)]);L.push(['Permanência',dur(t.saida-t.entrada)])}
-  if(num(pg.diarias)>0)L.push([pl(num(pg.diarias),tipo==='saida'?'diária a mais':'diária',tipo==='saida'?'diárias a mais':'diárias'),`${num(pg.diarias)} × ${brl(pg.valorDiaria)} = ${brl(pg.valorDiarias)}`]);
+  if(num(pg.diarias)>0)L.push([(pg.tarifa?.nome||pl(num(pg.diarias),'Diária','Diárias'))+(tipo==='saida'?' (excedente)':''),`${num(pg.diarias)} × ${brl(pg.valorDiaria)} = ${brl(pg.valorDiarias)}`]);
   if(num(pg.valorLavagem)>0)L.push(['Serviço',`${pg.lavagem||''} ${brl(pg.valorLavagem)}`.trim()]);
   if(tipo==='saida'&&t.pgEntrada&&num(t.pgEntrada.total)>0)L.push(['Pago na entrada',brl(t.pgEntrada.total)]);
   L.push(['Pagamento',pg.total>0?pg.pagamento:'—']);
   return{L,pg,titulo:tipo==='saida'?'Recibo de saída':'Recibo de entrada',
-    nota:tipo==='entrada'?(t.pagoAte?`Diárias pagas até ${fmtDTA(t.pagoAte)}. Após esse horário será cobrada nova diária na saída.`:t.mensalista?'Cliente mensalista.':''):(t.pgEntrada&&num(t.pgEntrada.total)>0?`Total da estadia: ${brl(num(t.pgEntrada.total)+num(pg.total))}.`:''),
+    nota:tipo==='entrada'?(t.pagoAte?`Pago até ${fmtDTA(t.pagoAte)}. Após esse horário será cobrado o excedente na saída.`:t.mensalista?'Cliente mensalista.':''):(t.pgEntrada&&num(t.pgEntrada.total)>0?`Total da estadia: ${brl(num(t.pgEntrada.total)+num(pg.total))}.`:''),
     atend:pg.nome||'',emitido:fmtDTA(pg.data||Date.now())}
 }
 function reciboTexto(t,tipo){const r=reciboLinhas(t,tipo);if(!r)return'';
@@ -864,7 +904,7 @@ function renderFin(){
   $('#finBody').innerHTML=`<div class="kpis"><div class="kpi"><span>Estacionamento no mês</span><strong>${brl(tE)}</strong><span class="small mute">diárias + mensalidades</span></div><div class="kpi"><span>Lavação e polimento no mês</span><strong>${brl(tL)}</strong></div><div class="kpi"><span>Total recebido</span><strong>${brl(tE+tL)}</strong><span class="small mute">semanas que fecham em ${esc(mName(D.mes).split(' de ')[0])}</span></div></div>
   <div class="box"><h3>Semanas</h3><div class="scroll"><table><thead><tr><th>Semana</th><th class="r">Estacionamento</th><th class="r">Lavação/polimento</th><th>Situação</th></tr></thead><tbody>${W.map(w=>`<tr class="wk${w.ws===sel.ws?' sel':''}" data-ws="${w.ws}"><td>sáb ${dm(w.ws)} a sex ${dm(w.sex)}</td><td class="r">${brl(w.estac)}</td><td class="r">${brl(w.lav)}</td><td><em class="st ${w.status.c}">${esc(w.status.t)}</em></td></tr>`).join('')}</tbody></table></div></div>
   <div class="box"><div class="lhead"><h3 style="margin:0">Acerto da semana: sáb ${dm(sel.ws)} a sex ${dm(sel.sex)}</h3><em class="st ${sel.status.c}">${esc(sel.status.t)}</em></div>
-  <div class="kpis"><div class="kpi"><span>Estacionamento</span><strong>${brl(sel.estac)}</strong><span class="small mute">diárias ${brl(sel.diar)} + mensalidades ${brl(sel.mens)}</span></div><div class="kpi"><span>Lavação e polimento</span><strong>${brl(sel.lav)}</strong></div><div class="kpi main"><span>Total da semana</span><strong>${brl(sel.total)}</strong></div></div>
+  <div class="kpis"><div class="kpi"><span>Estacionamento</span><strong>${brl(sel.estac)}</strong><span class="small mute">avulso ${brl(sel.diar)} + mensalidades ${brl(sel.mens)}</span></div><div class="kpi"><span>Lavação e polimento</span><strong>${brl(sel.lav)}</strong></div><div class="kpi main"><span>Total da semana</span><strong>${brl(sel.total)}</strong></div></div>
   <table><thead><tr><th>Pessoa</th><th class="r">Estacionamento</th><th class="r">Lavação</th><th class="r">Total a receber</th></tr></thead><tbody>${sel.partes.map((x,i)=>`<tr><td><strong>${esc(x.nome)}</strong></td><td class="r">${brl(x.estac)} <span class="mute small">(${pct(dv.estac,i)})</span></td><td class="r">${brl(x.lav)} <span class="mute small">(${pct(dv.lav,i)})</span></td><td class="r"><strong>${brl(x.total)}</strong></td></tr>`).join('')}</tbody></table>
   <p class="small mute">Estacionamento: ${dv.pessoas.map((n,i)=>esc(n)+' '+pct(dv.estac,i)).join(', ')}. Lavação e polimento: ${dv.pessoas.map((n,i)=>esc(n)+' '+pct(dv.lav,i)).join(', ')}${num(dv.lav[0])>0?` (os ${pct(dv.lav,0)} de ${esc(dv.pessoas[0])} são o repasse sobre o faturamento das lavações)`:''}.</p>
   <div class="acts" style="justify-content:flex-start">${S.acertos[semKey(sel.ws)]?.pago?'<button class="btn" data-a="desf">Desfazer pagamento</button>':`<button class="btn primary" data-a="pagar">Marcar semana como paga</button>`}</div>
@@ -887,7 +927,7 @@ $('#finBody').addEventListener('submit',e=>{if(e.target.id!=='fDiv')return;e.pre
   const sE=es.reduce((a,b)=>a+b,0),sL=ls.reduce((a,b)=>a+b,0);if(Math.abs(sE-100)>0.01||Math.abs(sL-100)>0.01)return toast(`As porcentagens precisam somar 100% (estacionamento ${sE}%, lavação ${sL}%)`,true);
   busy(e.submitter,async()=>{await S.db.doc('config/divisao').set({pessoas:n,estac:es,lav:ls});toast('Regras salvas')})});
 $('#finCopy').onclick=async()=>{if(!S.fin.dados)return;const w=calcSemana(S.fin.sel);
-  const L=[`*${S.cfg.nome||'Estacionamento'} · acerto da semana*`,`Sábado ${dm(w.ws)} a sexta ${dm(w.sex)}`,'',`Estacionamento: ${brl(w.estac)} (diárias ${brl(w.diar)} + mensalidades ${brl(w.mens)})`,`Lavação e polimento: ${brl(w.lav)}`,`Total: ${brl(w.total)}`,'',...w.partes.map(x=>`${x.nome}: ${brl(x.total)} (estac. ${brl(x.estac)} + lavação ${brl(x.lav)})`),'',w.status.t].join('\n');
+  const L=[`*${S.cfg.nome||'Estacionamento'} · acerto da semana*`,`Sábado ${dm(w.ws)} a sexta ${dm(w.sex)}`,'',`Estacionamento: ${brl(w.estac)} (avulso ${brl(w.diar)} + mensalidades ${brl(w.mens)})`,`Lavação e polimento: ${brl(w.lav)}`,`Total: ${brl(w.total)}`,'',...w.partes.map(x=>`${x.nome}: ${brl(x.total)} (estac. ${brl(x.estac)} + lavação ${brl(x.lav)})`),'',w.status.t].join('\n');
   try{await navigator.clipboard.writeText(L);toast('Resumo copiado')}catch(e){openModal(`<h3>Resumo da semana</h3><textarea style="width:100%;min-height:240px;font:15px Barlow" readonly>${esc(L)}</textarea><div class="acts"><button class="btn primary">Fechar</button></div>`);$('#sheet').onclick=ev=>{if(ev.target.matches('button'))closeModal()}}};
 
 /* ---------- relatórios ---------- */
@@ -950,7 +990,7 @@ const rows=(g,tot)=>{const e=Object.entries(g).sort((a,b)=>b[1].v-a[1].v),mx=Mat
 function renderFech(s){
   $('#fTitle').textContent='Fechamento de '+mName(s.k);
   const mx=Math.max(1,...s.days.map(d=>d.rec)),estAb=s.abertos.reduce((a,t)=>a+aCobrar(t),0);
-  $('#fechBody').innerHTML=`<div class="kpis"><div class="kpi main${s.res<0?' neg':''}"><span>Resultado do mês</span><strong>${brl(s.res)}</strong></div><div class="kpi"><span>Receita total</span><strong>${brl(s.rec)}</strong><span class="small mute">${pl(s.pays.length,'pagamento','pagamentos')}${s.qMens?' + '+pl(s.qMens,'mensalidade','mensalidades'):''}</span></div><div class="kpi"><span>Diárias</span><strong>${brl(s.recD)}</strong><span class="small mute">${pl(s.qDias,'diária cobrada','diárias cobradas')}</span></div><div class="kpi"><span>Lavações</span><strong>${brl(s.recL)}</strong><span class="small mute">${pl(s.qLav,'lavação','lavações')}</span></div><div class="kpi"><span>Mensalidades</span><strong>${brl(s.recM)}</strong><span class="small mute">${pl(s.qMens,'recebimento','recebimentos')}</span></div><div class="kpi"><span>Despesas</span><strong>${brl(s.totD)}</strong><span class="small mute">${pl(S.rep.desp.length,'lançamento','lançamentos')}</span></div></div>
+  $('#fechBody').innerHTML=`<div class="kpis"><div class="kpi main${s.res<0?' neg':''}"><span>Resultado do mês</span><strong>${brl(s.res)}</strong></div><div class="kpi"><span>Receita total</span><strong>${brl(s.rec)}</strong><span class="small mute">${pl(s.pays.length,'pagamento','pagamentos')}${s.qMens?' + '+pl(s.qMens,'mensalidade','mensalidades'):''}</span></div><div class="kpi"><span>Estacionamento avulso</span><strong>${brl(s.recD)}</strong><span class="small mute">diárias, horas e tarifas especiais</span></div><div class="kpi"><span>Lavações</span><strong>${brl(s.recL)}</strong><span class="small mute">${pl(s.qLav,'lavação','lavações')}</span></div><div class="kpi"><span>Mensalidades</span><strong>${brl(s.recM)}</strong><span class="small mute">${pl(s.qMens,'recebimento','recebimentos')}</span></div><div class="kpi"><span>Despesas</span><strong>${brl(s.totD)}</strong><span class="small mute">${pl(S.rep.desp.length,'lançamento','lançamentos')}</span></div></div>
   ${s.abertos.length?`<p class="notice">${s.abertos.length} carro${s.abertos.length>1?'s':''} ainda no pátio (cerca de ${brl(estAb)} ainda a receber na saída, além do que já foi pago na entrada).</p>`:''}
   <div class="cols"><div class="box"><h3>Por forma de pagamento</h3>${rows(s.pag)}</div><div class="box"><h3>Por serviço (lavação, polimento…)</h3>${rows(s.lav)}</div><div class="box"><h3>Por atendente</h3>${rows(s.func)}</div>
   <div class="box"><h3>Despesas do mês</h3><div id="dList">${S.rep.desp.length?`<table><tbody>${S.rep.desp.slice().sort((a,b)=>a.data-b.data).map(d=>`<tr><td>${pad(new Date(d.data).getDate())}/${pad(new Date(d.data).getMonth()+1)}</td><td>${esc(d.desc)}</td><td class="r">${brl(d.valor)}</td><td class="r"><button class="btn sm ghost danger" data-del="${esc(d._id)}" aria-label="Excluir despesa">Excluir</button></td></tr>`).join('')}</tbody></table>`:'<p class="mute small">Nenhuma despesa lançada.</p>'}</div>
@@ -961,17 +1001,37 @@ function renderFech(s){
     busy(e.submitter,async()=>{const doc={desc:$('#dDesc').value.trim(),valor:num($('#dVal').value),data,por:S.me.nome};const r=await S.db.collection(`meses/${s.k}/despesas`).add(doc);S.rep.desp.push({...doc,_id:r.id});renderRep();toast('Despesa lançada')})};
   $('#dList').onclick=async e=>{const b=e.target.closest('[data-del]');if(!b)return;if(!await ask('Excluir esta despesa?','Excluir'))return;busy(null,async()=>{await S.db.doc(`meses/${s.k}/despesas/${b.dataset.del}`).delete();S.rep.desp=S.rep.desp.filter(d=>d._id!==b.dataset.del);renderRep()})};
 }
-$('#bCopy').onclick=async()=>{if(!S.rep)return;const s=stats(),L=[`Fechamento ${mName(s.k)} — ${S.cfg.nome}`,`Pagamentos: ${s.pays.length}`,`Diárias: ${s.qDias} = ${brl(s.recD)}`,`Lavações: ${s.qLav} = ${brl(s.recL)}`,`Mensalidades: ${s.qMens} = ${brl(s.recM)}`,`Receita total: ${brl(s.rec)}`,`Despesas: ${brl(s.totD)}`,`Resultado: ${brl(s.res)}`,'',...Object.entries(s.pag).map(([k,v])=>`${k}: ${brl(v.v)}`)].join('\n');
+$('#bCopy').onclick=async()=>{if(!S.rep)return;const s=stats(),L=[`Fechamento ${mName(s.k)} — ${S.cfg.nome}`,`Pagamentos: ${s.pays.length}`,`Estacionamento avulso: ${brl(s.recD)}`,`Lavações: ${s.qLav} = ${brl(s.recL)}`,`Mensalidades: ${s.qMens} = ${brl(s.recM)}`,`Receita total: ${brl(s.rec)}`,`Despesas: ${brl(s.totD)}`,`Resultado: ${brl(s.res)}`,'',...Object.entries(s.pag).map(([k,v])=>`${k}: ${brl(v.v)}`)].join('\n');
   try{await navigator.clipboard.writeText(L);toast('Resumo copiado')}catch(e){openModal(`<h3>Resumo do mês</h3><textarea style="width:100%;min-height:220px;font:15px Barlow" readonly>${esc(L)}</textarea><div class="acts"><button class="btn primary">Fechar</button></div>`);$('#sheet').onclick=e=>{if(e.target.matches('button'))closeModal()}}};
+
+/* ---------- tabela de preços (editor) ---------- */
+function linhaPreco(o){return`<div class="prow"><input class="pn" value="${esc(o.nome||'')}" placeholder="Nome (ex.: Diária)" aria-label="Nome da tarifa"><select class="pt" aria-label="Tipo"><option value="diaria"${o.tipo==='diaria'?' selected':''}>Diária (24h)</option><option value="hora"${o.tipo==='hora'?' selected':''}>Hora</option><option value="ate"${o.tipo==='ate'?' selected':''}>Até horário</option></select><input class="pa" type="time" value="${esc(o.ate||'18:00')}"${o.tipo==='ate'?'':' disabled'} aria-label="Até que horas"><input class="pv" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(num(o.valor))}" aria-label="Valor"><button type="button" class="btn sm ghost danger" data-x="1" aria-label="Remover tarifa">×</button></div>`}
+function renderPrecosEd(){const box=$('#precosEd');if(!box||box.contains(document.activeElement))return;const P=precos();
+  box.innerHTML=`<form id="fPrecos"><div class="pgrp" data-g="padrao"><strong>Preço normal (todos os dias)</strong>${(P.padrao||[]).map(linhaPreco).join('')}<button type="button" class="btn sm" data-add="1" style="margin-top:6px">+ tarifa</button></div>
+  <div id="pEsps">${(P.especiais||[]).map(e=>`<div class="pesp pgrp" data-g="esp"><div class="row2" style="align-items:end"><label>Data especial<input class="pd" type="date" value="${esc(e.data)}" required></label><button type="button" class="btn sm ghost danger" data-rmesp="1">Remover data</button></div>${(e.opcoes||[]).map(linhaPreco).join('')}<button type="button" class="btn sm" data-add="1" style="margin-top:6px">+ tarifa</button></div>`).join('')}</div>
+  <div class="acts" style="justify-content:flex-start;margin-top:10px"><button type="button" class="btn" data-addesp="1">+ Data especial</button><button class="btn primary">Salvar preços</button></div></form>`;
+}
+$('#precosEd').addEventListener('click',e=>{const t=e.target;
+  if(t.dataset.x){t.closest('.prow').remove();return}
+  if(t.dataset.add){t.insertAdjacentHTML('beforebegin',linhaPreco({nome:'',tipo:'diaria',valor:0}));return}
+  if(t.dataset.rmesp){t.closest('.pesp').remove();return}
+  if(t.dataset.addesp){$('#pEsps').insertAdjacentHTML('beforeend',`<div class="pesp pgrp" data-g="esp"><div class="row2" style="align-items:end"><label>Data especial<input class="pd" type="date" required></label><button type="button" class="btn sm ghost danger" data-rmesp="1">Remover data</button></div>${linhaPreco({nome:'Diária',tipo:'diaria',valor:0})}<button type="button" class="btn sm" data-add="1" style="margin-top:6px">+ tarifa</button></div>`)}});
+$('#precosEd').addEventListener('change',e=>{if(e.target.classList.contains('pt')){const a=e.target.closest('.prow').querySelector('.pa');a.disabled=e.target.value!=='ate'}});
+$('#precosEd').addEventListener('submit',e=>{e.preventDefault();
+  const ler=g=>[...g.querySelectorAll('.prow')].map(r=>({nome:r.querySelector('.pn').value.trim(),tipo:r.querySelector('.pt').value,ate:r.querySelector('.pt').value==='ate'?r.querySelector('.pa').value||'18:00':'',valor:num(r.querySelector('.pv').value)})).filter(o=>o.nome);
+  const padrao=ler($('#precosEd [data-g=padrao]'));if(!padrao.length)return toast('Cadastre pelo menos uma tarifa no preço normal',true);
+  const especiais=[...$$('#precosEd .pesp')].map(g=>({data:g.querySelector('.pd').value,opcoes:ler(g)})).filter(x=>x.data&&x.opcoes.length).sort((a,b)=>a.data.localeCompare(b.data));
+  busy(e.submitter,async()=>{await S.db.doc('config/precos').set({padrao,especiais});document.activeElement.blur();toast('Tabela de preços salva');renderTarSelect(true)})});
 
 /* ---------- ajustes ---------- */
 function renderAj(){
+  renderPrecosEd();
   $('#ajPerm').hidden=S.canEdit!==false;
-  if(!$('#fCfg').contains(document.activeElement)){$('#cNome').value=S.cfg.nome||'';$('#cDiaria').value=num(S.cfg.diaria);$('#cTol').value=num(S.cfg.tolerancia);$('#cVagas').value=num(S.cfg.vagas)}
+  if(!$('#fCfg').contains(document.activeElement)){$('#cNome').value=S.cfg.nome||'';$('#cTol').value=num(S.cfg.tolerancia);$('#cVagas').value=num(S.cfg.vagas)}
   const us=S.users.slice().sort((a,b)=>(a.papel==='master'?0:1)-(b.papel==='master'?0:1)||a.nome.localeCompare(b.nome));
   $('#uList').innerHTML=us.map(u=>`<div class="lrow" data-id="${esc(u.id)}"><div><strong>${esc(u.nome)}</strong><div class="small mute">${u.papel==='master'?'Master':'Funcionário'} · usuário: ${esc(u.login||'')}${u.ativo===false?' · desativado':''}${u.id===S.me.id?' · você':''}</div></div><div class="ubtns">${u.id!==S.me.id?`<button class="btn sm" data-a="senha">Nova senha</button><button class="btn sm ghost${u.ativo===false?'':' danger'}" data-a="ativo">${u.ativo===false?'Reativar':'Desativar'}</button>`:''}</div></div>`).join('');
 }
-$('#fCfg').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{await S.db.doc('config/geral').set({nome:$('#cNome').value.trim()||'Estacionamento',diaria:num($('#cDiaria').value),tolerancia:Math.max(0,Math.round(num($('#cTol').value))),vagas:Math.max(0,Math.round(num($('#cVagas').value)))});document.activeElement.blur();toast('Ajustes salvos')})};
+$('#fCfg').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{await S.db.doc('config/geral').set({nome:$('#cNome').value.trim()||'Estacionamento',diaria:num(tarifaDiariaEm(Date.now()).valor),tolerancia:Math.max(0,Math.round(num($('#cTol').value))),vagas:Math.max(0,Math.round(num($('#cVagas').value)))});document.activeElement.blur();toast('Ajustes salvos')})};
 $('#fUser').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{const r=await api('criar',{nome:$('#nuNome').value.trim(),usuario:$('#nuUser').value.trim(),senha:$('#nuSenha').value});$('#fUser').reset();toast(r.aviso||'Funcionário cadastrado')})};
 $('#uList').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-id]').dataset.id,u=S.users.find(x=>x.id===id);if(!u)return;
   if(b.dataset.a==='senha'){openModal(`<h3>Nova senha de ${esc(u.nome)}</h3><form id="fNs" class="stackf"><label>Nova senha (mín. 8)<input id="nsS" type="text" minlength="8" required autocomplete="off"></label><p class="small mute" style="margin:0">Passe a senha nova para ${esc(u.nome)}. O usuário continua o mesmo: ${esc(u.login||'')}.</p><div class="acts"><button type="button" class="btn" data-a="x">Cancelar</button><button class="btn primary">Salvar senha</button></div></form>`);
@@ -1004,6 +1064,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden
   db.doc('config/geral').onSnapshot(s=>{if(s.exists)Object.assign(S.cfg,s.data());S.cfgLoaded=true;$('#bName').textContent=S.cfg.nome||'Estacionamento';if(S.me&&S.usersLoaded){renderHero();if(S.tab==='aj')renderAj()}},()=>{});
   db.collection('usuarios').onSnapshot(q=>{clearTimeout(timer);S.users=q.docs.map(d=>({id:d.id,...d.data()}));S.usersLoaded=true;route()},e=>{clearTimeout(timer);$('#loadMsg').textContent='Não foi possível ler os usuários. '+errTxt(e)});
   db.collection('lavagens').onSnapshot(q=>{S.lav=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>num(a.valor)-num(b.valor));renderLavSelect();if(S.tab==='lav')renderLav()},()=>{});
+  db.doc('config/precos').onSnapshot(s=>{S.precos=s.exists?s.data():null;renderTarSelect(true);if(S.tab==='aj')renderPrecosEd()},()=>{});
   db.doc('config/divisao').onSnapshot(s=>{S.div=s.exists?s.data():null;if(S.tab==='fin'&&S.fin.dados)renderFin()},()=>{});
   db.collection('acertos').onSnapshot(q=>{S.acertos={};q.docs.forEach(d=>S.acertos[d.id]={...d.data(),_id:d.id});if(S.tab==='fin'&&S.fin.dados)renderFin()},()=>{});
   db.collection('mensalistas').onSnapshot(q=>{S.mens=q.docs.map(d=>({id:d.id,...d.data()}));renderMensSelect();if(S.tab==='mens')renderMens()},e=>toast(errTxt(e),true));
