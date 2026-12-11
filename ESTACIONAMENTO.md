@@ -16,6 +16,8 @@ Cada pessoa tem o próprio login (usuário e senha do Supabase Auth). Funcionár
 
 Os logins são criados por funções no banco (`ESTACIONAMENTO_SUPABASE_2_LOGINS.sql` e `ESTACIONAMENTO_SUPABASE_3_FUNCIONARIOS.sql`), sem chave secreta na Vercel.
 
+**Cobrança na entrada e recibo:** a entrada registra as diárias pagas (1 por padrão), a lavação e a forma de pagamento (`pgEntrada`) e abre o recibo em imagem/texto para enviar pelo WhatsApp (compartilhar imagem no celular, ou link wa.me com o texto para o número do cliente). A saída cobra só a diferença (`pgSaida`) e gera o recibo de saída. O fechamento soma os pagamentos pela data em que foram recebidos.
+
 **Mensalistas:** aba Mensal. Qualquer atendente cadastra, recebe e altera o valor. Os recebimentos ficam em `meses/<mês>/mensalidades` e entram no fechamento do mês de referência. Na entrada do pátio, o cliente pode ser marcado como mensalista (não cobra diária). A placa é opcional: sem placa, basta descrever o veículo.
 
 ## Configuração (uma vez só)
