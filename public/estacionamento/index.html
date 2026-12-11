@@ -69,6 +69,7 @@ input[type=checkbox],input[type=radio]{width:auto;min-height:0;display:inline;ma
 .ftabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 12px}.ftabs button{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:24px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}.ftabs button.on{background:var(--asph);color:#fff;border-color:var(--asph)}
 .fbig{font:700 clamp(40px,8vw,56px)/1 'Barlow Condensed',sans-serif;margin:4px 0 10px}
 .pixbox{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--yel);color:var(--yink);border-radius:12px;padding:12px 14px;margin-top:12px}.pixbox strong{font:700 26px 'Barlow Condensed',sans-serif;letter-spacing:.03em}
+.apg{margin-top:12px}.apg h4{margin:0 0 4px;font:700 18px 'Barlow Condensed',sans-serif;display:flex;gap:10px;align-items:center;justify-content:space-between}.apr{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer}.apr input{width:22px;height:22px;flex:none}.apr span{flex:1}.apr b{white-space:nowrap}
 .div3{display:grid;grid-template-columns:minmax(0,1fr) 90px 90px;gap:8px;align-items:end}.div3 input{margin:0}
 .cobra{border:2px solid var(--line);border-radius:12px;padding:12px}.cobra>*+*{margin-top:10px}.cobra .total strong{font-size:32px}
 .tag.r{background:var(--red);color:#fff;border-color:var(--red)}.tag.g{background:#1f7a46;color:#fff;border-color:#1f7a46}
@@ -265,6 +266,9 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <button class="btn primary">Salvar ajustes</button>
   </form>
   <div class="box"><h3>Tabela de preços</h3><p class="small mute" style="margin:0 0 6px">Tipos: <strong>Diária</strong> (a cada 24h, com tolerância), <strong>Hora</strong> (a cada hora, sem tolerância), <strong>Até horário</strong> (vale até o horário indicado no mesmo dia; depois cobra a diária do dia). Nas datas especiais, só as tarifas daquela data aparecem na entrada.</p><div id="precosEd"></div></div>
+  <div class="box"><h3>Apagar lançamentos</h3><p class="small mute" style="margin:0 0 8px">Para limpar testes ou lançamentos errados. Escolha o mês, marque o que quer apagar e confirme. Apagar não pode ser desfeito.</p>
+    <div class="ctrl" style="margin-bottom:8px"><label>Mês<input type="month" id="apMes"></label><button class="btn" type="button" id="apCarregar">Mostrar lançamentos</button></div>
+    <div id="apBody"></div></div>
   <div class="box users"><h3>Usuários</h3><div id="uList"></div></div>
   <form id="fUser" class="stackf box">
     <h3>Novo funcionário</h3>
@@ -1034,6 +1038,42 @@ $('#precosEd').addEventListener('submit',e=>{e.preventDefault();
   const padrao=ler($('#precosEd [data-g=padrao]'));if(!padrao.length)return toast('Cadastre pelo menos uma tarifa no preço normal',true);
   const especiais=[...$$('#precosEd .pesp')].map(g=>({data:g.querySelector('.pd').value,opcoes:ler(g)})).filter(x=>x.data&&x.opcoes.length).sort((a,b)=>a.data.localeCompare(b.data));
   busy(e.submitter,async()=>{await S.db.doc('config/precos').set({padrao,especiais});document.activeElement.blur();toast('Tabela de preços salva');renderTarSelect(true)})});
+
+/* ---------- apagar lançamentos (master) ---------- */
+let apItens=[];
+$('#apMes').value=mkey(new Date());
+async function apCarregar(){
+  const k=$('#apMes').value||mkey(new Date());$('#apBody').innerHTML='<p class="mute">Carregando…</p>';
+  try{const [tq,mq,dq,lq,aq]=await Promise.all([col(k).get(),S.db.collection(`meses/${k}/mensalidades`).get(),S.db.collection(`meses/${k}/despesas`).get(),S.db.collection('mensalistas').get(),S.db.collection('acertos').get()]);
+    const st=monthStart(k),en=monthEnd(k);
+    apItens=[
+      ...tq.docs.map(d=>{const t={...d.data(),_id:d.id};return{g:'Entradas e saídas',path:`meses/${k}/tickets/${d.id}`,txt:`${ident(t)} · entrou ${fmtDT(t.entrada)}${t.status==='saiu'?' · saiu '+fmtDT(t.saida):' · no pátio'}`,v:pagoTotal(t)}}).sort((a,b)=>a.txt.localeCompare(b.txt)),
+      ...mq.docs.map(d=>{const x=d.data();return{g:'Mensalidades recebidas',path:`meses/${k}/mensalidades/${d.id}`,txt:`${x.nome||''} · ${dm(x.data)} · ${x.pagamento||''}`,v:num(x.valor)}}),
+      ...dq.docs.map(d=>{const x=d.data();return{g:'Despesas',path:`meses/${k}/despesas/${d.id}`,txt:`${x.desc||''} · ${dm(x.data)}`,v:num(x.valor)}}),
+      ...aq.docs.filter(d=>{const w=num(d.data().ws);return w>=addDias(st,-6)&&w<en}).map(d=>{const x=d.data();return{g:'Acertos semanais (pagamentos ao André)',path:`acertos/${d.id}`,txt:`semana de ${dm(x.ws)} · registrado em ${dm(x.data)}`,v:num(x.partes?.[0]?.total)}}),
+      ...lq.docs.map(d=>{const x=d.data();return{g:'Mensalistas cadastrados (todos os meses)',path:`mensalistas/${d.id}`,txt:`${x.nome||''}${x.veiculo?' · '+x.veiculo:''}${x.ativo===false?' · inativo':''}`,v:num(x.valor)}})];
+    apRender()}catch(e){$('#apBody').innerHTML='<p class="empty">Não foi possível carregar. Tente de novo.</p>'}
+}
+function apRender(){
+  if(!apItens.length){$('#apBody').innerHTML=`<p class="empty">Nenhum lançamento em ${esc(mName($('#apMes').value||mkey(new Date())))}.</p>`;return}
+  const gs=[...new Set(apItens.map(x=>x.g))];
+  $('#apBody').innerHTML=`<div class="acts" style="justify-content:flex-start"><button type="button" class="btn sm" data-ap="todos">Marcar tudo</button><button type="button" class="btn sm" data-ap="nada">Desmarcar</button></div>
+  ${gs.map(g=>`<div class="apg"><h4><span>${esc(g)}</span><button type="button" class="btn sm ghost" data-apg="${esc(g)}">marcar grupo</button></h4>${apItens.map((x,i)=>x.g!==g?'':`<label class="apr"><input type="checkbox" data-i="${i}"><span>${esc(x.txt)}</span><b>${x.v?brl(x.v):''}</b></label>`).join('')}</div>`).join('')}
+  <div class="acts" style="justify-content:flex-start;margin-top:14px"><button type="button" class="btn danger" id="apApagar" disabled>Apagar selecionados</button></div>`;
+}
+function apConta(){const n=$$('#apBody input[data-i]:checked').length,b=$('#apApagar');if(b){b.disabled=!n;b.textContent=n?`Apagar ${pl(n,'lançamento','lançamentos')}`:'Apagar selecionados'}}
+$('#apCarregar').onclick=apCarregar;$('#apMes').onchange=apCarregar;
+$('#apBody').addEventListener('change',apConta);
+$('#apBody').addEventListener('click',async e=>{const t=e.target;
+  if(t.dataset.ap){$$('#apBody input[data-i]').forEach(c=>c.checked=t.dataset.ap==='todos');apConta();return}
+  if(t.dataset.apg){const g=t.dataset.apg,cs=$$('#apBody input[data-i]').filter(c=>apItens[c.dataset.i].g===g),on=!cs.every(c=>c.checked);cs.forEach(c=>c.checked=on);apConta();return}
+  if(t.id==='apApagar'){const sel=$$('#apBody input[data-i]:checked').map(c=>apItens[c.dataset.i]);if(!sel.length)return;
+    const grupos=[...new Set(sel.map(x=>x.g))].map(g=>`${sel.filter(x=>x.g===g).length} em ${g.toLowerCase()}`).join(', ');
+    if(!await ask(`Apagar ${pl(sel.length,'lançamento','lançamentos')} (${grupos})? Isso não pode ser desfeito.`,'Apagar'))return;
+    t.disabled=true;let ok=0,erro=0;
+    for(const x of sel){t.textContent=`Apagando ${ok+erro+1} de ${sel.length}…`;try{await S.db.doc(x.path).delete();ok++}catch(err){erro++}}
+    toast(erro?`${ok} apagados, ${erro} com erro`:`${pl(ok,'lançamento apagado','lançamentos apagados')}`,!!erro);
+    S.rep=null;S.fin.dados=null;window.EstacConta?.atualizar();await apCarregar()}});
 
 /* ---------- ajustes ---------- */
 function renderAj(){
