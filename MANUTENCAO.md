@@ -51,3 +51,13 @@ Quem recebe o aviso é definido pelo Administrador em **Configurações** (padr�
 - Se o e-mail falhar, aparece **Reenviar e-mail** no mesmo serviço.
 - **Próximos pagamentos** (em Pagamentos e na Visão geral) lista tudo o que está liberado e não pago, agrupado por data, com quantidade, prestadores e total.
 - Banco: `MANUTENCAO_SUPABASE_V5.sql`. A data de pagamento só muda pela finalização ou pela antecipação.
+
+## Telefones estrangeiros, chamado interno e PDFs em outros idiomas (v6)
+
+- **Telefone de outro país:** nos campos de WhatsApp/telefone há um seletor de país (Brasil, Argentina, Uruguai, Paraguai, Chile, EUA etc.). Brasil continua com DDD; os outros são gravados como `+54 9 11 2345 6789`, e o botão de WhatsApp usa o código do país.
+- **Chamado interno:** em **Chamados → + Abrir chamado interno**, qualquer colaborador abre um chamado em nome dele, a pedido do inquilino, do proprietário ou da própria imobiliária.
+  - O **motivo da abertura** é obrigatório.
+  - CPF, WhatsApp, e-mail e fotos são opcionais. Se houver e-mail, a pessoa recebe as atualizações.
+  - O chamado aparece com a etiqueta **Interno** e segue o mesmo fluxo.
+- **PDF em espanhol ou inglês:** o **comunicado ao proprietário** e a **proposta para aprovação** têm um seletor **Idioma** (Português, Español, English) na tela do PDF. Os textos digitados pela equipe saem como foram escritos.
+- Banco: `MANUTENCAO_SUPABASE_V6.sql`.

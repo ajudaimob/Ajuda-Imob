@@ -162,6 +162,11 @@ details.bloco summary{cursor:pointer;font-weight:600;color:var(--azul);min-heigh
 .prox-pag{display:grid;gap:8px;margin-top:6px}.pp-linha{display:grid;grid-template-columns:118px minmax(0,1fr) auto;gap:14px;align-items:center;padding:11px 14px;border:1px solid #E6DFD2;border-radius:10px;background:#FBF9F4}
 .pp-data b{display:block;text-transform:capitalize;color:#22386F}.pp-data span{font-size:.85rem;color:#6A6F7C}.pp-valor{font-weight:700;font-size:1.05rem;white-space:nowrap}.pp-ant{color:#6A4CE2;font-weight:600}.pp-atras{border-color:#F4723066;background:#FFF4EE}.pp-atras .pp-ant{color:#C2410C}
 @media(max-width:600px){.pp-linha{grid-template-columns:1fr auto}.pp-info{grid-column:1/-1;order:3}}
+.idioma{display:flex;align-items:center;gap:6px;font-size:.85rem;color:#fff}.idioma select{padding:6px 8px;border-radius:6px;border:0;font:inherit;color:#1D2433}
+.aviso-idioma{margin:0 auto 10px;max-width:820px;background:#FFF6C7;color:#5c4a00;padding:8px 12px;border-radius:8px;font-size:.85rem}
+.tel-int{display:flex;gap:6px}.tel-int select{flex:0 0 auto;width:118px;padding:0 6px}.tel-int input{flex:1;min-width:0}
+.tag-int{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.04em;background:#6A4CE2;color:#fff;border-radius:99px;padding:1px 8px;vertical-align:middle}
+.cartao-interno{border-left:4px solid #6A4CE2}
 .modal{position:fixed;inset:0;z-index:40;background:rgba(20,26,40,.55);display:flex;align-items:flex-start;justify-content:center;padding:28px 12px;overflow-y:auto}
 .modal-in{width:min(820px,100%)}.modal-bar{display:flex;justify-content:space-between;align-items:center;color:#fff;margin-bottom:10px;gap:10px;flex-wrap:wrap}.modal-bar .botao{min-height:38px;padding:7px 14px}
 .folha{background:#fff;border-radius:4px;box-shadow:0 20px 50px rgba(0,0,0,.3);padding:44px 48px 30px;font-size:.82rem;line-height:1.55;color:#1D2433}
@@ -222,6 +227,15 @@ const soDig = s => String(s||'').replace(/\D+/g,'');
 const cpfValido = c => { c = soDig(c); if (c.length!==11 || /^(\d)\1{10}$/.test(c)) return false; for (let t=9;t<11;t++){let s=0;for(let i=0;i<t;i++)s+=+c[i]*(t+1-i);if(+c[t]!==((10*s)%11)%10)return false;} return true; };
 const cpfFmt = c => soDig(c).replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');
 const mascCPF = v => soDig(v).slice(0,11).replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');
+const DDIS = [['55','Brasil'],['54','Argentina'],['598','Uruguai'],['595','Paraguai'],['56','Chile'],['591','Bolívia'],['51','Peru'],['57','Colômbia'],['58','Venezuela'],['1','EUA / Canadá'],['351','Portugal'],['34','Espanha'],['39','Itália'],['33','França'],['49','Alemanha'],['41','Suíça'],['44','Reino Unido'],['972','Israel']];
+const bandeira = d => ({'55':'🇧🇷','54':'🇦🇷','598':'🇺🇾','595':'🇵🇾','56':'🇨🇱','591':'🇧🇴','51':'🇵🇪','57':'🇨🇴','58':'🇻🇪','1':'🇺🇸','351':'🇵🇹','34':'🇪🇸','39':'🇮🇹','33':'🇫🇷','49':'🇩🇪','41':'🇨🇭','44':'🇬🇧','972':'🇮🇱'})[d]||'🌐';
+function telSep(v) { v=String(v||'').trim(); if (!v.startsWith('+')) return {ddi:'55', num:v}; const d=soDig(v); const k=DDIS.map(x=>x[0]).sort((a,b)=>b.length-a.length).find(x=>d.startsWith(x)); return k?{ddi:k, num:d.slice(k.length)}:{ddi:'55', num:v}; }
+function campoTel(id, valor, rotulo, dica, obrig) { const t=telSep(valor); const br=t.ddi==='55';
+  return `<label>${rotulo}${obrig?' *':''}<span class="tel-int"><select id="${id}-ddi" aria-label="País do telefone">${DDIS.map(([d,n])=>`<option value="${d}"${d===t.ddi?' selected':''}>${bandeira(d)} +${d} ${n}</option>`).join('')}</select><input id="${id}" inputmode="tel" autocomplete="tel" value="${esc(br?mascTel(t.num):t.num)}" placeholder="${br?'(48) 99999-9999':'Número com código de área'}"></span>${dica?`<small>${dica}</small>`:''}</label>`; }
+function ligaTel(id) { const i=$('#'+id), d=$('#'+id+'-ddi'); if(!i) return; const f=()=>{ i.value = d.value==='55' ? mascTel(i.value) : i.value.replace(/[^\d\s-]/g,'').slice(0,20); i.placeholder = d.value==='55'?'(48) 99999-9999':'Número com código de área'; }; i.oninput=f; d.onchange=()=>{f(); i.focus();}; }
+function valorTel(id) { const i=$('#'+id), d=$('#'+id+'-ddi'); const n=soDig(i.value); if(!n) return ''; return d.value==='55' ? mascTel(n) : `+${d.value} ${i.value.trim().replace(/\s+/g,' ')}`; }
+const telOk = v => !v ? false : v.startsWith('+') ? soDig(v).length>=8 && soDig(v).length<=15 : [10,11].includes(soDig(v).length);
+const waNum = v => String(v||'').trim().startsWith('+') ? soDig(v) : '55'+soDig(v);
 const mascTel = v => { v=soDig(v).slice(0,11); return v.length<=10 ? v.replace(/(\d{2})(\d)/,'($1) $2').replace(/(\d{4})(\d)/,'$1-$2') : v.replace(/(\d{2})(\d)/,'($1) $2').replace(/(\d{5})(\d)/,'$1-$2'); };
 const mascMoeda = v => { v=soDig(v); if(!v) return ''; return (parseInt(v,10)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); };
 const valor = s => +String(s||'').replace(/\./g,'').replace(',','.') || 0;
@@ -253,6 +267,14 @@ const ICO = {
 const icone = (n, t=22) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]||''}</svg>`;
 const TIPOS = ['Hidráulica (vazamento, entupimento, torneira, descarga)','Elétrica (tomadas, disjuntor, iluminação, chuveiro)','Infiltração / umidade / telhado','Portas, janelas e fechaduras','Pintura e reboco','Pisos e revestimentos','Aquecedor / gás','Ar-condicionado','Armários e marcenaria','Portão, interfone ou campainha','Dedetização / pragas','Outro'];
 const tipoCurto = t => t.replace(/\s*\(.*\)$/,'');
+/* Documentos ao proprietário em português, espanhol ou inglês (cliente estrangeiro) */
+const IDIOMAS = {pt:'Português', es:'Español', en:'English'};
+const TIPOS_TR = {es:{'Hidráulica':'Hidráulica','Elétrica':'Electricidad','Infiltração / umidade / telhado':'Filtraciones / humedad / techo','Portas, janelas e fechaduras':'Puertas, ventanas y cerraduras','Pintura e reboco':'Pintura y revoque','Pisos e revestimentos':'Pisos y revestimientos','Aquecedor / gás':'Calentador / gas','Ar-condicionado':'Aire acondicionado','Armários e marcenaria':'Muebles y carpintería','Portão, interfone ou campainha':'Portón, portero eléctrico o timbre','Dedetização / pragas':'Control de plagas','Outro':'Otro'},
+  en:{'Hidráulica':'Plumbing','Elétrica':'Electrical','Infiltração / umidade / telhado':'Leaks / damp / roof','Portas, janelas e fechaduras':'Doors, windows and locks','Pintura e reboco':'Painting and plaster','Pisos e revestimentos':'Floors and tiling','Aquecedor / gás':'Water heater / gas','Ar-condicionado':'Air conditioning','Armários e marcenaria':'Cabinets and woodwork','Portão, interfone ou campainha':'Gate, intercom or doorbell','Dedetização / pragas':'Pest control','Outro':'Other'}};
+const tipoIdioma = (t, l) => { const k=tipoCurto(t); return (TIPOS_TR[l]&&TIPOS_TR[l][k])||k; };
+const MESES_ES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const MESES_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const dataIdioma = (d, l) => { const [a,m,dd]=String(d).slice(0,10).split('-'); return l==='en' ? `${MESES_EN[+m-1]} ${+dd}, ${a}` : l==='es' ? `${+dd}/${m}/${a}` : `${dd}/${m}/${a}`; };
 
 let toastT; function toast(html, ms=4500) { const t=$('#toast'); t.innerHTML=html; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'), ms); }
 const erroMsg = e => (e && (e.message || e.error_description)) ? String(e.message || e.error_description).replace(/^.*?exception:\s*/i,'') : 'Algo deu errado. Tente de novo.';
@@ -274,7 +296,7 @@ const podePagar = () => USER && ['master_plus','master','administrativo'].includ
 const TAXA = () => +CONF.taxa_percentual || 20;
 
 function deLinha(r) {
-  return { id:r.id, protocolo:r.protocolo, status:r.status, visto:r.visto, cpf:r.cpf, nome:r.nome, telefone:r.telefone, email:r.email, codigo:r.codigo,
+  return { id:r.id, protocolo:r.protocolo, status:r.status, visto:r.visto, cpf:r.cpf, interno:!!r.interno, origem:r.origem||'inquilino', abertoPor:r.aberto_por||'', motivoInterno:r.motivo_interno||'', nome:r.nome, telefone:r.telefone, email:r.email, codigo:r.codigo,
     tipos:r.tipos||[], outro:r.outro, descricao:r.descricao, fotosP:r.fotos||[], criado:tsLocal(r.criado), endereco:r.endereco, parecer:r.parecer, motivo:r.motivo,
     avaliadoPor:r.avaliado_por, avaliadoEm:tsLocal(r.avaliado_em), prop:{nome:r.prop_nome, email:r.prop_email, tel:r.prop_tel}, orcs:r.orcamentos||[], orcId:r.orc_id,
     valorServico:r.valor_servico==null?null:+r.valor_servico, taxa:r.taxa==null?null:+r.taxa, valorTaxa:r.valor_taxa==null?null:+r.valor_taxa, valorTotal:r.valor_total==null?null:+r.valor_total,
@@ -347,13 +369,13 @@ function menu(h) {
 async function render() {
   const h = location.hash.slice(1) || 'inicio';
   if (h==='sair') { await sb.auth.signOut(); USER=null; CHAMADOS=[]; return ir('inicio'); }
-  const priv = ['painel','dashboard','configuracoes','colaboradores','senha','pagamentos'].includes(h) || h.startsWith('chamado-');
+  const priv = ['painel','dashboard','configuracoes','colaboradores','senha','pagamentos','novo-chamado'].includes(h) || h.startsWith('chamado-');
   if (priv && !USER) return ir('login');
   if (h==='login' && USER) return ir(USER.perfil==='administrativo'?'dashboard':'painel');
   if ((h==='configuracoes'||h==='colaboradores') && !ehAdmin()) return ir('painel');
   if (h==='pagamentos' && !podePagar()) return ir('painel');
   menu(h);
-  const views = {inicio:vInicio, abrir:vAbrir, acompanhar:vAcompanhar, login:vLogin, painel:vPainel, dashboard:vDashboard, configuracoes:vConfig, colaboradores:vColab, senha:vSenha, pagamentos:vPagamentos};
+  const views = {inicio:vInicio, abrir:vAbrir, acompanhar:vAcompanhar, login:vLogin, painel:vPainel, dashboard:vDashboard, configuracoes:vConfig, colaboradores:vColab, senha:vSenha, pagamentos:vPagamentos, 'novo-chamado':vNovoInterno};
   let html;
   if (h.startsWith('chamado-')) html = await vChamado(h.slice(8));
   else html = await (views[h] || vInicio)();
@@ -381,7 +403,7 @@ function vAbrir() {
     <div class="grade-campos"><label>Código do imóvel *<input id="codigo" maxlength="40" placeholder="Ex.: 1234"><small class="dica-codigo">📄 Você encontra este código no <b>contrato de locação assinado com a SC Imóveis</b>.</small></label>
       <label>Nome completo *<input id="nome" maxlength="160" autocomplete="name"></label>
       <label class="col-cheia">Endereço completo do imóvel *<input id="endereco" maxlength="250" autocomplete="street-address" placeholder="Rua, número, complemento (apto/bloco), bairro e cidade"></label>
-      <label>WhatsApp para contato *<input id="tel" inputmode="tel" autocomplete="tel" placeholder="(48) 99999-9999"><small>Nossa equipe vai falar com você por este número.</small></label>
+      ${campoTel('tel','','WhatsApp para contato','Nossa equipe vai falar com você por este número. Estrangeiro? Escolha o país.',true)}
       <label>E-mail *<input id="email" type="email" autocomplete="email"><small>Você recebe aqui o protocolo e cada atualização do chamado.</small></label></div>
     <fieldset><legend>Tipo de manutenção * <span class="suave">(marque um ou mais)</span></legend><div class="opcoes">${TIPOS.map(t=>`<label class="opcao"><input type="checkbox" name="tipo" value="${esc(t)}"><span>${esc(t)}</span></label>`).join('')}</div>
       <label id="campo-outro" hidden style="margin-top:10px">Qual?<input id="outro" maxlength="200"></label></fieldset>
@@ -416,12 +438,12 @@ function vPainel() {
   l.sort((a,b)=> (a.visto-b.visto) || b.criado.localeCompare(a.criado));
   const nv = CHAMADOS.filter(c=>!c.visto).length;
   const card = (k,lab,cor,n) => `<a data-f="${k}" class="${filtroPainel===k?'ativo':''}" style="--c:${cor}"><b>${n}</b><span>${lab}</span></a>`;
-  return `<div class="cab-pag"><div><p class="rotulo">Painel de manutenção</p><h1>Chamados</h1></div><button class="botao botao-pequeno" id="atualizar">Atualizar</button></div>
+  return `<div class="cab-pag"><div><p class="rotulo">Painel de manutenção</p><h1>Chamados</h1></div><span style="display:flex;gap:8px;flex-wrap:wrap"><a class="botao botao-pequeno botao-primario" href="#novo-chamado">+ Abrir chamado interno</a><button class="botao botao-pequeno" id="atualizar">Atualizar</button></span></div>
   ${nv&&opera()?`<div class="alerta alerta-aviso"><strong>${nv} chamado${nv>1?'s novos':' novo'}</strong> aguardando sua primeira leitura.</div>`:''}
   <nav class="resumo">${card('abertos','Em andamento','#22386F',ABERTOS.reduce((s,k)=>s+(cont[k]||0),0))}${FLUXO.map(k=>card(k,STATUS[k][0],STATUS[k][1],cont[k]||0)).join('')}${card('todos','Todos','#9A968F',CHAMADOS.length)}</nav>
   <section class="cartao"><form class="filtros" id="f-busca"><input type="search" id="busca" value="${esc(buscaPainel)}" placeholder="Buscar protocolo, imóvel, inquilino, proprietário ou CPF"><button class="botao">Buscar</button></form>
-  ${!l.length?'<p class="vazio">Nenhum chamado por aqui.</p>':`<div class="scroll"><table class="tabela"><thead><tr><th>Protocolo</th><th>Imóvel</th><th>Inquilino</th><th>Tipo</th><th>Aberto em</th><th>Situação</th><th class="dir">Valor</th></tr></thead><tbody>
-  ${l.slice(0,300).map(c=>`<tr class="clic ${c.visto?'':'nv'}" data-id="${c.id}"><td class="nowrap"><a href="#chamado-${c.id}">${esc(c.protocolo)}</a></td><td><strong>${esc(c.codigo)}</strong></td><td>${esc(c.nome)}<br><span class="suave pequeno">${esc(c.telefone)}</span></td>
+  ${!l.length?'<p class="vazio">Nenhum chamado por aqui.</p>':`<div class="scroll"><table class="tabela"><thead><tr><th>Protocolo</th><th>Imóvel</th><th>Solicitante</th><th>Tipo</th><th>Aberto em</th><th>Situação</th><th class="dir">Valor</th></tr></thead><tbody>
+  ${l.slice(0,300).map(c=>`<tr class="clic ${c.visto?'':'nv'}" data-id="${c.id}"><td class="nowrap"><a href="#chamado-${c.id}">${esc(c.protocolo)}</a></td><td><strong>${esc(c.codigo)}</strong></td><td>${esc(c.nome)}${c.interno?` <span class="tag-int" title="Aberto por ${esc(c.abertoPor)}">Interno</span>`:''}<br><span class="suave pequeno">${esc(c.interno?'por '+c.abertoPor:c.telefone)}</span></td>
     <td class="pequeno">${esc(tipoCurto(c.tipos[0]||''))}${c.tipos.length>1?` <span class="suave">+${c.tipos.length-1}</span>`:''}<br><span class="suave">${c.fotosP.length} foto(s)</span></td><td class="pequeno nowrap">${dataBR(c.criado)}</td><td>${badge(c.status)}</td><td class="dir pequeno">${c.valorTotal!=null?moeda(c.valorTotal):'—'}</td></tr>`).join('')}
   </tbody></table></div>`}</section>`;
 }
@@ -437,12 +459,13 @@ async function vChamado(id) {
   const orcs=[...c.orcs].sort((a,b)=>a.valor-b.valor), barato=orcs[0], esc_=c.orcs.find(o=>o.id===c.orcId)||barato;
   const H = [];
   H.push(`<div class="cab-pag"><div><p class="rotulo"><a href="#painel">← Chamados</a></p><h1>${esc(c.protocolo)} · Imóvel ${esc(c.codigo)}</h1><span class="suave pequeno">Aberto em ${dataBR(c.criado)}</span></div><div>${badge(s)}</div></div><div class="grade-ch"><div>`);
-  H.push(`<section class="cartao"><h2>Solicitação do inquilino</h2><dl class="dados"><div><dt>Inquilino</dt><dd>${esc(c.nome)}</dd></div><div><dt>CPF</dt><dd>${cpfFmt(c.cpf)}</dd></div><div><dt>WhatsApp</dt><dd><a href="https://wa.me/55${soDig(c.telefone)}" target="_blank" rel="noopener">${esc(c.telefone)}</a></dd></div><div><dt>E-mail</dt><dd>${esc(c.email||'—')}</dd></div><div><dt>Código do imóvel</dt><dd><strong>${esc(c.codigo)}</strong></dd></div><div style="grid-column:1/-1"><dt>Endereço do imóvel</dt><dd>${esc(c.endereco||'—')}</dd></div><div><dt>Data da solicitação</dt><dd>${dataBR(c.criado)}</dd></div><div style="grid-column:1/-1"><dt>Tipo de manutenção</dt><dd>${esc(c.tipos.join(' · '))}${c.outro?' — '+esc(c.outro):''}</dd></div></dl><p class="descricao">${esc(c.descricao)}</p></section>`);
+  if (c.interno) H.push(`<section class="cartao cartao-interno"><h2>Chamado interno</h2><dl class="dados"><div><dt>Aberto por</dt><dd><strong>${esc(c.abertoPor)}</strong></dd></div><div><dt>Pedido por</dt><dd>${esc(ORIGENS[c.origem]||c.origem)}</dd></div><div style="grid-column:1/-1"><dt>Motivo da abertura</dt><dd>${esc(c.motivoInterno)}</dd></div></dl></section>`);
+  H.push(`<section class="cartao"><h2>${c.interno?'Solicitação':'Solicitação do inquilino'}</h2><dl class="dados"><div><dt>${c.interno?'Solicitante':'Inquilino'}</dt><dd>${esc(c.nome)}</dd></div>${c.cpf?`<div><dt>CPF</dt><dd>${cpfFmt(c.cpf)}</dd></div>`:''}<div><dt>WhatsApp</dt><dd>${c.telefone?`<a href="https://wa.me/${waNum(c.telefone)}" target="_blank" rel="noopener">${esc(c.telefone)}</a>`:'—'}</dd></div><div><dt>E-mail</dt><dd>${esc(c.email||'—')}</dd></div><div><dt>Código do imóvel</dt><dd><strong>${esc(c.codigo)}</strong></dd></div><div style="grid-column:1/-1"><dt>Endereço do imóvel</dt><dd>${esc(c.endereco||'—')}</dd></div><div><dt>Data da solicitação</dt><dd>${dataBR(c.criado)}</dd></div><div style="grid-column:1/-1"><dt>Tipo de manutenção</dt><dd>${esc(c.tipos.join(' · '))}${c.outro?' — '+esc(c.outro):''}</dd></div></dl><p class="descricao">${esc(c.descricao)}</p></section>`);
   H.push(`<section class="cartao"><h2>Fotos (${c.fotosP.length})</h2><div class="galeria">${fotos.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Foto enviada pelo inquilino" loading="lazy"></a>`).join('')}</div></section>`);
   if (s==='novo' && op) H.push(`<section class="cartao etapa"><h2><span class="num">1</span> Avaliação da manutenção</h2><form class="form" id="f-aval">
     <div class="radio-linha"><label><input type="radio" name="dec" value="ap" checked> <strong>Aprovar</strong> — seguir para orçamentos</label><label><input type="radio" name="dec" value="rp"> <strong>Não aprovar</strong></label></div>
     <div id="b-ap" class="form"><label>Observações técnicas para os prestadores<small>Saem no PDF de solicitação de orçamento.</small><textarea id="parecer" rows="3" placeholder="Ex.: trocar sifão da pia da cozinha e verificar vedação do registro.">${esc(c.parecer)}</textarea></label>
-    <label>Endereço do imóvel<input id="end" value="${esc(c.endereco)}" placeholder="Informado pelo inquilino · aparece nos PDFs"></label><div class="grade-campos"><label>Proprietário *<input id="pnome" value="${esc(c.prop.nome)}"></label><label>Telefone do proprietário<input id="ptel" value="${esc(c.prop.tel)}"></label><label>E-mail do proprietário<input id="pemail" type="email" value="${esc(c.prop.email)}"></label></div></div>
+    <label>Endereço do imóvel<input id="end" value="${esc(c.endereco)}" placeholder="Informado pelo inquilino · aparece nos PDFs"></label><div class="grade-campos"><label>Proprietário *<input id="pnome" value="${esc(c.prop.nome)}"></label>${campoTel('ptel',c.prop.tel,'Telefone do proprietário','',false)}<label>E-mail do proprietário<input id="pemail" type="email" value="${esc(c.prop.email)}"></label></div></div>
     <div id="b-rp" hidden><label>Motivo *<textarea id="motivo" rows="3" placeholder="Ex.: manutenção de responsabilidade do inquilino conforme contrato."></textarea></label></div>
     <div><button class="botao botao-primario">Registrar avaliação</button></div></form></section>`);
   if (s==='reprovado') H.push(`<section class="cartao etapa"><h2>Não aprovado</h2><p>${esc(c.motivo)}</p><p class="suave pequeno">Por ${esc(c.avaliadoPor)} em ${dataBR(c.avaliadoEm)}</p></section>`);
@@ -472,8 +495,8 @@ async function vChamado(id) {
   const docs=[]; if (fase>=1||s==='recusado') docs.push(['orcamento','Solicitação de orçamento','Para enviar aos prestadores'],['comunicado','Comunicado ao proprietário','Informa que estamos orçando']);
   if (fase>=2||s==='recusado') docs.push(['proposta','Proposta para aprovação','Valor total com descritivo · ao proprietário']); if (fase>=3) docs.push(['administrativo','Arquivo para o administrativo','Dossiê completo com comprovante']);
   H.push(`<section class="cartao"><h2>Documentos (PDF)</h2>${docs.length?`<div class="pdfs">${docs.map(d=>`<button class="pdf-link" data-doc="${d[0]}"><span class="ico">PDF</span><span>${d[1]}<small>${d[2]}</small></span></button>`).join('')}</div>`:'<p class="suave pequeno">Os PDFs ficam disponíveis após a aprovação da manutenção.</p>'}
-    ${c.prop.tel&&['orcamento','aguardando'].includes(s)?`<p style="margin-top:12px"><a class="botao botao-pequeno" target="_blank" rel="noopener" href="https://wa.me/55${soDig(c.prop.tel)}?text=${encodeURIComponent('Olá, '+c.prop.nome.split(' ')[0]+'! Aqui é da SC Imóveis, sobre a manutenção do seu imóvel código '+c.codigo+' (protocolo '+c.protocolo+').')}">Abrir WhatsApp do proprietário</a></p>`:''}</section>`);
-  if (s!=='novo') H.push(`<section class="cartao"><h2>Imóvel e proprietário</h2>${op?`<form class="form compacto" id="f-dados"><label>Endereço do imóvel<input id="d-end" value="${esc(c.endereco)}"></label><label>Proprietário<input id="d-pn" value="${esc(c.prop.nome)}"></label><label>E-mail<input id="d-pe" type="email" value="${esc(c.prop.email)}"></label><label>Telefone<input id="d-pt" value="${esc(c.prop.tel)}"></label><div><button class="botao botao-pequeno">Salvar</button></div></form>`:`<dl class="dados"><div><dt>Endereço</dt><dd>${esc(c.endereco||'—')}</dd></div><div><dt>Proprietário</dt><dd>${esc(c.prop.nome)}</dd></div><div><dt>Contato</dt><dd>${esc([c.prop.email,c.prop.tel].filter(Boolean).join(' · ')||'—')}</dd></div></dl>`}</section>`);
+    ${c.prop.tel&&['orcamento','aguardando'].includes(s)?`<p style="margin-top:12px"><a class="botao botao-pequeno" target="_blank" rel="noopener" href="https://wa.me/${waNum(c.prop.tel)}?text=${encodeURIComponent('Olá, '+c.prop.nome.split(' ')[0]+'! Aqui é da SC Imóveis, sobre a manutenção do seu imóvel código '+c.codigo+' (protocolo '+c.protocolo+').')}">Abrir WhatsApp do proprietário</a></p>`:''}</section>`);
+  if (s!=='novo') H.push(`<section class="cartao"><h2>Imóvel e proprietário</h2>${op?`<form class="form compacto" id="f-dados"><label>Endereço do imóvel<input id="d-end" value="${esc(c.endereco)}"></label><label>Proprietário<input id="d-pn" value="${esc(c.prop.nome)}"></label><label>E-mail<input id="d-pe" type="email" value="${esc(c.prop.email)}"></label>${campoTel('d-pt',c.prop.tel,'Telefone','',false)}<div><button class="botao botao-pequeno">Salvar</button></div></form>`:`<dl class="dados"><div><dt>Endereço</dt><dd>${esc(c.endereco||'—')}</dd></div><div><dt>Proprietário</dt><dd>${esc(c.prop.nome)}</dd></div><div><dt>Contato</dt><dd>${esc([c.prop.email,c.prop.tel].filter(Boolean).join(' · ')||'—')}</dd></div></dl>`}</section>`);
   H.push(`<section class="cartao"><h2>Histórico</h2><ul class="historico">${[...c.hist].reverse().map(x=>`<li><strong>${esc(x.a)}</strong>${x.d?'<br>'+esc(x.d):''}<time>${dataBR(x.q)} · ${esc(x.u)}</time></li>`).join('')}</ul></section>`);
   if (op && ['reprovado','recusado','aguardando','aprovado','execucao','concluido'].includes(s)) H.push(`<section class="cartao"><details class="bloco"><summary>Corrigir / voltar uma etapa</summary>${FIN.includes(s)&&!ehAdmin()?'<p class="suave pequeno">Somente o administrador pode reabrir chamados aprovados.</p>':'<p class="suave pequeno">Volta o chamado uma etapa para corrigir informações. Nada é apagado.</p><button class="botao botao-pequeno" id="b-voltar">Voltar uma etapa</button>'}</details></section>`);
   if (ehAdmin()) H.push(`<section class="cartao"><details class="bloco"><summary style="color:var(--vermelho)">Excluir chamado</summary><p class="suave pequeno">Apaga o chamado e o histórico. Não tem volta. Digite <strong>${esc(c.protocolo)}</strong> para confirmar.</p><input id="ex-p" autocomplete="off"><p><button class="botao botao-pequeno botao-perigo" id="b-excluir">Excluir definitivamente</button></p></details></section>`);
@@ -579,8 +602,10 @@ function vPagamentos() {
 }
 
 /* ═════════ PDFs ═════════ */
-async function htmlPDF(c, doc) {
-  const tit = {orcamento:'Solicitação de orçamento',comunicado:'Comunicado ao proprietário',proposta:'Proposta para aprovação',administrativo:'Arquivo para o setor administrativo'}[doc];
+async function htmlPDF(c, doc, lg='pt') {
+  if (!['comunicado','proposta'].includes(doc)) lg='pt';
+  const T = {pt:{comunicado:'Comunicado ao proprietário',proposta:'Proposta para aprovação'}, es:{comunicado:'Comunicado al propietario',proposta:'Presupuesto para aprobación'}, en:{comunicado:'Notice to the owner',proposta:'Quote for approval'}};
+  const tit = lg==='pt' ? {orcamento:'Solicitação de orçamento',comunicado:'Comunicado ao proprietário',proposta:'Proposta para aprovação',administrativo:'Arquivo para o setor administrativo'}[doc] : T[lg][doc];
   const fotos = await urlsAssinadas(c.fotosP);
   const fts = n => fotos.length ? `<div class="fts">${fotos.slice(0,n).map(u=>`<img src="${esc(u)}" crossorigin="anonymous" alt="">`).join('')}</div>` : '';
   const hoje = new Date(); const ext = hoje.getDate()+' de '+MESES[hoje.getMonth()].toLowerCase()+' de '+hoje.getFullYear();
@@ -589,16 +614,44 @@ async function htmlPDF(c, doc) {
   const orcEsc = c.orcs.find(o=>o.id===c.orcId)||{};
   const contato = esc(CONF.contato_email || 'reservas@scimoveis.com.br');
   let b='';
+  if (lg!=='pt') {
+    const E = lg==='es';
+    const hj = isoLocal(new Date()); const dtx = E ? `${new Date().getDate()} de ${MESES_ES[new Date().getMonth()]} de ${new Date().getFullYear()}` : dataIdioma(hj,'en');
+    const sd = `<p>Florianópolis, ${dtx}.</p><p>${E?'Estimado(a)':'Dear'} <b>${esc(c.prop.nome||(E?'Propietario(a)':'Owner'))}</b>,</p>`;
+    const im = E ? `código <b>${esc(c.codigo)}</b>${c.endereco?', ubicado en '+esc(c.endereco):''}` : `code <b>${esc(c.codigo)}</b>${c.endereco?', located at '+esc(c.endereco):''}`;
+    const tp = esc(c.tipos.map(t=>tipoIdioma(t,lg)).join(', '));
+    const ass = `<p style="margin-top:16px">${E?'Atentamente,':'Kind regards,'}<br><b style="color:#22386F">${E?'Equipo de Mantenimiento':'Maintenance Team'}</b><br>SC Imóveis</p>`;
+    if (doc==='comunicado') b = E
+      ? `${sd}<p>Le informamos que el <b>${dataIdioma(c.criado,'es')}</b> ${c.interno?'se registró':'el/la inquilino(a) de su inmueble registró'} en nuestro sistema una solicitud de mantenimiento para su inmueble ${im} (protocolo <b>${esc(c.protocolo)}</b>): <b>${tp}</b>.</p><div class="cx"><small>DESCRIPCIÓN DE LA SOLICITUD</small><br>${esc(c.descricao)}</div>
+        <p style="margin-top:12px">Nuestro equipo de mantenimiento evaluó la solicitud y constató la necesidad de la reparación. Por eso, <b>ya estamos solicitando presupuestos</b> a proveedores de servicios de nuestra confianza.</p><p>En cuanto recibamos las propuestas, le enviaremos el valor y la descripción de los servicios para su aprobación. <b>Ningún servicio se realizará sin su autorización.</b></p><p>Quedamos a su disposición para cualquier aclaración.</p>${ass}
+        ${fotos.length?'<h3 class="qp">Fotos del problema</h3>'+fts(6):''}`
+      : `${sd}<p>We would like to inform you that on <b>${dataIdioma(c.criado,'en')}</b> ${c.interno?'a maintenance request was registered':'the tenant of your property registered a maintenance request'} in our system for your property ${im} (protocol <b>${esc(c.protocolo)}</b>): <b>${tp}</b>.</p><div class="cx"><small>REQUEST DESCRIPTION</small><br>${esc(c.descricao)}</div>
+        <p style="margin-top:12px">Our maintenance team has assessed the request and confirmed that the repair is needed. We are therefore <b>already requesting quotes</b> from trusted service providers.</p><p>As soon as we receive the proposals, we will send you the price and a description of the work for your approval. <b>No work will be carried out without your authorization.</b></p><p>Please do not hesitate to contact us if you have any questions.</p>${ass}
+        ${fotos.length?'<h3 class="qp">Photos of the problem</h3>'+fts(6):''}`;
+    if (doc==='proposta') b = E
+      ? `${sd}<p>Conforme lo comunicado anteriormente, concluimos la cotización del servicio de mantenimiento solicitado para su inmueble ${im} (protocolo <b>${esc(c.protocolo)}</b>). A continuación presentamos el presupuesto para su aprobación.</p>
+        <h3>Descripción de los servicios</h3><div class="cx">${esc(c.descritivo)}</div><p style="margin-top:8px">Tipo: <b>${tp}</b> · Plazo de ejecución: <b>${esc(c.prazo||'—')}</b></p>
+        <h3>Valor</h3><table><tr class="tot"><td>Valor total del servicio</td><td style="text-align:right">${moeda(c.valorTotal)}</td></tr></table><p><small>Valor en reales brasileños (BRL).</small></p>
+        <h3>Cómo aprobar</h3><p>Para autorizar la ejecución, basta con confirmar la aprobación por WhatsApp o por el correo <b>${contato}</b>, o firmar abajo y devolvernos este documento.</p><div class="cx">( &nbsp; ) <b>Apruebo</b> la ejecución del servicio descrito, por un valor total de <b>${moeda(c.valorTotal)}</b>.<br>( &nbsp; ) <b>No apruebo</b>.</div>
+        <div class="assin"><div>${esc(c.prop.nome)}<br><small>Propietario(a)</small></div><div>Fecha: ____/____/________</div></div>${ass}
+        ${fotos.length?'<h3 class="qp">Fotos del problema</h3>'+fts(4):''}`
+      : `${sd}<p>Following our previous notice, we have completed the quotation for the maintenance service requested for your property ${im} (protocol <b>${esc(c.protocolo)}</b>). Please find below the quote for your approval.</p>
+        <h3>Description of the work</h3><div class="cx">${esc(c.descritivo)}</div><p style="margin-top:8px">Type: <b>${tp}</b> · Completion time: <b>${esc(c.prazo||'—')}</b></p>
+        <h3>Price</h3><table><tr class="tot"><td>Total price of the service</td><td style="text-align:right">${moeda(c.valorTotal)}</td></tr></table><p><small>Amount in Brazilian reais (BRL).</small></p>
+        <h3>How to approve</h3><p>To authorize the work, simply confirm your approval by WhatsApp or by email at <b>${contato}</b>, or sign below and return this document to us.</p><div class="cx">( &nbsp; ) <b>I approve</b> the work described above, for a total price of <b>${moeda(c.valorTotal)}</b>.<br>( &nbsp; ) <b>I do not approve</b>.</div>
+        <div class="assin"><div>${esc(c.prop.nome)}<br><small>Owner</small></div><div>Date: ____/____/________</div></div>${ass}
+        ${fotos.length?'<h3 class="qp">Photos of the problem</h3>'+fts(4):''}`;
+  }
   if (doc==='orcamento') b=`<p>A <b>SC Imóveis</b> solicita orçamento para o serviço de manutenção descrito abaixo. Envie sua proposta com <b>valor total</b>, <b>prazo de execução</b> e <b>descrição do que será feito</b> (materiais e mão de obra) para <b>${contato}</b>, informando o protocolo <b>${esc(c.protocolo)}</b>.</p>
     <h3>Serviço</h3><table><tr><td><small>PROTOCOLO</small><br>${esc(c.protocolo)}</td><td><small>DATA DA SOLICITAÇÃO</small><br>${dataBR(c.criado,false)}</td><td><small>CÓDIGO DO IMÓVEL</small><br>${esc(c.codigo)}</td></tr><tr><td colspan="3"><small>TIPO DE MANUTENÇÃO</small><br>${esc(c.tipos.join(' · '))}${c.outro?' — '+esc(c.outro):''}${c.endereco?'<br><small>ENDEREÇO</small><br>'+esc(c.endereco):''}</td></tr></table>
     <h3>Descrição do problema</h3><div class="cx">${esc(c.descricao)}</div>${c.parecer?`<h3>Observações técnicas da imobiliária</h3><div class="cx" style="background:#FFF6C7">${esc(c.parecer)}</div>`:''}
     <h3>Visita técnica</h3><p>Caso seja necessário visitar o imóvel, agende previamente com a SC Imóveis pelo telefone <b>(48) 3239-1900</b>. Não entre em contato diretamente com o inquilino sem autorização da imobiliária.</p>
     <h3>Proposta do prestador</h3><table class="preencher"><tr><td>Empresa / prestador</td><td>CNPJ / CPF</td></tr><tr><td>Valor total (R$)</td><td>Prazo de execução</td></tr><tr><td colspan="2" style="height:60px">Descrição dos serviços e materiais</td></tr><tr><td>Telefone / e-mail</td><td>Data e assinatura</td></tr></table>
-    ${fotos.length?'<h3 class="qp">Fotos enviadas pelo inquilino</h3>'+fts(10):''}`;
-  if (doc==='comunicado') b=`${sauda}<p>Informamos que, em <b>${dataBR(c.criado,false)}</b>, o(a) inquilino(a) do seu imóvel ${imovel} registrou em nosso sistema uma solicitação de manutenção (protocolo <b>${esc(c.protocolo)}</b>): <b>${esc(c.tipos.map(tipoCurto).join(', '))}</b>.</p><div class="cx"><small>RELATO DO INQUILINO</small><br>${esc(c.descricao)}</div>
+    ${fotos.length?`<h3 class="qp">${c.interno?'Fotos do problema':'Fotos enviadas pelo inquilino'}</h3>`+fts(10):''}`;
+  if (doc==='comunicado'&&lg==='pt') b=`${sauda}<p>Informamos que, em <b>${dataBR(c.criado,false)}</b>, ${c.interno?'foi registrada em nosso sistema uma solicitação de manutenção para o seu imóvel '+imovel:'o(a) inquilino(a) do seu imóvel '+imovel+' registrou em nosso sistema uma solicitação de manutenção'} (protocolo <b>${esc(c.protocolo)}</b>): <b>${esc(c.tipos.map(tipoCurto).join(', '))}</b>.</p><div class="cx"><small>${c.interno?'DESCRIÇÃO DA SOLICITAÇÃO':'RELATO DO INQUILINO'}</small><br>${esc(c.descricao)}</div>
     <p style="margin-top:12px">Nossa equipe de manutenção avaliou o chamado e identificou a necessidade do reparo. Por isso, <b>já estamos solicitando orçamentos</b> junto a prestadores de serviço de nossa confiança.</p><p>Assim que recebermos as propostas, enviaremos a você o valor e a descrição dos serviços para aprovação. <b>Nenhum serviço será executado sem a sua autorização.</b></p><p>Ficamos à disposição para qualquer esclarecimento.</p><p style="margin-top:16px">Atenciosamente,<br><b style="color:#22386F">Equipe de Manutenção</b><br>SC Imóveis</p>
     ${fotos.length?'<h3 class="qp">Fotos do problema</h3>'+fts(6):''}`;
-  if (doc==='proposta') b=`${sauda}<p>Conforme comunicado anteriormente, concluímos a cotação do serviço de manutenção solicitado para o seu imóvel ${imovel} (protocolo <b>${esc(c.protocolo)}</b>). Apresentamos abaixo a proposta para sua aprovação.</p>
+  if (doc==='proposta'&&lg==='pt') b=`${sauda}<p>Conforme comunicado anteriormente, concluímos a cotação do serviço de manutenção solicitado para o seu imóvel ${imovel} (protocolo <b>${esc(c.protocolo)}</b>). Apresentamos abaixo a proposta para sua aprovação.</p>
     <h3>Descritivo dos serviços</h3><div class="cx">${esc(c.descritivo)}</div><p style="margin-top:8px">Tipo: <b>${esc(c.tipos.map(tipoCurto).join(', '))}</b> · Prazo de execução: <b>${esc(c.prazo||'—')}</b></p>
     <h3>Valor</h3><table><tr class="tot"><td>Valor total do serviço</td><td style="text-align:right">${moeda(c.valorTotal)}</td></tr></table>
     <h3>Como aprovar</h3><p>Para autorizar a execução, basta responder confirmando a aprovação pelo WhatsApp ou pelo e-mail <b>${contato}</b>, ou assinar abaixo e nos devolver este documento.</p><div class="cx">( &nbsp; ) <b>Aprovo</b> a execução do serviço descrito, no valor total de <b>${moeda(c.valorTotal)}</b>.<br>( &nbsp; ) <b>Não aprovo</b>.</div>
@@ -609,7 +662,7 @@ async function htmlPDF(c, doc) {
     b=`<div class="cx" style="background:#22386F;color:#fff"><small style="color:#FFD300">SERVIÇO AUTORIZADO PELO PROPRIETÁRIO · VALOR TOTAL APROVADO</small><div style="font-size:20pt;font-weight:700">${moeda(c.valorTotal)}</div>Imóvel ${esc(c.codigo)} · ${esc(c.tipos.map(tipoCurto).join(', '))} · aprovado via ${esc(c.aprovMeio)} em ${dataBR(c.aprovData,false)} · registrado por ${esc(c.aprovadoPor)}</div>
     <h3>Valores</h3><table><tr><td>Serviço — ${esc(orcEsc.fornecedor||'—')} <small>(valor a pagar ao prestador)</small></td><td style="text-align:right">${moeda(c.valorServico)}</td></tr><tr><td>Taxa de administração SC Imóveis (${c.taxa}%)</td><td style="text-align:right">${moeda(c.valorTaxa)}</td></tr><tr class="tot"><td>Total a debitar do proprietário</td><td style="text-align:right">${moeda(c.valorTotal)}</td></tr></table>
     <h3>Imóvel e proprietário</h3><p>Imóvel <b>${esc(c.codigo)}</b>${c.endereco?' · '+esc(c.endereco):''}<br>Proprietário: <b>${esc(c.prop.nome)}</b>${c.prop.email?' · '+esc(c.prop.email):''}${c.prop.tel?' · '+esc(c.prop.tel):''}</p>
-    <h3>Inquilino e solicitação</h3><p>${esc(c.nome)} · CPF ${cpfFmt(c.cpf)} · ${esc(c.telefone)}<br>Protocolo <b>${esc(c.protocolo)}</b> · aberto em ${dataBR(c.criado)} · avaliado por ${esc(c.avaliadoPor)} em ${dataBR(c.avaliadoEm)}</p><div class="cx"><small>RELATO DO INQUILINO</small><br>${esc(c.descricao)}</div>
+    <h3>${c.interno?'Solicitação (chamado interno)':'Inquilino e solicitação'}</h3><p>${c.interno?`Aberto por <b>${esc(c.abertoPor)}</b> · ${esc(ORIGENS[c.origem]||'')}<br>Solicitante: `:''}${esc(c.nome)}${c.cpf?' · CPF '+cpfFmt(c.cpf):''}${c.telefone?' · '+esc(c.telefone):''}<br>Protocolo <b>${esc(c.protocolo)}</b> · aberto em ${dataBR(c.criado)} · avaliado por ${esc(c.avaliadoPor)} em ${dataBR(c.avaliadoEm)}</p>${c.interno?`<div class="cx" style="background:#FFF6C7"><small>MOTIVO DA ABERTURA INTERNA</small><br>${esc(c.motivoInterno)}</div>`:''}<div class="cx"><small>${c.interno?'DESCRIÇÃO DA SOLICITAÇÃO':'RELATO DO INQUILINO'}</small><br>${esc(c.descricao)}</div>
     <h3>Descritivo aprovado</h3><div class="cx">${esc(c.descritivo)}</div><p>Prazo de execução: ${esc(c.prazo||'—')} · proposta enviada em ${dataBR(c.propostaEm)}</p>
     <h3>Orçamentos recebidos</h3><table>${[...c.orcs].sort((a,b)=>a.valor-b.valor).map(o=>`<tr style="${o.id===c.orcId?'background:#FFF6C7':''}"><td><b>${esc(o.fornecedor)}</b>${o.id===c.orcId?' · ESCOLHIDO':''}${o.descricao?'<br><small>'+esc(o.descricao)+'</small>':''}</td><td>${esc(o.contato||'')}</td><td>${esc(o.prazo||'')}</td><td style="text-align:right">${moeda(o.valor)}</td></tr>`).join('')}</table>
     <h3>Histórico do chamado</h3><table>${c.hist.filter(x=>x.a!=='PDF gerado').map(x=>`<tr><td style="white-space:nowrap">${dataBR(x.q)}</td><td><b>${esc(x.a)}</b>${x.d?' — '+esc(x.d):''}</td><td>${esc(x.u)}</td></tr>`).join('')}</table>
@@ -617,19 +670,22 @@ async function htmlPDF(c, doc) {
     ${comps.map(u=>`<div class="comp"><img src="${esc(u)}" crossorigin="anonymous" alt=""></div>`).join('')}${c.comprovP.some(p=>/\.pdf$/i.test(p))?'<p><small>Há comprovante em PDF anexado no sistema.</small></p>':''}
     ${fotos.length?'<h3 class="qp">Fotos do problema</h3>'+fts(10):''}`;
   }
-  return {tit, html:`<article class="folha"><div class="folha-cab"><img src="${LOGO}" alt="SC Imóveis"><div class="t"><small>SC IMÓVEIS MANUTENÇÕES</small><b>${tit}</b></div></div>${b}
-    <div class="folha-rod"><span><b style="color:#22386F">SC IMÓVEIS</b> · Rua das Gaivotas, 93 · Ingleses do Rio Vermelho · Florianópolis/SC · CEP 88058-500<br>Tel. (48) 3239-1900 · ${contato} · CRECI 2471-J</span><span>PROTOCOLO <b>${esc(c.protocolo)}</b><br>Gerado em ${dataBR(tsLocal(new Date()))}</span></div></article>`};
+  return {tit, html:`<article class="folha"><div class="folha-cab"><img src="${LOGO}" alt="SC Imóveis"><div class="t"><small>${lg==='en'?'SC IMÓVEIS MAINTENANCE':lg==='es'?'SC IMÓVEIS MANTENIMIENTO':'SC IMÓVEIS MANUTENÇÕES'}</small><b>${tit}</b></div></div>${b}
+    <div class="folha-rod"><span><b style="color:#22386F">SC IMÓVEIS</b> · Rua das Gaivotas, 93 · Ingleses do Rio Vermelho · Florianópolis/SC · CEP 88058-500<br>Tel. (48) 3239-1900 · ${contato} · CRECI 2471-J</span><span>${lg==='en'?'PROTOCOL':'PROTOCOLO'} <b>${esc(c.protocolo)}</b><br>${lg==='en'?'Issued on '+dataIdioma(isoLocal(new Date()),'en'):lg==='es'?'Emitido el '+dataIdioma(isoLocal(new Date()),'es'):'Gerado em '+dataBR(tsLocal(new Date()))}</span></div></article>`};
 }
 function carregarHtml2pdf() {
   if (window.html2pdf) return Promise.resolve();
   return new Promise((ok, falha) => { const s=document.createElement('script'); s.src='lib/html2pdf.bundle.min.js'; s.onload=ok; s.onerror=()=>falha(new Error('Não foi possível carregar o gerador de PDF.')); document.head.appendChild(s); });
 }
-async function abrirPDF(c, doc) {
+async function abrirPDF(c, doc, lg='pt') {
   carregando(true);
   try {
-    const {tit, html} = await htmlPDF(c, doc);
-    const nome = `${c.protocolo} - ${tit} - Imovel ${String(c.codigo).replace(/[^\w-]+/g,'')}.pdf`;
-    $('#modal-root').innerHTML = `<div class="modal" id="modal"><div class="modal-in"><div class="modal-bar"><span><b>${tit}</b></span><span style="display:flex;gap:8px"><button class="botao botao-sol" id="baixar">Baixar PDF</button><button class="botao" id="fechar">Fechar</button></span></div>${html}</div></div>`;
+    const {tit, html} = await htmlPDF(c, doc, lg);
+    const nome = `${c.protocolo} - ${tit} - Imovel ${String(c.codigo).replace(/[^\w-]+/g,'')}${lg!=='pt'?' - '+lg.toUpperCase():''}.pdf`;
+    const multi = ['comunicado','proposta'].includes(doc);
+    const sel = multi ? `<label class="idioma" title="Idioma do PDF para cliente estrangeiro">Idioma <select id="pdf-lg">${Object.entries(IDIOMAS).map(([k,v])=>`<option value="${k}"${k===lg?' selected':''}>${v}</option>`).join('')}</select></label>` : '';
+    $('#modal-root').innerHTML = `<div class="modal" id="modal"><div class="modal-in"><div class="modal-bar"><span><b>${tit}</b></span><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${sel}<button class="botao botao-sol" id="baixar">Baixar PDF</button><button class="botao" id="fechar">Fechar</button></span></div>${lg!=='pt'?`<p class="aviso-idioma">Os textos digitados pela equipe (descrição e descritivo) saem como foram escritos. Para o cliente estrangeiro, escreva o descritivo no idioma dele.</p>`:''}${html}</div></div>`;
+    if (multi) $('#pdf-lg').onchange = e => { $('#modal-root').innerHTML=''; abrirPDF(c, doc, e.target.value).catch(er=>toast(esc(erroMsg(er)))); };
     const fechar = () => { $('#modal-root').innerHTML=''; document.removeEventListener('keydown', tecla); };
     const tecla = e => { if (e.key==='Escape') fechar(); };
     $('#fechar').onclick = fechar; $('#modal').onclick = e => { if (e.target.id==='modal') fechar(); }; document.addEventListener('keydown', tecla);
@@ -639,11 +695,59 @@ async function abrirPDF(c, doc) {
         await carregarHtml2pdf();
         await html2pdf().set({ margin:[8,0,8,0], filename:nome, image:{type:'jpeg',quality:.92}, html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0},
           jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}, pagebreak:{mode:['css','legacy'], before:'.qp', avoid:['tr','.cx','.fts img','.comp','.assin']} }).from($('#modal .folha')).save();
-        atualizar(c, {}, 'PDF gerado', tit).then(n => { c = n; }).catch(()=>{});
+        atualizar(c, {}, 'PDF gerado', tit+(lg!=='pt'?' ('+IDIOMAS[lg]+')':'')).then(n => { c = n; }).catch(()=>{});
       } catch (e) { toast('Não foi possível gerar o PDF: '+esc(erroMsg(e))); }
       bt.disabled=false; bt.textContent='Baixar PDF';
     };
   } finally { carregando(false); }
+}
+
+/* ═════════ Chamado interno (aberto pelo colaborador) ═════════ */
+const ORIGENS = {inquilino:'A pedido do inquilino', proprietario:'A pedido do proprietário', imobiliaria:'Da própria imobiliária (vistoria, rotina)', outro:'Outro'};
+let interno = {fotos:[]};
+function vNovoInterno() {
+  return `<div class="cab-pag"><div><p class="rotulo">Chamado interno</p><h1>Abrir chamado</h1></div><a class="botao botao-pequeno" href="#painel">Voltar</a></div>
+  <form class="form cartao" id="f-int" novalidate>
+    <div class="alerta alerta-aviso">O chamado fica aberto em seu nome (<b>${esc(USER.nome||USER.email)}</b>) e segue o mesmo caminho dos chamados dos inquilinos.</div>
+    <div id="i-erros"></div>
+    <fieldset><legend>Quem pediu o serviço? *</legend><div class="opcoes">${Object.entries(ORIGENS).map(([k,v],i)=>`<label class="opcao"><input type="radio" name="origem" value="${k}"${i===0?' checked':''}><span>${v}</span></label>`).join('')}</div></fieldset>
+    <label>Motivo da abertura do chamado *<textarea id="i-mot" rows="3" maxlength="2000" placeholder="Ex.: proprietário ligou pedindo a troca do portão; inquilino estrangeiro pediu por telefone…"></textarea><small>Fica registrado no chamado e no histórico.</small></label>
+    <div class="grade-campos"><label>Código do imóvel *<input id="i-cod" maxlength="40" placeholder="Ex.: 1234"></label>
+      <label>Nome de quem pediu *<input id="i-nome" maxlength="160" placeholder="Inquilino, proprietário ou responsável"></label>
+      <label class="col-cheia">Endereço completo do imóvel *<input id="i-end" maxlength="250" placeholder="Rua, número, complemento (apto/bloco), bairro e cidade"></label>
+      ${campoTel('i-tel','','WhatsApp de quem pediu','Opcional.',false)}
+      <label>E-mail de quem pediu<input id="i-email" type="email"><small>Opcional. Se preencher, a pessoa recebe as atualizações do chamado.</small></label>
+      <label>CPF<input id="i-cpf" inputmode="numeric" placeholder="Opcional"></label></div>
+    <fieldset><legend>Tipo de manutenção * <span class="suave">(marque um ou mais)</span></legend><div class="opcoes">${TIPOS.map(t=>`<label class="opcao"><input type="checkbox" name="itipo" value="${esc(t)}"><span>${esc(t)}</span></label>`).join('')}</div>
+      <label id="i-campo-outro" hidden style="margin-top:10px">Qual?<input id="i-outro" maxlength="200"></label></fieldset>
+    <label>Descrição do serviço *<textarea id="i-desc" rows="4" maxlength="4000" placeholder="O que precisa ser feito, onde fica, desde quando…"></textarea></label>
+    <div><label class="upload-area" for="i-fotos">${icone('camera',38)}<strong>Fotos (opcional)</strong><span>Até 10 fotos</span></label><input type="file" id="i-fotos" class="arquivo-oculto" accept="image/*" multiple><div class="miniaturas" id="i-minis"></div></div>
+    <div class="rodape-form"><span></span><button class="botao botao-primario botao-grande" id="i-enviar">Abrir chamado interno</button></div>
+  </form>`;
+}
+function bindNovoInterno() {
+  const f=$('#f-int'); if(!f) return; interno={fotos:[]};
+  ligaTel('i-tel'); $('#i-cpf').oninput=e=>e.target.value=mascCPF(e.target.value);
+  f.querySelectorAll('input[name=itipo]').forEach(cb=>cb.onchange=()=>{ $('#i-campo-outro').hidden=!f.querySelector('input[name=itipo][value="Outro"]').checked; });
+  const mini=()=>{ $('#i-minis').innerHTML=interno.fotos.map((b,i)=>`<div class="mini"><img src="${URL.createObjectURL(b)}" alt="Foto ${i+1}"><button type="button" data-i="${i}" aria-label="Remover foto">×</button></div>`).join(''); $('#i-minis').querySelectorAll('button').forEach(b=>b.onclick=()=>{interno.fotos.splice(+b.dataset.i,1);mini();}); };
+  $('#i-fotos').onchange=async e=>{ const arqs=[...e.target.files].slice(0,10-interno.fotos.length); e.target.value=''; for (const a of arqs) { try { interno.fotos.push(await comprimir(a)); } catch(er) { toast(esc(er.message)); } } mini(); };
+  f.onsubmit=async e=>{ e.preventDefault(); const g=id=>$('#'+id).value.trim(); const er=[]; const tipos=[...f.querySelectorAll('input[name=itipo]:checked')].map(x=>x.value); const tel=valorTel('i-tel'); const cpf=soDig(g('i-cpf'));
+    if(g('i-mot').length<5) er.push('Informe o motivo da abertura do chamado.'); if(!g('i-cod')) er.push('Informe o código do imóvel.'); if(g('i-nome').length<3) er.push('Informe o nome de quem pediu o serviço.'); if(g('i-end').length<10) er.push('Informe o endereço completo do imóvel.');
+    if(tel&&!telOk(tel)) er.push('WhatsApp inválido: use DDD ou escolha o país.'); if(g('i-email')&&!reEmail.test(g('i-email'))) er.push('E-mail inválido.'); if(cpf&&cpf.length!==11) er.push('CPF incompleto. Deixe em branco se não tiver.');
+    if(!tipos.length) er.push('Selecione pelo menos um tipo de manutenção.'); if(tipos.includes('Outro')&&!g('i-outro')) er.push('Descreva o tipo "Outro".'); if(g('i-desc').length<10) er.push('Descreva o serviço (mínimo 10 letras).');
+    if(er.length){ $('#i-erros').innerHTML=`<div class="alerta alerta-erro"><strong>Confira:</strong><ul style="margin:6px 0 0;padding-left:20px">${er.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`; $('#i-erros').scrollIntoView({behavior:'smooth',block:'center'}); return; }
+    const bt=$('#i-enviar'); bt.disabled=true; bt.textContent=interno.fotos.length?'Enviando fotos…':'Abrindo chamado…';
+    try {
+      const pasta='interno/'+uuid(), paths=[];
+      for (let i=0;i<interno.fotos.length;i++) { const p=`${pasta}/${i}.jpg`; const { error } = await sb.storage.from('manutencao').upload(p, interno.fotos[i], { contentType:'image/jpeg', upsert:false }); if (error) throw error; paths.push(p); }
+      bt.textContent='Abrindo chamado…';
+      const { data:prot, error } = await sb.rpc('manut_abrir_interno', { p_origem:f.querySelector('input[name=origem]:checked').value, p_nome:g('i-nome'), p_telefone:tel, p_email:g('i-email'), p_cpf:cpf, p_codigo:g('i-cod'), p_endereco:g('i-end'), p_tipos:tipos, p_outro:g('i-outro'), p_descricao:g('i-desc'), p_motivo:g('i-mot'), p_fotos:paths });
+      if (error) throw error;
+      fetch('api/notificar', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({protocolo:prot, cpf}) }).catch(()=>{});
+      await carregarTudo(); const n=CHAMADOS.find(x=>x.protocolo===prot);
+      toast(`Chamado interno <b>${esc(prot)}</b> aberto em seu nome.`); ir(n?'chamado-'+n.id:'painel');
+    } catch (x) { bt.disabled=false; bt.textContent='Abrir chamado interno'; $('#i-erros').innerHTML=`<div class="alerta alerta-erro">${esc(erroMsg(x))}</div>`; $('#i-erros').scrollIntoView({behavior:'smooth',block:'center'}); }
+  };
 }
 
 /* ═════════ Dashboard ═════════ */
@@ -768,13 +872,13 @@ function bind(h) {
     const nv=$('#novo-ch'); if (nv) nv.onclick=()=>{ inq.ultimo=null; };
     const fc=$('#f-cpf'); if (fc) { const i=$('#cpf'); i.oninput=()=>{i.value=mascCPF(i.value);i.classList.remove('invalido');$('#cpf-erro').hidden=true;}; fc.onsubmit=e=>{e.preventDefault(); if(!cpfValido(i.value)){i.classList.add('invalido');$('#cpf-erro').hidden=false;i.focus();return;} inq.cpf=soDig(i.value); inq.fotos=[]; render();}; }
     const f=$('#f-ch'); if (f) {
-      $('#trocar').onclick=e=>{e.preventDefault();inq.cpf=null;render();}; $('#tel').oninput=e=>e.target.value=mascTel(e.target.value);
+      $('#trocar').onclick=e=>{e.preventDefault();inq.cpf=null;render();}; ligaTel('tel');
       f.querySelectorAll('input[name=tipo]').forEach(cb=>cb.onchange=()=>{ $('#campo-outro').hidden=!f.querySelector('input[value="Outro"]').checked; });
       const mini=()=>{ $('#minis').innerHTML=inq.fotos.map((b,i)=>`<div class="mini"><img src="${URL.createObjectURL(b)}" alt="Foto ${i+1}"><button type="button" data-i="${i}" aria-label="Remover foto">×</button></div>`).join('')+(inq.fotos.length?`<span class="suave pequeno">${inq.fotos.length} de 10 fotos</span>`:''); $('#minis').querySelectorAll('button').forEach(b=>b.onclick=()=>{inq.fotos.splice(+b.dataset.i,1);mini();}); };
       $('#fotos').onchange=async e=>{ const arqs=[...e.target.files].slice(0,10-inq.fotos.length); e.target.value=''; for (const a of arqs) { try { inq.fotos.push(await comprimir(a)); } catch(er) { toast(esc(er.message)); } } mini(); };
       mini();
       f.onsubmit=async e=>{ e.preventDefault(); const er=[]; const g=id=>$('#'+id).value.trim(); const tipos=[...f.querySelectorAll('input[name=tipo]:checked')].map(x=>x.value);
-        if(!g('codigo')) er.push('Informe o código do imóvel (está no contrato assinado com a imobiliária).'); if(g('endereco').length<10) er.push('Informe o endereço completo do imóvel (rua, número, complemento, bairro e cidade).'); if(g('nome').length<5||!g('nome').includes(' ')) er.push('Informe seu nome completo.'); if(soDig(g('tel')).length<10) er.push('Informe o WhatsApp para contato, com DDD.');
+        if(!g('codigo')) er.push('Informe o código do imóvel (está no contrato assinado com a imobiliária).'); if(g('endereco').length<10) er.push('Informe o endereço completo do imóvel (rua, número, complemento, bairro e cidade).'); if(g('nome').length<5||!g('nome').includes(' ')) er.push('Informe seu nome completo.'); if(!telOk(valorTel('tel'))) er.push('Informe o WhatsApp para contato, com DDD (ou escolha o país, se for estrangeiro).');
         if(!reEmail.test(g('email'))) er.push('Informe um e-mail válido para receber as atualizações do chamado.');
         if(!tipos.length) er.push('Selecione pelo menos um tipo de manutenção.'); if(tipos.includes('Outro')&&!g('outro')) er.push('Descreva o tipo "Outro".'); if(g('desc').length<10) er.push('Descreva o problema (mínimo 10 letras).'); if(!inq.fotos.length) er.push('Envie pelo menos uma foto do que precisa ser feito.');
         if(er.length){ $('#erros').innerHTML=`<div class="alerta alerta-erro"><strong>Confira:</strong><ul style="margin:6px 0 0;padding-left:20px">${er.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`; $('#erros').scrollIntoView({behavior:'smooth',block:'center'}); return; }
@@ -783,7 +887,7 @@ function bind(h) {
           const pasta='inquilino/'+uuid(), paths=[];
           for (let i=0;i<inq.fotos.length;i++) { const p=`${pasta}/${i}.jpg`; const { error } = await sb.storage.from('manutencao').upload(p, inq.fotos[i], { contentType:'image/jpeg', upsert:false }); if (error) throw error; paths.push(p); }
           bt.textContent='Registrando chamado…';
-          const base = { p_cpf:inq.cpf, p_nome:g('nome'), p_telefone:g('tel'), p_email:g('email'), p_codigo:g('codigo'), p_tipos:tipos, p_outro:g('outro'), p_fotos:paths };
+          const base = { p_cpf:inq.cpf, p_nome:g('nome'), p_telefone:valorTel('tel'), p_email:g('email'), p_codigo:g('codigo'), p_tipos:tipos, p_outro:g('outro'), p_fotos:paths };
           let { data:prot, error } = await sb.rpc('manut_abrir', { ...base, p_endereco:g('endereco'), p_descricao:g('desc') });
           if (error && /function|schema cache|p_endereco/i.test(error.message||'')) ({ data:prot, error } = await sb.rpc('manut_abrir', { ...base, p_descricao:'Endereço: '+g('endereco')+'\n\n'+g('desc') }));
           if (error) throw error;
@@ -793,6 +897,7 @@ function bind(h) {
       };
     }
   }
+  if (h==='novo-chamado') bindNovoInterno();
   if (h==='acompanhar') { const ac=$('#f-ac'); $('#ac-c').oninput=e=>e.target.value=mascCPF(e.target.value);
     ac.onsubmit=tenta(async ()=>{ const { data:st, error } = await sb.rpc('manut_consultar', { p_protocolo:$('#ac-p').value, p_cpf:$('#ac-c').value }); if (error) throw error;
       if(!st){ $('#res').innerHTML='<div class="alerta alerta-erro">Não encontramos um chamado com esse protocolo e CPF.</div>'; return; }
@@ -856,9 +961,9 @@ function bind(h) {
     let c=CHAMADOS.find(x=>x.id===+h.slice(8)); if(!c) return; const fim = async (n, msg) => { c = n; await rerender(); if (msg) toast(msg); };
     document.querySelectorAll('[data-doc]').forEach(b=>b.onclick=()=>abrirPDF(c,b.dataset.doc).catch(e=>toast(esc(erroMsg(e)))));
     document.querySelectorAll('[data-abrirpdf]').forEach(b=>b.onclick=tenta(async ()=>{ const [u]=await urlsAssinadas([b.dataset.abrirpdf]); if(u) window.open(u,'_blank','noopener'); }));
-    const fa=$('#f-aval'); if(fa){ fa.querySelectorAll('input[name=dec]').forEach(r=>r.onchange=()=>{const ap=fa.querySelector('input[name=dec]:checked').value==='ap';$('#b-ap').hidden=!ap;$('#b-rp').hidden=ap;}); $('#ptel').oninput=e=>e.target.value=mascTel(e.target.value);
-      fa.onsubmit=tenta(async ()=>{ const agora=new Date().toISOString(); if(fa.querySelector('input[name=dec]:checked').value==='ap'){ if(!$('#pnome').value.trim()) return toast('Informe o nome do proprietário.');
-          await fim(await atualizar(c,{status:'orcamento',parecer:$('#parecer').value.trim(),endereco:$('#end').value.trim(),prop_nome:$('#pnome').value.trim(),prop_tel:$('#ptel').value.trim(),prop_email:$('#pemail').value.trim(),avaliado_por:USER.nome,avaliado_em:agora},'Manutenção aprovada para orçamento',$('#parecer').value.trim()),'Manutenção aprovada. Os PDFs de <b>solicitação de orçamento</b> e <b>comunicado ao proprietário</b> já estão disponíveis.'); }
+    const fa=$('#f-aval'); if(fa){ fa.querySelectorAll('input[name=dec]').forEach(r=>r.onchange=()=>{const ap=fa.querySelector('input[name=dec]:checked').value==='ap';$('#b-ap').hidden=!ap;$('#b-rp').hidden=ap;}); ligaTel('ptel');
+      fa.onsubmit=tenta(async ()=>{ const agora=new Date().toISOString(); if(fa.querySelector('input[name=dec]:checked').value==='ap'){ if(!$('#pnome').value.trim()) return toast('Informe o nome do proprietário.'); const ptl=valorTel('ptel'); if(ptl&&!telOk(ptl)) return toast('Telefone do proprietário inválido: use DDD ou escolha o país.');
+          await fim(await atualizar(c,{status:'orcamento',parecer:$('#parecer').value.trim(),endereco:$('#end').value.trim(),prop_nome:$('#pnome').value.trim(),prop_tel:ptl,prop_email:$('#pemail').value.trim(),avaliado_por:USER.nome,avaliado_em:agora},'Manutenção aprovada para orçamento',$('#parecer').value.trim()),'Manutenção aprovada. Os PDFs de <b>solicitação de orçamento</b> e <b>comunicado ao proprietário</b> já estão disponíveis.'); }
         else { if(!$('#motivo').value.trim()) return toast('Informe o motivo da não aprovação.'); await fim(await atualizar(c,{status:'reprovado',motivo:$('#motivo').value.trim(),avaliado_por:USER.nome,avaliado_em:agora},'Manutenção não aprovada',$('#motivo').value.trim()),'Chamado marcado como não aprovado.'); } }); }
     const fo=$('#f-orc'); if(fo){ $('#o-v').oninput=e=>e.target.value=mascMoeda(e.target.value); fo.onsubmit=tenta(async ()=>{ const v=valor($('#o-v').value); if(!$('#o-f').value.trim()||v<=0) return toast('Informe o fornecedor e um valor maior que zero.');
       const o={id:uuid(),fornecedor:$('#o-f').value.trim(),contato:$('#o-c').value.trim(),valor:v,prazo:$('#o-p').value.trim(),descricao:$('#o-d').value.trim(),criado:new Date().toISOString()};
@@ -875,7 +980,7 @@ function bind(h) {
           const { error } = await sb.storage.from('manutencao').upload(p, blob, {contentType:pdf?'application/pdf':'image/jpeg'}); if (error) throw error; paths.push(p); }
         await fim(await atualizar(c,{status:'aprovado',aprov_meio:$('#a-m').value,aprov_data:$('#a-d').value||hojeISO(),aprov_obs:$('#a-o').value.trim(),comprovantes:paths,aprovado_por:USER.nome,aprovado_em:new Date().toISOString()},'Aprovado pelo proprietário',$('#a-m').value+' · '+files.length+' comprovante(s)'),'Aprovação registrada. O <b>arquivo para o setor administrativo</b> está pronto.'); });
       $('#f-rec').onsubmit=tenta(async ()=>{ await fim(await atualizar(c,{status:'recusado',recusa:$('#r-m').value.trim()},'Recusado pelo proprietário',$('#r-m').value.trim()),'Recusa registrada.'); }); }
-    const fd=$('#f-dados'); if(fd){ $('#d-pt').oninput=e=>e.target.value=mascTel(e.target.value); fd.onsubmit=tenta(async ()=>{ await fim(await atualizar(c,{endereco:$('#d-end').value.trim(),prop_nome:$('#d-pn').value.trim(),prop_email:$('#d-pe').value.trim(),prop_tel:$('#d-pt').value.trim()},'Dados do imóvel/proprietário atualizados'),'Dados salvos.'); }); }
+    const fd=$('#f-dados'); if(fd){ ligaTel('d-pt'); fd.onsubmit=tenta(async ()=>{ const pt=valorTel('d-pt'); if(pt&&!telOk(pt)) return toast('Telefone do proprietário inválido: use DDD ou escolha o país.'); await fim(await atualizar(c,{endereco:$('#d-end').value.trim(),prop_nome:$('#d-pn').value.trim(),prop_email:$('#d-pe').value.trim(),prop_tel:pt},'Dados do imóvel/proprietário atualizados'),'Dados salvos.'); }); }
     document.querySelectorAll('[data-pdffinal]').forEach(b=>b.onclick=tenta(()=>baixarPdfFinal(+b.dataset.pdffinal)));
     const brp=$('#b-refazpdf'); if(brp) brp.onclick=tenta(async ()=>{ brp.disabled=true; brp.textContent='Gerando PDF…'; carregando(true); try { await guardarPdfFinal(c); } finally { carregando(false); } toast('PDF final refeito e guardado. Use "PDF final" para baixar.'); brp.disabled=false; brp.textContent='Refazer PDF final'; });
     const bi=$('#b-ini'); if(bi) bi.onclick=tenta(async ()=>{ await fim(await atualizar(c,{status:'execucao',execucao_em:new Date().toISOString()},'Manutenção iniciada'),'Chamado em manutenção.'); });

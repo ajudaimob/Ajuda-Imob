@@ -74,15 +74,17 @@ export default async function handler(req, res) {
     const tipos = (c.tipos || []).join(', ') + (c.outro ? ' — ' + c.outro : '');
     if (dest.length) {
       await tp.sendMail({ from: remetente(), to: dest, subject: `Novo chamado ${c.protocolo} · Imóvel ${c.codigo}`,
-        html: layout('Novo chamado de manutenção', `<p>Um inquilino abriu um novo chamado.</p>
-<p><strong>Protocolo:</strong> ${esc(c.protocolo)}<br><strong>Imóvel:</strong> ${esc(c.codigo)}<br><strong>Inquilino:</strong> ${esc(c.nome)} · ${esc(c.telefone)}<br><strong>Tipo:</strong> ${esc(tipos)}<br><strong>Fotos:</strong> ${esc(c.fotos)}</p>
+        html: layout(c.interno ? 'Novo chamado interno' : 'Novo chamado de manutenção', `${c.interno
+  ? `<p><strong>${esc(c.aberto_por)}</strong> abriu um chamado interno ${esc(({ inquilino: 'a pedido do inquilino', proprietario: 'a pedido do proprietário', imobiliaria: 'pela imobiliária', outro: 'a pedido de terceiros' })[c.origem] || '')}.</p><p style="background:#FFF6C7;padding:12px;border-radius:6px;white-space:pre-wrap"><strong>Motivo:</strong> ${esc(c.motivo_interno)}</p>`
+  : '<p>Um inquilino abriu um novo chamado.</p>'}
+<p><strong>Protocolo:</strong> ${esc(c.protocolo)}<br><strong>Imóvel:</strong> ${esc(c.codigo)}${c.endereco ? ' · ' + esc(c.endereco) : ''}<br><strong>${c.interno ? 'Solicitante' : 'Inquilino'}:</strong> ${esc(c.nome)}${c.telefone ? ' · ' + esc(c.telefone) : ''}<br><strong>Tipo:</strong> ${esc(tipos)}<br><strong>Fotos:</strong> ${esc(c.fotos)}</p>
 <p style="background:#F6F2EA;padding:12px;border-radius:6px;white-space:pre-wrap">${esc(c.descricao)}</p>
 <p><a href="${SITE}/#chamado-${esc(c.id)}" style="display:inline-block;background:#22386F;color:#fff;padding:11px 20px;border-radius:6px;text-decoration:none">Avaliar chamado</a></p>`) });
     }
     if (emailOk(c.email)) {
       await tp.sendMail({ from: remetente(), to: c.email, subject: `Recebemos seu chamado ${c.protocolo}`,
         html: layout('Recebemos sua solicitação', `<p>Olá, ${esc(String(c.nome).split(' ')[0])}!</p><p>Recebemos sua solicitação de manutenção para o imóvel <strong>${esc(c.codigo)}</strong>. Nossa equipe vai avaliar e entrar em contato.</p>
-<p>Seu protocolo: <strong>${esc(c.protocolo)}</strong></p><p>Acompanhe em: <a href="${SITE}/#acompanhar">${SITE.replace('https://', '')}</a></p>`) });
+<p>Seu protocolo: <strong>${esc(c.protocolo)}</strong></p>${String(body.cpf || '').replace(/\D/g, '').length === 11 ? `<p>Acompanhe em: <a href="${SITE}/#acompanhar">${SITE.replace('https://', '')}</a></p>` : '<p>Você vai receber por e-mail cada atualização do chamado.</p>'}`) });
     }
     return res.status(200).json({ ok: true });
   } catch (e) {
