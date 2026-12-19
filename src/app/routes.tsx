@@ -15,6 +15,7 @@ import { MapaViabilidade } from "./pages/MapaViabilidade";
 import { Cadastro } from "./pages/Cadastro";
 import { Usuarios } from "./pages/Usuarios";
 import { MeuPlano } from "./pages/MeuPlano";
+import { OrcamentoObra } from "./pages/OrcamentoObra";
 import { NovaViabilidade } from "./pages/NovaViabilidade";
 import { ViabilidadeEstudo } from "./pages/ViabilidadeEstudo";
 import { Layout } from "./components/Layout";
@@ -65,6 +66,7 @@ export const router = createBrowserRouter([
       { path: "mapa-viabilidade", Component: MapaViabilidade },
       { path: "usuarios", Component: Usuarios },
       { path: "meu-plano", Component: MeuPlano },
+      { path: "viabilidade/:id/orcamento", Component: OrcamentoObra },
       { path: "viabilidade/:id", Component: ViabilidadeEstudo },
     ],
   },

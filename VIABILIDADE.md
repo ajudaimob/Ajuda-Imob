@@ -22,6 +22,12 @@ Estudo de viabilidade automático a partir de 3 documentos: **consulta de viabil
 - **Convite**: cada empresa tem um código; o link `/cadastro?empresa=CÓDIGO` já preenche o código e a pessoa entra ligada à empresa (ainda passa pela aprovação).
 - Login: recuperar senha (`/recuperar-senha` → e-mail → `/redefinir-senha`), reenvio do e-mail de confirmação e aviso de e-mail confirmado. No Supabase → Authentication → URL Configuration, inclua o endereço do site (e o do preview) em **Redirect URLs**.
 
+## Orçamento preliminar de obra
+- Depois do estudo, botão **Orçamento da obra** (`/dashboard/viabilidade/:id/orcamento`): escolhe o cenário e o padrão e gera o PDF próprio do orçamento (`ORC-AAAA-NNNNNN-n`), salvo junto do estudo.
+- Padrões (R$/m² de área equivalente): baixo 3.200 · médio 4.000 · médio/alto 5.000 · alto 6.500 · altíssimo 9.000, para casas e prédios; galpões têm tabela própria (1.800 a 4.500). Valores em `src/app/viabilidade/orcamento.ts` (`CUSTO_M2`) e editáveis em cada orçamento.
+- Área equivalente (garagem 0,65; subsolo 1,25), custo direto por etapa (acabamentos pesam mais nos padrões altos), custos indiretos (projetos, aprovações, ligações, administração, seguros/ART, contingência), outorga do estudo, quantitativos por índices, prazo e cronograma físico-financeiro.
+- Todas as páginas avisam que é estudo preliminar, a confirmar com projetos e orçamento executivo.
+
 ## Como ativar
 1. **Supabase**: rode no SQL Editor, nesta ordem, `VIABILIDADE_SUPABASE.sql` (estudos numerados e bucket privado `viabilidade-docs`) e `ACESSO_SUPABASE.sql` (aprovação de cadastros e PIX). Depois marque você como administrador com o comando do fim do `ACESSO_SUPABASE.sql`.
 2. **Vercel → Environment Variables**: `ANTHROPIC_API_KEY` (console.anthropic.com), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (também usadas pelas funções), `SUPABASE_SERVICE_ROLE_KEY` (só servidor, para o PIX), `VITE_APP_URL`, opcional `ANTHROPIC_MODEL`.

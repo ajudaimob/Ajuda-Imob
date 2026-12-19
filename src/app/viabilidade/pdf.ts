@@ -16,11 +16,13 @@ const LINHA: RGB = [226, 228, 234];
 const FUNDO: RGB = [248, 248, 251];
 const M = 18, LARG = 210, ALT = 297, UTIL = LARG - 2 * M;
 
-let FONTE = 'helvetica';
+export let FONTE = 'helvetica';
 let fonteUnicode = false;
 const t = (s: unknown) => fonteUnicode ? String(s ?? '').replace(/[\u{10000}-\u{10FFFF}]/gu, '') : String(s ?? '')
   .replace(/[–—]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/≥/g, '>=').replace(/≤/g, '<=')
   .replace(/≈/g, '~').replace(/→/g, '->').replace(/•/g, '-').replace(/\u00a0/g, ' ').replace(/[^\x00-\xff]/g, '');
+/** Texto seguro para o PDF (troca caracteres que a fonte não tem). */
+export const textoPDF = (s: unknown) => t(s);
 const R$ = (n?: number) => (n ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const num = (n?: number, d = 2) => (n ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const pct = (n?: number) => `${((n ?? 0) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
@@ -28,7 +30,7 @@ const ADEQ: Record<string, string> = { adequado: 'Adequado', condicionado: 'Cond
 const COR_ADEQ: Record<string, RGB> = { adequado: [22, 128, 61], condicionado: [180, 110, 0], verificar: [37, 99, 235], inadequado: [185, 28, 28] };
 const dataBR = (s: string) => new Date(s.length === 10 ? `${s}T12:00:00` : s).toLocaleDateString('pt-BR');
 
-async function carregarFonte(doc: jsPDF) {
+export async function carregarFonte(doc: jsPDF) {
   try {
     const b64 = async (url: string) => {
       const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
@@ -43,7 +45,7 @@ async function carregarFonte(doc: jsPDF) {
 }
 
 /** Aplica um degradê escuro na base da imagem (para o título da capa), sem faixas. */
-async function escurecerBase(url: string, fracaoVisivel: number): Promise<string> {
+export async function escurecerBase(url: string, fracaoVisivel: number): Promise<string> {
   const img = new Image();
   await new Promise((ok, erro) => { img.onload = ok; img.onerror = erro; img.src = url; });
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;

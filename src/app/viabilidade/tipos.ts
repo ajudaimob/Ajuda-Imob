@@ -285,5 +285,6 @@ export interface EstudoViabilidade {
   resultado?: ResultadoEstudo;
   mercado?: PesquisaMercado;
   parecer?: Record<string, string>;   // seções em texto
+  orcamentos?: import('./orcamento').OrcamentoSalvo[];  // orçamentos preliminares de obra pedidos depois do estudo
   notasProfissional?: string;
 }

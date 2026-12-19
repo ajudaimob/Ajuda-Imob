@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
+import { Calculator } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -126,6 +127,7 @@ export function ViabilidadeEstudo() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {podePro && <label className="flex items-center gap-2 text-sm"><Switch checked={modoPro} onCheckedChange={setModoPro} />Modo profissional</label>}
+          <Link to={`/dashboard/viabilidade/${id}/orcamento`}><Button variant="outline" className="gap-2 border-amber-300 text-amber-800 hover:bg-amber-50"><Calculator className="w-4 h-4" />Orçamento da obra{estudo.orcamentos?.length ? ` (${estudo.orcamentos.length})` : ''}</Button></Link>
           <Button onClick={baixarPDF} disabled={gerando} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">{gerando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}Baixar PDF</Button>
         </div>
       </div>
