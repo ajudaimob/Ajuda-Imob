@@ -157,6 +157,30 @@ export function categoriaDe(c: Cenario): CategoriaObra | null {
   return null; // parcelamento: orçamento de infraestrutura fica para uma próxima versão
 }
 
+/** Conta do empreendimento: venda, terreno, impostos (RET), corretagem e taxa de administração. */
+export interface ParametrosVenda {
+  precoM2Privativo?: number;                 // R$/m² privativo de venda (padrão: o do estudo)
+  terreno: 'permuta' | 'compra' | 'sem_custo';
+  permutaPct?: number;                       // % do VGV entregue ao dono do terreno
+  valorTerreno?: number;                     // R$ pagos pelo terreno
+  impostosPct?: number;                      // RET – patrimônio de afetação (padrão 4% da venda)
+  corretagemPct?: number;                    // comissão de corretagem (padrão 6% da venda)
+  taxaAdmAtiva?: boolean;                    // taxa de administração (padrão ligada)
+  taxaAdmPct?: number;                       // % sobre o custo da obra (padrão 10%)
+}
+export const VENDA_PADRAO: Required<Omit<ParametrosVenda, 'precoM2Privativo' | 'valorTerreno'>> & Pick<ParametrosVenda, 'valorTerreno'> = {
+  terreno: 'permuta', permutaPct: 20, impostosPct: 4, corretagemPct: 6, taxaAdmAtiva: true, taxaAdmPct: 10, valorTerreno: 0,
+};
+
+export interface ResultadoVenda {
+  areaPrivativa: number; precoM2: number; vgv: number;
+  permutaPct: number; permutaValor: number; vgvIncorporador: number;
+  impostosPct: number; impostos: number; corretagemPct: number; corretagem: number;
+  custoObra: number; taxaAdmAtiva: boolean; taxaAdmPct: number; taxaAdm: number; outorga: number;
+  terreno: ParametrosVenda['terreno']; valorTerreno: number;
+  custoTotal: number; lucro: number; margem: number; roi: number;
+}
+
 export interface ParametrosOrcamento {
   cenarioId: string;
   padrao: PadraoObra;
@@ -164,6 +188,7 @@ export interface ParametrosOrcamento {
   indiretos?: Record<string, number>;     // % por item (substitui o padrão)
   incluirOutorga?: boolean;
   observacoes?: string;
+  venda?: ParametrosVenda;
 }
 
 export interface LinhaPavimento { nivel: string; uso: string; area: number; fator: number; rotulo: string; areaEquivalente: number; custo: number }
@@ -188,8 +213,38 @@ export interface ResultadoOrcamento {
   quantitativos: { nome: string; unidade: string; quantidade: number; obs?: string }[];
   prazoMeses: number;
   cronograma: { mes: number; valor: number; acumulado: number; pctAcumulado: number }[];
-  comparativo: { padrao: PadraoObra; nome: string; precoM2: number; custoDireto: number; total: number; totalPorM2: number }[];
+  comparativo: { padrao: PadraoObra; nome: string; precoM2: number; custoDireto: number; total: number; totalPorM2: number; lucro: number; margem: number }[];
   custoCubEstudo: number;
+  venda: ResultadoVenda;
+}
+
+/** Preço de venda por m² privativo sugerido: o do estudo (VGV ÷ área privativa) ou o das premissas. */
+export function precoVendaSugerido(e: EstudoViabilidade, c: Cenario): number {
+  if (c.financeiro?.vgv && c.areaPrivativa) return Math.round(c.financeiro.vgv / c.areaPrivativa / 10) * 10;
+  return e.premissas?.precoM2VendaManual || e.premissas?.precoM2Venda || 10000;
+}
+
+function contaVenda(e: EstudoViabilidade, c: Cenario, custoObra: number, outorga: number, v: ParametrosVenda | undefined): ResultadoVenda {
+  const x = { ...VENDA_PADRAO, ...(v || {}) };
+  const precoM2 = v?.precoM2Privativo && v.precoM2Privativo > 0 ? v.precoM2Privativo : precoVendaSugerido(e, c);
+  const areaPrivativa = c.areaPrivativa || c.areaConstruidaTotal * 0.7;
+  const vgv = areaPrivativa * precoM2;
+  const permutaPct = x.terreno === 'permuta' ? (x.permutaPct || 0) / 100 : 0;
+  const permutaValor = vgv * permutaPct;
+  const vgvIncorporador = vgv - permutaValor;              // unidades que o incorporador vende
+  const impostos = vgvIncorporador * (x.impostosPct || 0) / 100;
+  const corretagem = vgvIncorporador * (x.corretagemPct || 0) / 100;
+  const taxaAdmAtiva = x.taxaAdmAtiva !== false;
+  const taxaAdm = taxaAdmAtiva ? custoObra * (x.taxaAdmPct || 0) / 100 : 0;
+  const valorTerreno = x.terreno === 'compra' ? (x.valorTerreno || 0) : 0;
+  const custoTotal = custoObra + outorga + taxaAdm + impostos + corretagem + valorTerreno;
+  const lucro = vgvIncorporador - custoTotal;
+  return {
+    areaPrivativa, precoM2, vgv, permutaPct, permutaValor, vgvIncorporador,
+    impostosPct: (x.impostosPct || 0) / 100, impostos, corretagemPct: (x.corretagemPct || 0) / 100, corretagem,
+    custoObra, taxaAdmAtiva, taxaAdmPct: (x.taxaAdmPct || 0) / 100, taxaAdm, outorga, terreno: x.terreno, valorTerreno,
+    custoTotal, lucro, margem: vgv ? lucro / vgv : 0, roi: custoTotal ? lucro / custoTotal : 0,
+  };
 }
 
 function prazo(cat: CategoriaObra, area: number, pavs: number) {
@@ -225,7 +280,8 @@ function calcular(c: Cenario, e: EstudoViabilidade, p: ParametrosOrcamento, comC
     return { id: x.id, nome: x.nome, pct, valor: custoDireto * pct, porM2: (custoDireto * pct) / (areaConstruida || 1), inicio: x.inicio, fim: x.fim };
   });
 
-  const indiretos = INDIRETOS_PADRAO[cat].map((i) => {
+  const taxaAdmLigada = (p.venda?.taxaAdmAtiva ?? VENDA_PADRAO.taxaAdmAtiva) !== false;
+  const indiretos = INDIRETOS_PADRAO[cat].filter((i) => !(taxaAdmLigada && i.id === 'adm')).map((i) => {
     const pct = p.indiretos?.[i.id] ?? i.pct;
     return { ...i, pct, valor: (custoDireto * pct) / 100 };
   });
@@ -269,16 +325,17 @@ function calcular(c: Cenario, e: EstudoViabilidade, p: ParametrosOrcamento, comC
     return { mes: i + 1, valor, acumulado: acum, pctAcumulado: acum / (total || 1) };
   });
 
+  const venda = contaVenda(e, c, custoDireto + totalIndiretos, outorga, p.venda);
   const comparativo = comComparativo ? PADROES.map((pd) => {
     const r = calcular(c, e, { ...p, padrao: pd.id, precoM2: undefined }, false);
-    return { padrao: pd.id, nome: pd.nome, precoM2: r.precoM2, custoDireto: r.custoDireto, total: r.total, totalPorM2: r.totalPorM2 };
+    return { padrao: pd.id, nome: pd.nome, precoM2: r.precoM2, custoDireto: r.custoDireto, total: r.total, totalPorM2: r.totalPorM2, lucro: r.venda.lucro, margem: r.venda.margem };
   }) : [];
 
   return {
     categoria: cat, padrao: p.padrao, precoM2, precoM2Tabela: tabela, areaConstruida, areaEquivalente, pavimentos, custoDireto, etapas,
     indiretos, totalIndiretos, outorga, total, totalPorM2: total / (areaConstruida || 1),
     unidades: c.unidades, porUnidade: c.unidades > 1 ? total / c.unidades : undefined,
-    quantitativos, prazoMeses: meses, cronograma, comparativo, custoCubEstudo: c.financeiro?.custoObra || 0,
+    quantitativos, prazoMeses: meses, cronograma, comparativo, custoCubEstudo: c.financeiro?.custoObra || 0, venda,
   };
 }
 
@@ -293,7 +350,7 @@ export function cenariosOrcaveis(e: EstudoViabilidade): Cenario[] {
   return (e.resultado?.cenarios || []).filter((c) => categoriaDe(c) && c.adequacao !== 'inadequado' && c.areaConstruidaTotal > 0);
 }
 
-export interface OrcamentoSalvo { codigo: string; criadoEm: string; parametros: ParametrosOrcamento; resumo: { total: number; totalPorM2: number; padrao: PadraoObra; cenario: string } }
+export interface OrcamentoSalvo { codigo: string; criadoEm: string; parametros: ParametrosOrcamento; resumo: { total: number; totalPorM2: number; padrao: PadraoObra; cenario: string; lucro?: number; margem?: number } }
 
 export function codigoOrcamento(e: EstudoViabilidade) {
   const n = (e.orcamentos?.length || 0) + 1;

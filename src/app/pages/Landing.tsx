@@ -86,47 +86,59 @@ export function Landing() {
 
   const planos = [
     {
-      nome: "Único",
-      preco: "R$ 29,90",
-      periodo: "/unidade",
-      descricao: "Para uso esporádico",
+      nome: "Teste grátis",
+      preco: "R$ 0",
+      periodo: "",
+      descricao: "Para conhecer o sistema",
       destaque: false,
+      botao: "Fazer o teste grátis",
       recursos: [
-        "1 contrato OU 1 avaliação",
-        "Relatórios NBR 14.653",
-        "Suporte por email",
-        "Válido por 30 dias",
-        "1 usuário",
+        "1 estudo de viabilidade completo na tela",
+        "Mapa de terrenos, zoneamento e incentivos",
+        "Volumetria 3D e cenários de construção",
+        "Para salvar e baixar o PDF, escolha um plano",
       ],
     },
     {
-      nome: "Básico",
-      preco: "R$ 89,90",
-      periodo: "/mês",
-      descricao: "Ideal para corretores autônomos",
+      nome: "Estudo avulso",
+      preco: "R$ 80",
+      periodo: "/estudo",
+      descricao: "Para um terreno específico",
       destaque: false,
+      botao: "Começar",
       recursos: [
-        "Até 5 avaliações/mês",
-        "Até 5 contratos/mês",
-        "Relatórios NBR 14.653",
-        "Suporte por email",
-        "1 usuário",
+        "1 estudo completo com número e PDF",
+        "Outorga onerosa e pesquisa de mercado",
+        "Orçamento preliminar da obra",
+        "Remembramento de lotes vizinhos",
       ],
     },
     {
-      nome: "Profissional",
-      preco: "R$ 197,00",
-      periodo: "/mês",
-      descricao: "Para corretores e pequenas imobiliárias",
+      nome: "Pacote 5 estudos",
+      preco: "R$ 250",
+      periodo: "/5 estudos",
+      descricao: "R$ 50 por estudo",
       destaque: true,
+      botao: "Começar",
       recursos: [
-        "Avaliações ilimitadas",
-        "Contratos ilimitados",
-        "Relatórios NBR 14.653",
-        "Suporte prioritário",
-        "Até 3 usuários",
-        "Upload de logo personalizado",
-        "Modelos de contratos personalizados",
+        "5 estudos completos com PDF",
+        "Orçamento preliminar de cada obra",
+        "Créditos sem prazo para usar",
+        "Pagamento por PIX",
+      ],
+    },
+    {
+      nome: "Pacote 10 estudos",
+      preco: "R$ 399,90",
+      periodo: "/10 estudos",
+      descricao: "R$ 39,99 por estudo",
+      destaque: false,
+      botao: "Começar",
+      recursos: [
+        "10 estudos completos com PDF",
+        "Orçamento preliminar de cada obra",
+        "Créditos sem prazo para usar",
+        "Ideal para imobiliárias e construtoras",
       ],
     },
   ];
@@ -300,11 +312,11 @@ export function Landing() {
               Planos para todos os perfis
             </h2>
             <p className="text-lg text-gray-600">
-              Escolha o plano ideal para o seu negócio
+              Comece com um estudo teste grátis. Depois, pague só pelos estudos que fizer, com PIX.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {planos.map((plano, index) => (
               <Card
                 key={index}
@@ -317,7 +329,7 @@ export function Landing() {
                 {plano.destaque && (
                   <div className="absolute -top-4 left-1/2 -translate-x-1/2">
                     <Badge className="bg-purple-600 text-white">
-                      Mais Popular
+                      Mais escolhido
                     </Badge>
                   </div>
                 )}
@@ -325,8 +337,8 @@ export function Landing() {
                   <CardTitle className="text-2xl">{plano.nome}</CardTitle>
                   <CardDescription>{plano.descricao}</CardDescription>
                   <div className="pt-4">
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-4xl font-bold text-gray-900">
+                    <div className="flex flex-wrap items-baseline gap-x-1">
+                      <span className="text-3xl xl:text-4xl font-bold text-gray-900 whitespace-nowrap">
                         {plano.preco}
                       </span>
                       <span className="text-gray-600">{plano.periodo}</span>
@@ -345,12 +357,9 @@ export function Landing() {
                   <Button
                     className="w-full"
                     variant={plano.destaque ? "default" : "outline"}
-                    onClick={() => {
-                      const planoId = plano.nome === "Único" ? "unico" : plano.nome === "Básico" ? "basico" : "profissional";
-                      navigate(`/checkout?plano=${planoId}`);
-                    }}
+                    onClick={() => navigate("/cadastro")}
                   >
-                    Assinar {plano.nome}
+                    {plano.botao}
                   </Button>
                 </CardContent>
               </Card>

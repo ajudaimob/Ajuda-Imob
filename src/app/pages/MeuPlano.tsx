@@ -93,7 +93,16 @@ export function MeuPlano() {
 
       <Card>
         <CardHeader><CardTitle>Planos</CardTitle><CardDescription>{acesso.cobranca_pix_ativa ? 'Pague com PIX: os créditos entram assim que o pagamento é confirmado. Cada estudo usa 1 crédito; quando acabar, é só comprar de novo.' : 'A cobrança via PIX será ativada em breve. Os valores abaixo são de referência.'}</CardDescription></CardHeader>
-        <CardContent className="grid sm:grid-cols-3 gap-4">
+        <CardContent className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className={`rounded-xl border p-4 flex flex-col gap-2 ${acesso.teste_disponivel ? 'border-green-300 bg-green-50' : 'opacity-70'}`}>
+            <p className="font-semibold">Teste grátis</p>
+            <p className="text-2xl font-bold">R$ 0</p>
+            <p className="text-xs font-semibold text-green-700">1 estudo para conhecer</p>
+            <p className="text-sm text-gray-500 flex-1">Estudo completo na tela. Para salvar, baixar o PDF e pedir o orçamento, escolha um plano.</p>
+            {acesso.teste_disponivel
+              ? <Button variant="outline" className="border-green-400" onClick={() => navigate('/dashboard/nova-viabilidade')}>Fazer o estudo teste</Button>
+              : <p className="text-xs text-gray-500">{acesso.isento || !acesso.cobranca_pix_ativa ? 'Sua conta não precisa de teste.' : 'Teste já utilizado.'}</p>}
+          </div>
           {meus.map((p) => (
             <div key={p.id} className={`rounded-xl border p-4 flex flex-col gap-2 ${sugerido === p.id ? 'border-purple-600 ring-2 ring-purple-200' : ''}`}>
               <p className="font-semibold">{p.nome}</p>

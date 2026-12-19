@@ -125,7 +125,7 @@ export async function gerarPDFOrcamento(e: EstudoViabilidade, p: ParametrosOrcam
   linhaCapa('Solicitante', e.solicitante, M); linhaCapa('Data do orçamento', new Date().toLocaleDateString('pt-BR'), LARG / 2 + 4); yc += 15;
   linhaCapa('Estudo de viabilidade', e.codigo || '-', M); linhaCapa('Tipo de obra', NOME_CATEGORIA[o.categoria], LARG / 2 + 4); yc += 18;
   const w4 = (UTIL - 9) / 4;
-  ([['Área construída', `${num(o.areaConstruida)} m²`], ['Padrão', `${nomePadrao} · ${R$(o.precoM2)}/m²`], ['Total estimado', R$(o.total)], ['Prazo estimado', `${o.prazoMeses} meses`]] as [string, string][]).forEach(([k, v], i) => {
+  ([['Área construída', `${num(o.areaConstruida)} m²`], ['Padrão de construção', nomePadrao], ['Custo total da obra', R$(o.total)], ['Lucro estimado', R$(o.venda.lucro)]] as [string, string][]).forEach(([k, v], i) => {
     const x = M + i * (w4 + 3);
     doc.setDrawColor(90, 98, 120); doc.setLineWidth(0.3); doc.rect(x, yc, w4, 20);
     fonte(6.6, 'bold', [170, 175, 195]); doc.text(t(k.toUpperCase()), x + 3.5, yc + 6);
@@ -140,15 +140,15 @@ export async function gerarPDFOrcamento(e: EstudoViabilidade, p: ParametrosOrcam
   novaPagina();
   aviso('Estudo preliminar', [AVISO_ORCAMENTO, 'Os valores por m² são referências regionais por padrão de acabamento e podem ser ajustados. Terreno, incorporação, registro, comercialização e impostos sobre a venda não estão incluídos.']);
   titulo('Resumo do orçamento');
-  paragrafo(`Orçamento do cenário "${c.nome}" do estudo ${e.codigo || ''}: ${c.descricaoUnidades}, ${num(o.areaConstruida)} m² construídos em ${c.pavimentos} pavimento(s). Foi usado o padrão ${nomePadrao.toLowerCase()} a ${R$(o.precoM2)} por m² de área equivalente${o.precoM2 !== o.precoM2Tabela ? ` (valor informado; tabela: ${R$(o.precoM2Tabela)}/m²)` : ''}.`);
+  paragrafo(`Orçamento do cenário "${c.nome}" do estudo ${e.codigo || ''}: ${c.descricaoUnidades}, ${num(o.areaConstruida)} m² construídos em ${c.pavimentos} pavimento(s). Padrão de construção ${nomePadrao.toLowerCase()}${o.precoM2 !== o.precoM2Tabela ? ' (com custo por m² informado por quem pediu o orçamento)' : ''}; prazo estimado de ${o.prazoMeses} meses.`);
   kpis([['Custo direto', R$(o.custoDireto)], ['Custos indiretos', R$(o.totalIndiretos)], ['Outorga onerosa', R$(o.outorga)], ['Total', R$(o.total)]], true);
   kpis([['Total por m² construído', `${R$(o.totalPorM2)}/m²`], ['Área equivalente', `${num(o.areaEquivalente)} m²`], o.porUnidade ? ['Por unidade', R$(o.porUnidade)] : ['Unidades', `${o.unidades}`], ['Prazo', `${o.prazoMeses} meses`]]);
   if (p.observacoes?.trim()) { fonte(9, 'bold'); espaco(10); doc.text('Observações de quem pediu o orçamento', M, y); y += 5; paragrafo(p.observacoes); }
 
   titulo('Comparativo entre os padrões');
   paragrafo('Mesmo projeto e mesmas áreas, mudando só o padrão de construção. O padrão escolhido aparece destacado.');
-  tabela(['Padrão', 'R$/m² (tabela)', 'Custo direto', 'Total com indiretos e outorga', 'Total por m²'],
-    o.comparativo.map((x) => [x.nome, R$(x.precoM2), R$(x.custoDireto), R$(x.total), R$(x.totalPorM2)]), [1.3, 1.1, 1.3, 1.8, 1.1],
+  tabela(['Padrão', 'Custo total da obra', 'Lucro estimado', 'Margem'],
+    o.comparativo.map((x) => [x.nome, R$(x.total), R$(x.lucro), pct(x.margem)]), [1.3, 1.6, 1.6, 1],
     { destaque: o.comparativo.findIndex((x) => x.padrao === p.padrao) });
   if (o.custoCubEstudo) paragrafo(`Referência: no estudo de viabilidade o custo de obra pelo CUB/SC médio foi estimado em ${R$(o.custoCubEstudo)}. O CUB não inclui fundações especiais, elevadores, projetos e outros itens que este orçamento considera.`, 8.6, CINZA);
 
@@ -156,18 +156,18 @@ export async function gerarPDFOrcamento(e: EstudoViabilidade, p: ParametrosOrcam
   espaco(40 + o.pavimentos.length * 6.4);   // título, texto e tabela de áreas na mesma página
   titulo('Áreas e área equivalente');
   paragrafo('Cada tipo de área pesa diferente no custo (NBR 12721, simplificada): garagem 0,65; subsolo 1,25 (escavação e contenção); demais áreas 1,00.');
-  tabela(['Pavimento', 'Uso', 'Área (m²)', 'Peso', 'Área equivalente (m²)', 'Custo direto'],
-    [...o.pavimentos.map((x) => [x.nivel, x.rotulo, num(x.area), num(x.fator, 2), num(x.areaEquivalente), R$(x.custo)]),
-      ['Total', '', num(o.areaConstruida), '', num(o.areaEquivalente), R$(o.custoDireto)]],
-    [1.2, 1.6, 1, 0.7, 1.3, 1.3], { alinhar: ['l', 'l', 'r', 'r', 'r', 'r'], total: true });
+  tabela(['Pavimento', 'Uso', 'Área (m²)', 'Peso', 'Área equivalente (m²)'],
+    [...o.pavimentos.map((x) => [x.nivel, x.rotulo, num(x.area), num(x.fator, 2), num(x.areaEquivalente)]),
+      ['Total', '', num(o.areaConstruida), '', num(o.areaEquivalente)]],
+    [1.2, 1.8, 1, 0.7, 1.4], { alinhar: ['l', 'l', 'r', 'r', 'r'], total: true });
 
   // ================= ETAPAS =================
   espaco(60);
   titulo('Orçamento detalhado por etapa');
   paragrafo(`Distribuição do custo direto pelas etapas da obra, típica de ${NOME_CATEGORIA[o.categoria].toLowerCase()}. Nos padrões mais altos, os acabamentos ganham peso.`);
-  tabela(['Etapa', '% do custo direto', 'R$/m²', 'Valor'],
-    [...o.etapas.map((x) => [x.nome, pct(x.pct), R$(x.porM2), R$(x.valor)]), ['Custo direto da obra', '100,0%', R$(o.custoDireto / (o.areaConstruida || 1)), R$(o.custoDireto)]],
-    [3.2, 1, 1, 1.2], { total: true });
+  tabela(['Etapa', '% do custo direto', 'Valor'],
+    [...o.etapas.map((x) => [x.nome, pct(x.pct), R$(x.valor)]), ['Custo direto da obra', '100,0%', R$(o.custoDireto)]],
+    [3.4, 1, 1.2], { total: true });
   // barras
   espaco(o.etapas.length * 5.2 + 10);
   const maxP = Math.max(...o.etapas.map((x) => x.pct));
@@ -188,6 +188,25 @@ export async function gerarPDFOrcamento(e: EstudoViabilidade, p: ParametrosOrcam
       ['Outorga onerosa do direito de construir', 'estudo de viabilidade', '', R$(o.outorga)],
       ['Total estimado da obra', '', '', R$(o.total)]],
     [3.2, 1.3, 0.6, 1.2], { total: true });
+
+  // ================= RESULTADO =================
+  const v = o.venda;
+  espaco(110);
+  titulo('Resultado do empreendimento');
+  paragrafo(`Estimativa geral com venda de ${num(v.areaPrivativa)} m² privativos a ${R$(v.precoM2)}/m²${v.terreno === 'permuta' ? `, terreno em permuta de ${pct(v.permutaPct)} do VGV` : v.terreno === 'compra' ? `, terreno comprado por ${R$(v.valorTerreno)}` : ', terreno sem custo'}, impostos pelo RET (patrimônio de afetação) e corretagem sobre a venda.`);
+  kpis([['VGV', R$(v.vgv)], ['Lucro estimado', R$(v.lucro)], ['Margem sobre VGV', pct(v.margem)], ['Retorno sobre o custo', pct(v.roi)]], true);
+  tabela(['Item', 'Critério', 'Valor'], [
+    ['VGV (valor geral de vendas)', `${num(v.areaPrivativa)} m² × ${R$(v.precoM2)}/m²`, R$(v.vgv)],
+    ...(v.permutaValor ? [['(-) Permuta do terreno', `${pct(v.permutaPct)} do VGV`, R$(-v.permutaValor)]] : []),
+    ['(-) Impostos (RET – patrimônio de afetação)', `${pct(v.impostosPct)} da venda`, R$(-v.impostos)],
+    ['(-) Corretagem', `${pct(v.corretagemPct)} da venda`, R$(-v.corretagem)],
+    ['(-) Custo da obra', 'direto + indiretos deste orçamento', R$(-v.custoObra)],
+    ...(v.taxaAdm ? [['(-) Taxa de administração', `${pct(v.taxaAdmPct)} do custo da obra`, R$(-v.taxaAdm)]] : []),
+    ...(v.outorga ? [['(-) Outorga onerosa', 'estudo de viabilidade', R$(-v.outorga)]] : []),
+    ...(v.valorTerreno ? [['(-) Terreno', 'compra', R$(-v.valorTerreno)]] : []),
+    ['Lucro estimado', `margem ${pct(v.margem)} · retorno ${pct(v.roi)}`, R$(v.lucro)],
+  ], [2.6, 2, 1.3], { total: true, alinhar: ['l', 'l', 'r'] });
+  paragrafo('Os impostos e a corretagem incidem sobre as unidades vendidas pelo incorporador (as unidades da permuta ficam com o dono do terreno). Não inclui custo financeiro, incorporação/registro nem marketing.', 8.4, CINZA);
 
   // ================= QUANTITATIVOS =================
   titulo('Quantitativos estimados');
@@ -228,9 +247,9 @@ export async function gerarPDFOrcamento(e: EstudoViabilidade, p: ParametrosOrcam
   // ================= PREMISSAS =================
   titulo('Premissas, exclusões e responsabilidade');
   paragrafo([
-    `Custo por m² de área equivalente no padrão ${nomePadrao.toLowerCase()}: ${R$(o.precoM2)}. Tabela de referência (${NOME_CATEGORIA[o.categoria].toLowerCase()}): ${PADROES.map((x) => `${x.nome} ${R$(x.id === p.padrao ? o.precoM2Tabela : o.comparativo.find((k) => k.padrao === x.id)?.precoM2)}`).join(' · ')}.`,
+    `Custo de construção pela tabela de referência regional do padrão ${nomePadrao.toLowerCase()} (${NOME_CATEGORIA[o.categoria].toLowerCase()}), aplicada sobre a área equivalente.`,
     'Inclui: materiais, mão de obra, equipamentos e encargos da construção; projetos; aprovações e taxas; ligações definitivas; administração da obra; seguros e controle tecnológico; contingência; outorga onerosa do estudo.',
-    'Não inclui: terreno e ITBI, incorporação e registro, despesas de venda (corretagem, marketing, stand), impostos sobre a receita, mobiliário e decoração das unidades, financiamento e juros de obra, reajustes de preço durante a obra.',
+    'O custo da obra não inclui: terreno e ITBI, incorporação e registro, marketing e stand de vendas, mobiliário e decoração das unidades, financiamento e juros de obra, reajustes de preço durante a obra. Terreno, impostos (RET) e corretagem entram só no resultado do empreendimento.',
     'Fundações consideram solo comum. Sondagem, solo mole, rocha ou lençol freático alto podem mudar bastante o custo de fundações e subsolo.',
   ].join('\n'), 9);
   aviso('Importante', [AVISO_ORCAMENTO, 'Este documento não é proposta comercial nem contrato de empreitada. Use-o para a análise de viabilidade e para a conversa inicial com construtoras e investidores.']);

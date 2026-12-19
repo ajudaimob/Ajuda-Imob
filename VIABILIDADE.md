@@ -27,6 +27,7 @@ Estudo de viabilidade automático a partir de 3 documentos: **consulta de viabil
 - Depois do estudo, botão **Orçamento da obra** (`/dashboard/viabilidade/:id/orcamento`): escolhe o cenário e o padrão e gera o PDF próprio do orçamento (`ORC-AAAA-NNNNNN-n`), salvo junto do estudo.
 - Padrões (R$/m² de área equivalente): baixo 3.200 · médio 4.000 · médio/alto 5.000 · alto 6.500 · altíssimo 9.000, para casas e prédios; galpões têm tabela própria (1.800 a 4.500). Valores em `src/app/viabilidade/orcamento.ts` (`CUSTO_M2`) e editáveis em cada orçamento.
 - Área equivalente (garagem 0,65; subsolo 1,25), custo direto por etapa (acabamentos pesam mais nos padrões altos), custos indiretos (projetos, aprovações, ligações, administração, seguros/ART, contingência), outorga do estudo, quantitativos por índices, prazo e cronograma físico-financeiro.
+- **Resultado do empreendimento** no orçamento: valor de venda do m² privativo (padrão: o do estudo), terreno em permuta (% do VGV), compra (R$) ou sem custo, impostos RET do patrimônio de afetação (4% da venda), corretagem (6%) e taxa de administração (10% do custo da obra, pode desligar) — todos editáveis — e o lucro, margem e retorno no final. Os valores de m² dos padrões ficam ocultos na tela e no PDF; aparece só a estimativa geral.
 - Todas as páginas avisam que é estudo preliminar, a confirmar com projetos e orçamento executivo.
 
 ## Como ativar
