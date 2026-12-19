@@ -73,6 +73,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   const rec = r.cenarios.find((c) => c.id === r.recomendado)!;
   const via = e.consulta?.via || e.geoportal?.via;
   const op = opcoesDe(e);
+  const simp = op.nivel === 'simplificado';
   const comAnuncios = op.incluirAnuncios && !!e.mercado;
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   await carregarFonte(doc);
@@ -267,6 +268,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   y = Math.max(y, yEsq) + 2;
   fonte(8, 'normal', CINZA); doc.text(t(`Incentivos: ${rec.incentivos.join(', ') || 'nenhum'}`), M, y);
 
+  if (!simp) {
   // ================= TERRENO =================
   titulo('O terreno e a documentação', true);
   paragrafo(par.terreno);
@@ -310,6 +312,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
     tabela(['Via', 'Hierarquia', 'Faixa de domínio', 'Edificação ao eixo', 'Muro ao eixo', 'Passeio'], [[via.nome, via.hierarquia || '-', `${num(via.faixaDominio)} m`, `${num(via.afastamentoEdificacaoEixo)} m`, `${num(via.alinhamentoMuroEixo)} m`, `${num(via.larguraPasseio)} m`]], [1.5, 1.4, 1, 1.1, 0.9, 0.8]);
   }
 
+  }
   if (rec.niveis.length) {
     titulo('Implantação', true);
     imagem(desenhoImplantacao(r, rec, 1600, 1100, via?.nome || 'Via'), UTIL, UTIL * 0.6875);
@@ -317,6 +320,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   }
 
 
+  if (!simp) {
   // ================= INCENTIVOS E OUTORGA =================
   titulo('Incentivos e outorga onerosa', true);
   tabela(['Incentivo', 'Base legal', 'Aplica', 'Efeito'], r.incentivosAplicaveis.map((i) => [i.nome, i.artigo, i.aplica ? 'Sim' : 'Não', i.efeito]), [1.4, 1.2, 0.5, 2.7],
@@ -336,6 +340,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   if (restr.length) tabela(['Camada', 'Tipo', 'Área afetada', 'Fonte'], restr.map((x) => [x.camada, x.tipo, x.areaAfetada ? `${num(x.areaAfetada)} m² (${pct(x.percentual)})` : '-', x.fonte]), [2, 1, 1.2, 1]);
   if (e.consulta?.restricoesOutras?.length) { subtitulo('Condicionantes da consulta de viabilidade'); paragrafo(e.consulta.restricoesOutras.map((x) => `· ${x}`).join('\n'), 8.8, CINZA); }
 
+  }
   // ================= TIPOLOGIAS =================
   titulo('O que pode ser construído', true);
   paragrafo(par.tipologias, 9.4);
@@ -350,7 +355,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   detalhar.sort((a, b) => (a.id === r.recomendado ? -1 : b.id === r.recomendado ? 1 : 0));
   const outros = r.cenarios.filter((c) => !c.niveis.length || c.adequacao === 'inadequado');
   if (outros.length) { subtitulo('Alternativas não viáveis'); for (const c of outros) paragrafo(`${c.nome}: ${c.observacoes.join(' ')}`, 8.8, CINZA); }
-  for (const c of detalhar) paginaCenario(c);
+  if (!simp) for (const c of detalhar) paginaCenario(c);
 
   function paginaCenario(c: Cenario) {
     novaPagina();
@@ -384,6 +389,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
     paragrafo([`Outorga: ${c.outorga.formula}.`, ...c.observacoes].join(' · '), 7.4, CINZA);
   }
 
+  if (!simp) {
   // ================= MERCADO =================
   if (op.incluirValores && !comAnuncios) {
     titulo('Estudo de valores', true);
@@ -400,14 +406,19 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
     paragrafo(`Pesquisa feita em ${dataBR(e.mercado.dataPesquisa)} com anúncios públicos de portais e imobiliárias. Preço anunciado não é preço de fechamento. Distâncias estimadas pelo bairro quando o anúncio não traz endereço. ${e.mercado.observacoes?.join(' ') || ''}`, 7.8, CINZA);
   }
 
+  }
   // ================= RISCOS / PASSOS / PREMISSAS =================
-  titulo('Riscos e próximos passos', true);
-  subtitulo('Riscos e pontos de atenção'); paragrafo(par.riscos);
-  subtitulo('Próximos passos'); paragrafo(par.proximosPassos);
+  if (simp) { titulo('Próximos passos'); paragrafo(par.proximosPassos); }
+  else {
+    titulo('Riscos e próximos passos', true);
+    subtitulo('Riscos e pontos de atenção'); paragrafo(par.riscos);
+    subtitulo('Próximos passos'); paragrafo(par.proximosPassos);
+  }
   if (e.notasProfissional) { titulo('Parecer do profissional'); paragrafo(e.notasProfissional); }
-  titulo('Premissas e referências');
+  if (!simp) titulo('Premissas e referências');
   const p = e.premissas;
-  if (!op.incluirValores) tabela(['Premissa', 'Valor', 'Premissa', 'Valor'], [
+  if (simp) { /* versão simplificada: só o aviso e as assinaturas */ }
+  else if (!op.incluirValores) tabela(['Premissa', 'Valor', 'Premissa', 'Valor'], [
     ['Unidade-tipo', `${p.areaUnidade} m² privativos`, 'Eficiência privativa', pct(p.eficienciaPrivativa)],
     ['Vagas por unidade', `${p.vagasPorUnidade}`, 'Pé-direito (piso a piso)', `${num(p.peDireito)} m`],
     ['IE da outorga', num(p.ieOutorga), 'Contrapartida não pecuniária', p.descontoOutorgaNaoPecuniaria ? 'Sim (−20%)' : 'Não'],
@@ -421,7 +432,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
     ['Terreno', p.valorTerreno ? R$(p.valorTerreno) : `Permuta de ${pct(p.permutaPercentual)} do VGV`, 'IE da outorga · margem-alvo', `${num(p.ieOutorga)} · ${pct(p.margemAlvo)}`],
   ], [1.3, 1, 1.3, 1], { tam: 8 });
   aviso('Importante', [`Este estudo é uma análise preliminar baseada nos documentos enviados${comAnuncios ? ', no Geoportal da Prefeitura de Florianópolis e em anúncios públicos' : ' e no Geoportal da Prefeitura de Florianópolis'}. Não substitui a consulta de viabilidade, a aprovação de projeto pela SMDU, o licenciamento ambiental nem o levantamento topográfico, e não gera direito de construir. ${op.incluirValores ? 'Valores de outorga, custos e vendas são estimativas.' : 'O valor da outorga é uma estimativa.'}`], CINZA, FUNDO);
-  subtitulo('Referências legais'); paragrafo(REFERENCIAS_LEGAIS.join(' · '), 7.6, CINZA);
+  if (!simp) { subtitulo('Referências legais'); paragrafo(REFERENCIAS_LEGAIS.join(' · '), 7.6, CINZA); }
   // assinaturas: de quem preparou o estudo (marca do usuário) e do responsável técnico, se for outra pessoa
   const rt = e.perfil === 'profissional' && e.responsavelTecnico?.nome ? e.responsavelTecnico : null;
   const mesmoNome = !!(rt && marca?.nome && rt.nome.trim().toLowerCase() === marca.nome.trim().toLowerCase());

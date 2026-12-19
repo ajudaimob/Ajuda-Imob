@@ -212,7 +212,9 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
   const inscAmb = normalizarInscricao(e.ambiental?.inscricaoImobiliaria);
   const inscMat = normalizarInscricao(e.matricula?.inscricaoImobiliaria);
   const ambientalOutroImovel = !!(insc && inscAmb && insc !== inscAmb);
-  const matriculaOutroImovel = !!(insc && inscMat && insc !== inscMat);
+  // matrícula com CIB ou sem inscrição completa não é comparável; se a inscrição da consulta aparece no texto da matrícula, é o mesmo imóvel
+  const textoMat = JSON.stringify([e.matricula?.observacoes, e.matricula?.descricaoImovel]).replace(/\D/g, '');
+  const matriculaOutroImovel = !!(insc && inscMat && inscMat.length >= 11 && insc !== inscMat && !textoMat.includes(insc));
   if (ambientalOutroImovel) alertas.push(`A Consulta Ambiental enviada (inscrição ${e.ambiental?.inscricaoImobiliaria}) é de outro imóvel: a consulta de viabilidade é da inscrição ${e.consulta?.inscricaoImobiliaria}. Ela foi desconsiderada e as restrições ambientais foram verificadas no Geoportal para o imóvel correto. Emita a Consulta Ambiental deste imóvel.`);
   if (matriculaOutroImovel) alertas.push(`A matrícula ${e.matricula?.numero ?? ''} indica a inscrição ${e.matricula?.inscricaoImobiliaria}, diferente da consulta de viabilidade (${e.consulta?.inscricaoImobiliaria}). A área da matrícula foi desconsiderada; confirme se é o mesmo imóvel antes de usar o estudo.`);
   if (!matriculaOutroImovel && e.matricula?.onusAtivos?.length) alertas.push(`Matrícula com ônus ativo: ${e.matricula.onusAtivos.join('; ')}.`);
@@ -281,8 +283,23 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
     // sem indicação de frente: assume a aresta mais ao sul (heurística), o profissional pode corrigir
     frente = arestaMaisProxima(lote, { x: 0, y: -1e6 });
   }
-  const frentes = arestasFrente(lote, frente);
-  const dims = dimensoesLote(lote, frente, frentes);
+  let frentes = arestasFrente(lote, frente);
+  // lote de esquina: outras vias que encostam no lote também são frente (recuo frontal nas duas)
+  const geoProj = e.geoportal?.poligono && e.geoportal.poligono.length >= 4 ? projetarLocal(e.geoportal.poligono) : null;
+  for (const fp of e.geoportal?.frentesPontos || []) {
+    if (!geoProj) break;
+    const i = arestaMaisProxima(lote, projetarPonto(geoProj.origem, fp));
+    if (!frentes.includes(i)) frentes = [...frentes, ...arestasFrente(lote, i).filter((x) => !frentes.includes(x))];
+  }
+  // sem a segunda via no Geoportal, a matrícula pode dizer que é esquina (lado que confronta com rua/servidão)
+  const ladoVia = (e.matricula?.medidas || []).find((m) => !/frente|fundo/i.test(m.lado) && /servid|rua\b|estrada|avenida|rodovia|travessa|logradouro|via p[uú]blica/i.test(m.confrontacao || ''));
+  if (!matriculaOutroImovel && frentes.length === arestasFrente(lote, frente).length && ladoVia && lote.length >= 4) {
+    const n = lote.length, viz = [(Math.min(...frentes) - 1 + n) % n, (Math.max(...frentes) + 1) % n].filter((i) => !frentes.includes(i));
+    const comp = (i: number) => Math.hypot(lote[(i + 1) % n].x - lote[i].x, lote[(i + 1) % n].y - lote[i].y);
+    const alvo = viz.sort((a, b) => Math.abs(comp(a) - ladoVia.medida) - Math.abs(comp(b) - ladoVia.medida))[0];
+    if (alvo !== undefined) frentes = [...frentes, alvo];
+  }
+  const dims = dimensoesLote(lote, frente, arestasFrente(lote, frente));
 
   const via = e.consulta?.via || e.geoportal?.via;
   let recuoFrontal = 4;

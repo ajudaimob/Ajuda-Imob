@@ -33,13 +33,13 @@ async function wfsPorFiltro(camada: string, cql: string): Promise<Feat[]> {
 
 async function wfsPorBBox(camada: string, bbox: number[], max = 50): Promise<Feat[]> {
   const u = `${GEO}/wfs?service=WFS&version=1.1.0&request=GetFeature&outputFormat=application/json&srsName=EPSG:4326&maxFeatures=${max}&typeName=${camada}&bbox=${bbox.join(',')},EPSG:4326`;
-  try { const j = await getJSON(u); return (j.features || []).map(normalizarEixos); } catch { return []; }
+  try { const j = await getJSON(u, 14000); return (j.features || []).map(normalizarEixos); } catch { return []; }
 }
 
 async function infoPonto(camada: string, lon: number, lat: number, buffer = 10): Promise<Record<string, any>[]> {
   const d = 0.0004;
   const u = `${GEO}/wms?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=${camada}&query_layers=${camada}&styles=&srs=EPSG:4326&bbox=${[lon - d, lat - d, lon + d, lat + d].join(',')}&width=101&height=101&x=50&y=50&info_format=application/json&feature_count=3&buffer=${buffer}`;
-  try { const j = await getJSON(u); return (j.features || []).map((f: any) => f.properties); } catch { return []; }
+  try { const j = await getJSON(u, 12000); return (j.features || []).map((f: any) => f.properties); } catch { return []; }
 }
 
 function areaIntersecao(lote: GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>, f: Feat): number {
@@ -103,12 +103,21 @@ const formatarInscricao = (bruta: string) => { const dig = bruta.replace(/\D/g, 
  * Consulta um lote, ou vários lotes vizinhos tratados como um terreno só (remembramento).
  * Com mais de um lote, o polígono é a união; se os lotes não se tocarem o estudo não roda.
  */
-export async function consultarGeoportal(inscricoesBrutas: string | string[]): Promise<DadosGeoportal> {
+export async function consultarGeoportal(inscricoesBrutas: string | string[], poligonos: Record<string, [number, number][][]> = {}): Promise<DadosGeoportal> {
   const lista = (Array.isArray(inscricoesBrutas) ? inscricoesBrutas : [inscricoesBrutas]).map(formatarInscricao);
   if (!lista.length || lista.some((x) => !x)) return { encontrado: false, avisos: ['Inscrição imobiliária incompleta.'] };
   const inscs = [...new Set(lista as string[])];
   const insc = inscs[0];
-  const achados = await Promise.all(inscs.map((i) => wfsPorFiltro('Geoportal:gvw_territoriais_visualizacao_geo', `inscricao_territorial LIKE '${i}%'`)));
+  // polígono já escolhido no mapa: não precisa procurar a inscrição no cadastro (a busca por LIKE é lenta)
+  const doMapa = (i: string): Feat[] | null => {
+    const k = Object.keys(poligonos).find((x) => formatarInscricao(x) === i);
+    const aneis = k ? poligonos[k] : null;
+    if (!aneis?.length) return null;
+    const fechar = (a: [number, number][]) => (a.length && (a[0][0] !== a[a.length - 1][0] || a[0][1] !== a[a.length - 1][1]) ? [...a, a[0]] : a);
+    const geometry = aneis.length > 1 ? { type: 'MultiPolygon', coordinates: aneis.map((a) => [fechar(a)]) } : { type: 'Polygon', coordinates: [fechar(aneis[0])] };
+    return [{ type: 'Feature', properties: { inscricao_territorial: i }, geometry } as any];
+  };
+  const achados = await Promise.all(inscs.map((i) => doMapa(i) || wfsPorFiltro('Geoportal:gvw_territoriais_visualizacao_geo', `inscricao_territorial LIKE '${i}%'`)));
   const faltam = inscs.filter((_, k) => !achados[k].length);
   if (faltam.length) return { encontrado: false, inscricao: insc, avisos: [`Inscrição ${faltam.join(', ')} não encontrada no cadastro territorial do Geoportal.`] };
   const lotes = achados.map((a) => a[0]);
@@ -137,8 +146,8 @@ export async function consultarGeoportal(inscricoesBrutas: string | string[]): P
     wfsPorFiltro('Geoportal:lotes_pgv_2023', `inscricao = '${insc}'`).catch(() => [] as Feat[]),
     infoPonto('Geoportal:pgurb_decret_25888_23_geoportal', centro[0], centro[1], 15),
     infoPonto('Geoportal:gvw_bairros', centro[0], centro[1], 2),
-    wfsPorBBox('Geoportal:gvw_territoriais_visualizacao_geo', bboxEntorno, 400),
-    wfsPorBBox('Geoportal:cad_edificacao', bboxEntorno, 400),
+    wfsPorBBox('Geoportal:gvw_territoriais_visualizacao_geo', bboxEntorno, 250),
+    wfsPorBBox('Geoportal:cad_edificacao', bboxEntorno, 250),
     ...RESTRICOES.map((r) => wfsPorBBox(r.camada, bbox, 100)),
     ...INCENTIVOS.map((i) => wfsPorBBox(i.camada, bbox, 20)),
   ]);
@@ -157,6 +166,7 @@ export async function consultarGeoportal(inscricoesBrutas: string | string[]): P
   // Sistema viário: via mais próxima e ponto de frente
   let via: DadosGeoportal['via'];
   let frentePonto: DadosGeoportal['frentePonto'];
+  const frentesPontos: { lon: number; lat: number; via: string }[] = [];
   let melhor = Infinity;
   for (const v of viasF) {
     try {
@@ -166,6 +176,14 @@ export async function consultarGeoportal(inscricoesBrutas: string | string[]): P
       let d = Infinity;
       turf.coordEach(lote as any, (c) => { for (const l of contornoVia) d = Math.min(d, turf.pointToLineDistance(turf.point(c), l, { units: 'meters' })); });
       const score = turf.booleanIntersects(lote as any, v as any) ? 0 : d;
+      // esquina: toda via oficial encostada no lote (até 3 m) também é frente
+      if (score <= 3) {
+        try {
+          const np2 = turf.nearestPointOnLine(contornoVia[0], turf.centroid(lote));
+          const nome = String(v.properties?.logradouro || v.properties?.via_trecho || '');
+          if (!frentesPontos.some((x) => x.via === nome)) frentesPontos.push({ lon: np2.geometry.coordinates[0], lat: np2.geometry.coordinates[1], via: nome });
+        } catch { /* */ }
+      }
       if (score < melhor) {
         melhor = score;
         const p = v.properties;
@@ -235,7 +253,7 @@ export async function consultarGeoportal(inscricoesBrutas: string | string[]): P
     encontrado: true, inscricao: insc, inscricoes: inscs.length > 1 ? inscs : undefined,
     lotesUnidos: inscs.length > 1 ? lotes.map((l, k) => ({ inscricao: inscs[k], area: Math.round(turf.area(l as any) * 100) / 100 })) : undefined, endereco: `${lotes[0].properties.nome_logradouro || ''}, ${String(lotes[0].properties.numero_porta || 'S/N').trim()}`,
     bairro: lotes[0].properties.bairro, plusCode: lotes[0].properties.plus_code, poligono: anel, centroide: { lon: centro[0], lat: centro[1] },
-    areaPoligono: Math.round(areaLote * 100) / 100, frentePonto, zonas, via, incentivos, restricoes, areaRestritaTotal: Math.round(areaRestritaTotal * 100) / 100, entorno,
+    areaPoligono: Math.round(areaLote * 100) / 100, frentePonto, frentesPontos: frentesPontos.length > 1 ? frentesPontos : undefined, zonas, via, incentivos, restricoes, areaRestritaTotal: Math.round(areaRestritaTotal * 100) / 100, entorno,
     pgUrbResidencial: pgurb[0]?.pgurb_res_05, pgUrbNaoResidencial: pgurb[0]?.pgurb_nao_res_05,
     pgvTerritorialM2: pgv[0] ? n(String(pgv[0].properties.VL_M2_TERR_2023).replace(/[R$\s.]/g, '').replace(',', '.')) : undefined,
     bairroInfo: b ? { nome: b.nome, populacao: b.pop_estimada_2022, domicilios: b.dom_estimados_2022, mediaMoradores: b.media_moradores, densidade: b.densidade_pop_habkm2, regiao: b.regiao_administrativa } : undefined,

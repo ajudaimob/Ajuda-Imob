@@ -78,6 +78,8 @@ export function ViabilidadeEstudo() {
     return montarVisualizador(ref3d.current, r, cen, estilo3d);
   }, [r, cen, estilo3d, fotoVersao]);
 
+  const [nivelPDF, setNivelPDF] = useState<'simplificado' | 'completo'>('completo');
+  useEffect(() => { if (estudo) setNivelPDF(opcoesDe(estudo).nivel || 'completo'); }, [estudo?.id]);
   if (erro) return <p className="text-red-600">{erro}</p>;
   if (!estudo || !r || !cen) return <div className="flex items-center gap-2 text-gray-500"><Loader2 className="w-4 h-4 animate-spin" /> Carregando estudo…</div>;
 
@@ -118,7 +120,7 @@ export function ViabilidadeEstudo() {
     setGerando(true);
     try {
       const { gerarPDF } = await import('../viabilidade/pdf');
-      const doc = await gerarPDF({ ...estudo, perfil: modoPro ? 'profissional' : estudo.perfil });
+      const doc = await gerarPDF({ ...estudo, perfil: modoPro ? 'profissional' : estudo.perfil, opcoes: { ...opcoesDe(estudo), nivel: nivelPDF } });
       doc.save(`${estudo.codigo || 'estudo'} - ${estudo.nomeEstudo}.pdf`.replace(/[^\p{L}\p{N} ._-]/gu, ''));
     } finally { setGerando(false); }
   };
@@ -136,6 +138,11 @@ export function ViabilidadeEstudo() {
         <div className="flex flex-wrap items-center gap-3">
           {podePro && <label className="flex items-center gap-2 text-sm"><Switch checked={modoPro} onCheckedChange={setModoPro} />Modo profissional</label>}
           {!modoTeste && <Link to={`/dashboard/viabilidade/${id}/orcamento`}><Button variant="outline" className="gap-2 border-amber-300 text-amber-800 hover:bg-amber-50"><Calculator className="w-4 h-4" />Orçamento da obra{estudo.orcamentos?.length ? ` (${estudo.orcamentos.length})` : ''}</Button></Link>}
+          {!modoTeste && (
+            <div className="inline-flex rounded-lg border bg-white p-0.5 text-sm">
+              {(['simplificado', 'completo'] as const).map((n) => <button key={n} onClick={() => setNivelPDF(n)} className={`px-3 py-1.5 rounded-md ${nivelPDF === n ? 'bg-purple-600 text-white' : 'text-gray-600'}`}>{n === 'simplificado' ? 'Simplificado' : 'Completo'}</button>)}
+            </div>
+          )}
           {!modoTeste && <Button onClick={baixarPDF} disabled={gerando} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">{gerando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}Baixar PDF</Button>}
         </div>
       </div>

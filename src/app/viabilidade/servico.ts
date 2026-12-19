@@ -50,8 +50,8 @@ export const extrairDocumentos = (arquivos: { tipo: TipoDocumento; url: string }
 /** Entende a ideia do solicitante (IA no servidor; sem conexão, regras locais). */
 export const interpretarIdeia = (texto: string) => api<IdeiaProjeto>('ideia', { texto }).catch(() => interpretarIdeiaRegras(texto));
 
-export const consultarGeoportal = (inscricao: string | string[]) =>
-  api<DadosGeoportal>('geoportal', Array.isArray(inscricao) ? { inscricoes: inscricao } : { inscricao });
+export const consultarGeoportal = (inscricao: string | string[], poligonos?: Record<string, [number, number][][]>) =>
+  api<DadosGeoportal>('geoportal', { ...(Array.isArray(inscricao) ? { inscricoes: inscricao } : { inscricao }), poligonos });
 
 // mapa de lotes
 export const loteNoPonto = (lon: number, lat: number) => api<{ lote: LoteMapa | null }>('mapa', { acao: 'ponto', lon, lat }).then((r) => r.lote);

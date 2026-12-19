@@ -2,7 +2,7 @@
   "cleanUrls": true,
   "functions": {
     "api/viabilidade/geoportal.ts": {
-      "maxDuration": 60
+      "maxDuration": 120
     },
     "api/viabilidade/extrair.ts": {
       "maxDuration": 120

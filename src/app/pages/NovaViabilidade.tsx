@@ -18,7 +18,7 @@ import type { DocumentosLote, EstudoViabilidade } from '../viabilidade/tipos';
 import { EXEMPLOS_IDEIA, aplicarIdeiaPremissas, interpretarIdeiaRegras, type IdeiaProjeto } from '../viabilidade/ideia';
 import { Lightbulb } from 'lucide-react';
 
-type LoteEscolhido = { inscricao: string; endereco?: string; bairro?: string; area?: number };
+type LoteEscolhido = { inscricao: string; endereco?: string; bairro?: string; area?: number; aneis?: [number, number][][] };
 const UNICO = '__unico';
 
 type Estado = 'pendente' | 'rodando' | 'ok' | 'aviso' | 'erro';
@@ -68,6 +68,7 @@ export function NovaViabilidade() {
   const [tipos, setTipos] = useState<string[] | undefined>(undefined);
   const [precos, setPrecos] = useState({ residencial: '', comercial: '', casa: '' });
   const [ideiaTexto, setIdeiaTexto] = useState('');
+  const [nivel, setNivel] = useState<'simplificado' | 'completo'>('completo');
   const previaIdeia = ideiaTexto.trim().length > 6 ? interpretarIdeiaRegras(ideiaTexto) : null;
   const [perfil, setPerfil] = useState<Awaited<ReturnType<typeof svc.perfilUsuario>>>(null);
 
@@ -104,7 +105,7 @@ export function NovaViabilidade() {
       responsavelTecnico: perfil?.tipoAcesso === 'profissional' ? { nome: perfil.nome, registro: perfil.registro } : undefined,
       criadoEm: new Date().toISOString(),
       premissas: { ...PREMISSAS_PADRAO, precoM2VendaManual: Number(precos.residencial) || undefined, precoM2ComercialManual: Number(precos.comercial) || undefined, precoM2CasaManual: Number(precos.casa) || undefined },
-      opcoes: { incluirAnuncios, incluirValores, cenarios: tipos },
+      opcoes: { incluirAnuncios, incluirValores, cenarios: tipos, nivel },
     };
     try {
       if (ideiaTexto.trim()) {
@@ -130,14 +131,26 @@ export function NovaViabilidade() {
       marcar('geoportal', 'rodando');
       const insc = lotes.length ? lotes.map((l) => l.inscricao) : (estudo.consulta?.inscricaoImobiliaria || inscricao);
       try {
-        const geo = await svc.consultarGeoportal(Array.isArray(insc) && insc.length === 1 ? insc[0] : insc);
+        const poligonos = Object.fromEntries(lotes.filter((l) => l.aneis?.length).map((l) => [l.inscricao, l.aneis!]));
+        const geo = await svc.consultarGeoportal(Array.isArray(insc) && insc.length === 1 ? insc[0] : insc, poligonos);
         if (lotes.length > 1 && !geo.encontrado) throw new Error(geo.avisos?.join(' ') || 'Lotes não encontrados no Geoportal.');
         estudo.geoportal = geo;
         marcar('geoportal', geo.encontrado ? (geo.avisos?.length ? 'aviso' : 'ok') : 'aviso', geo.avisos?.join(' '));
       } catch (e: any) {
-        // com vários lotes o polígono unido é indispensável; com um lote o estudo segue pelos documentos
-        if (lotes.length > 1) throw e;
-        marcar('geoportal', 'aviso', `${e.message}. O estudo segue só com os documentos.`);
+        // Geoportal fora do ar ou lento: com o lote escolhido no mapa, o terreno fica no lugar certo mesmo assim
+        const l = lotes.length === 1 ? lotes[0] : null;
+        if (l?.aneis?.[0]?.length) {
+          const anel = l.aneis[0].map(([lon, lat]) => ({ lon, lat }));
+          if (anel.length > 1 && anel[0].lon === anel[anel.length - 1].lon && anel[0].lat === anel[anel.length - 1].lat) anel.pop();
+          const centroide = { lon: anel.reduce((t, p) => t + p.lon, 0) / anel.length, lat: anel.reduce((t, p) => t + p.lat, 0) / anel.length };
+          estudo.geoportal = { encontrado: true, origemPoligono: 'mapa', inscricao: l.inscricao, endereco: l.endereco, bairro: l.bairro, poligono: anel, centroide, areaPoligono: l.area,
+            avisos: ['As camadas do Geoportal não responderam a tempo: o lote foi posicionado pelo mapa e o zoneamento veio da consulta de viabilidade. Restrições ambientais do mapa não foram cruzadas.'] };
+          marcar('geoportal', 'aviso', 'Geoportal lento: usamos o lote do mapa e os dados da consulta.');
+        } else {
+          // com vários lotes o polígono unido é indispensável; com um lote o estudo segue pelos documentos
+          if (lotes.length > 1) throw e;
+          marcar('geoportal', 'aviso', `${e.message}. O estudo segue só com os documentos.`);
+        }
       }
 
       if (!incluirAnuncios) marcar('mercado', 'ok', 'Não incluída neste estudo');
@@ -212,6 +225,21 @@ export function NovaViabilidade() {
           <div className="space-y-2"><Label>Nome do estudo</Label><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Terreno Rua Luiz Elias Daux – Ingleses" /></div>
           <div className="space-y-2"><Label>Solicitante</Label><Input value={solicitante} onChange={(e) => setSolicitante(e.target.value)} placeholder="Nome de quem pediu o estudo" /></div>
           {!lotes.length && <div className="space-y-2 sm:col-span-2"><Label>Inscrição imobiliária (opcional)</Label><Input value={inscricao} onChange={(e) => setInscricao(e.target.value)} placeholder="Lida da consulta automaticamente; preencha se quiser conferir" /></div>}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Tipo de viabilidade</CardTitle><CardDescription>Os dois usam os mesmos cálculos; muda o tamanho do estudo e do PDF. Depois dá para baixar o PDF no outro formato.</CardDescription></CardHeader>
+        <CardContent className="grid sm:grid-cols-2 gap-3">
+          {([
+            ['simplificado', 'Viabilidade simplificada', 'Direto ao ponto: o que dá para construir, quantas unidades, área, outorga, implantação e volumetria. PDF de poucas páginas, sem pesquisa de anúncios.'],
+            ['completo', 'Viabilidade completa', 'Tudo: documentação, zoneamento, incentivos, restrições ambientais, todos os cenários detalhados, pesquisa de mercado, valores e riscos.'],
+          ] as const).map(([id, titulo, texto]) => (
+            <button key={id} type="button" onClick={() => { setNivel(id); if (id === 'simplificado') setIncluirAnuncios(false); }}
+              className={`text-left rounded-xl border-2 p-4 transition ${nivel === id ? 'border-purple-600 bg-purple-50' : 'border-gray-200 hover:border-purple-300'}`}>
+              <p className="font-semibold">{titulo}</p><p className="text-sm text-gray-600 mt-1">{texto}</p>
+            </button>
+          ))}
         </CardContent>
       </Card>
 

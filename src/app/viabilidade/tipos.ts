@@ -124,6 +124,8 @@ export interface DadosGeoportal {
   areaPoligono?: number;
   frenteIndice?: number;         // índice da aresta voltada para a via (no polígono simplificado)
   frentePonto?: LonLat;          // ponto da via mais próximo do lote (preferível ao índice)
+  frentesPontos?: (LonLat & { via?: string })[]; // lote de esquina: um ponto em cada via que encosta no lote
+  origemPoligono?: 'geoportal' | 'mapa';
   zonas?: ParametrosZona[];
   via?: DadosVia;
   incentivos?: IncentivosMapa;
@@ -256,6 +258,8 @@ export interface OpcoesEstudo {
   incluirAnuncios: boolean;      // pesquisa de mercado com anúncios reais (raio de 10 km)
   incluirValores: boolean;       // estudo de valores: VGV, custos, lucro, margem, permuta, valor do terreno
   cenarios?: string[];           // tipos de obra a incluir (ids); vazio/ausente = todos
+  /** simplificado: PDF curto (resumo, ficha do cenário, implantação, quadro de cenários e outorga); completo: tudo */
+  nivel?: 'simplificado' | 'completo';
 }
 
 export interface DocumentosLote {
