@@ -121,7 +121,7 @@ export function MeuPlano() {
                         <p className="font-semibold">{p.nome}</p>
                         <p className="text-2xl font-bold">{formatarReais(p.valor_centavos)}</p>
                         {qtd > 1 && <p className="text-xs text-gray-500">{formatarReais(Math.round(p.valor_centavos / qtd))} por {tipo === 'estudo' ? 'estudo' : 'avaliação'}</p>}
-                        {tipo === 'estudo' && (p.creditos_avaliacoes ?? 0) > 0 && <Badge className="w-fit bg-amber-100 text-amber-800 hover:bg-amber-100">+ {p.creditos_avaliacoes} avaliação{(p.creditos_avaliacoes ?? 0) > 1 ? 'ões' : ''} de brinde</Badge>}
+                        {tipo === 'estudo' && (p.creditos_avaliacoes ?? 0) > 0 && <Badge className="w-fit bg-amber-100 text-amber-800 hover:bg-amber-100">+ {p.creditos_avaliacoes} {(p.creditos_avaliacoes ?? 0) > 1 ? 'avaliações' : 'avaliação'} de brinde</Badge>}
                         <p className="text-sm text-gray-500 flex-1">{p.descricao}</p>
                         <Button disabled={!acesso.cobranca_pix_ativa || !!gerando} onClick={() => pagar(p)} className="gap-2">{gerando === p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <QrCode className="w-4 h-4" />}Pagar com PIX</Button>
                       </div>
