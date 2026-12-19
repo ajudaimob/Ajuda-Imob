@@ -19,5 +19,11 @@
   },
   "regions": [
     "gru1"
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
   ]
 }
