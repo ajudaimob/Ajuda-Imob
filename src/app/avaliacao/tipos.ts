@@ -86,6 +86,12 @@ export interface ResultadoAvaliacao {
 }
 
 export type ModeloDocumento = 'ptam' | 'laudo';
+export type Profissao = 'corretor' | 'engenheiro' | 'arquiteto';
+export const PROFISSOES: { id: Profissao; nome: string; registro: string; documento: string; modelo: ModeloDocumento }[] = [
+  { id: 'corretor', nome: 'Corretor de imóveis', registro: 'CRECI', documento: 'PTAM', modelo: 'ptam' },
+  { id: 'engenheiro', nome: 'Engenheiro(a)', registro: 'CREA', documento: 'Laudo NBR 14653', modelo: 'laudo' },
+  { id: 'arquiteto', nome: 'Arquiteto(a)', registro: 'CAU', documento: 'Laudo NBR 14653', modelo: 'laudo' },
+];
 
 export interface Avaliacao {
   id?: string;
@@ -110,7 +116,7 @@ export interface Avaliacao {
   dataPesquisa?: string;
   raioKm: number;
   resultado?: ResultadoAvaliacao;
-  responsavel: { cnai?: string; tipoRegistro?: 'CNAI' | 'CRECI'; art?: string };
+  responsavel: { profissao?: Profissao; cnai?: string; tipoRegistro?: 'CNAI' | 'CRECI'; art?: string };
   marca?: MarcaUsuario;
   observacoes?: string;
   modoTeste?: boolean;

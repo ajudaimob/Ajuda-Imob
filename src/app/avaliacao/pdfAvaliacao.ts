@@ -8,7 +8,7 @@ import { haversineKm } from '../viabilidade/geometria';
 import type { LonLat } from '../viabilidade/tipos';
 import { ARBITRIO, FATOR_OFERTA, calcularAvaliacao, selecionarAmostras } from './calculo';
 import { porExtenso } from './extenso';
-import { TIPOS_IMOVEL, valorFinal, type Avaliacao } from './tipos';
+import { PROFISSOES, TIPOS_IMOVEL, valorFinal, type Avaliacao } from './tipos';
 
 type RGB = [number, number, number];
 const TINTA: RGB = [27, 35, 51];
@@ -100,6 +100,9 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
   const posicoes = escolhidas.filter((x) => usadasIds.has(x.id)).map((x) => ({ n: numero.get(x.id)!, pos: (x.lat && x.lon ? { lat: x.lat, lon: x.lon } : localizarBairro(x.bairro)) as LonLat })).filter((x) => x.pos);
   const [imgLocal, imgAmostras] = await Promise.all([mapaLocalizacao(a), posicoes.length ? mapaAmostras(a, posicoes) : Promise.resolve(null)]);
   let y = M, secao = 0;
+  const secoes: { n: number; titulo: string; pagina: number }[] = [];
+  const prof = PROFISSOES.find((p) => p.id === (a.responsavel.profissao || (a.modelo === 'ptam' ? 'corretor' : 'engenheiro')))!;
+  const rotuloAvaliador = prof.id === 'corretor' ? 'Corretor de imóveis avaliador' : prof.id === 'engenheiro' ? 'Engenheiro(a) avaliador(a) – responsável técnico' : 'Arquiteto(a) avaliador(a) – responsável técnico';
 
   const fonte = (tam: number, peso: 'normal' | 'bold' = 'normal', cor: RGB = TINTA) => { doc.setFont(FONTE, peso); doc.setFontSize(tam); doc.setTextColor(...cor); };
   const cabecalho = () => {
@@ -113,11 +116,14 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
   const novaPagina = () => { doc.addPage(); cabecalho(); };
   const espaco = (h: number) => { if (y + h > ALT - 20) novaPagina(); };
   const titulo = (s: string, novaPag = false) => {
-    if (novaPag) novaPagina(); else espaco(26);
+    if (novaPag) novaPagina(); else { espaco(30); if (y > 30) y += 5; }
     secao++;
-    fonte(9, 'bold', ACENTO); doc.text(String(secao).padStart(2, '0'), M, y);
-    fonte(15, 'bold'); doc.text(t(s), M + 9, y);
-    y += 3.5; doc.setDrawColor(...TINTA); doc.setLineWidth(0.5); doc.line(M, y, M + 14, y);
+    secoes.push({ n: secao, titulo: s, pagina: doc.getNumberOfPages() });
+    doc.setFillColor(...ACENTO); doc.roundedRect(M, y - 5.6, 8, 8, 1.4, 1.4, 'F');
+    fonte(8.5, 'bold', [255, 255, 255]); doc.text(String(secao), M + 4, y - 0.4, { align: 'center' });
+    fonte(14, 'bold'); doc.text(t(s.toUpperCase()), M + 11, y);
+    y += 3.2; doc.setDrawColor(...LINHA); doc.setLineWidth(0.3); doc.line(M, y, LARG - M, y);
+    doc.setDrawColor(...ACENTO); doc.setLineWidth(0.8); doc.line(M, y, M + 22, y);
     y += 8;
   };
   const paragrafo = (s: string, tam = 9.4, cor: RGB = [55, 60, 72]) => {
@@ -243,6 +249,45 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
   fonte(10, 'bold', [255, 255, 255]); doc.text(t(`${R$(r.valorMinimo)} a ${R$(r.valorMaximo)}`), LARG - M - 5, yc + 11, { align: 'right' });
   fonte(8.5, 'normal', [230, 226, 255]); doc.text(t(`${R$(vf / im.area)}/m² · grau ${r.grauFundamentacao === 'fora' ? '-' : r.grauFundamentacao} de fundamentação`), LARG - M - 5, yc + 17, { align: 'right' });
   preparadoPorNaCapa(doc, marca, M, ALT - 24, UTIL, fonte, t);
+
+  // ================= QUADRO-RESUMO =================
+  novaPagina();
+  fonte(8, 'bold', ACENTO); doc.text(t(NOME_MODELO[a.modelo].toUpperCase()), M, y); y += 7;
+  fonte(18, 'bold'); doc.text(t('Quadro-resumo da avaliação'), M, y); y += 10;
+  const resumo: [string, string][] = [
+    ['Imóvel', `${nomeTipo} – ${[im.endereco, im.complemento].filter(Boolean).join(', ')}`],
+    ['Localização', `${im.bairro ? `${im.bairro}, ` : ''}${im.cidade}/SC`],
+    ['Matrícula', a.matricula?.numero ? `nº ${a.matricula.numero}${a.matricula.cartorio ? ` – ${a.matricula.cartorio}` : ''}` : '-'],
+    ['Proprietário(s)', a.matricula?.proprietarios?.map((p) => p.nome).join('; ') || '-'],
+    [rotArea, `${num(im.area, 2)} m²`],
+    ['Solicitante', a.solicitante.nome],
+    ['Finalidade', a.finalidade],
+    ['Data da vistoria / referência', `${dataBR(a.dataVistoria)} / ${dataBR(a.dataPesquisa || a.criadoEm)}`],
+    ['Metodologia', 'Método Comparativo Direto de Dados de Mercado (NBR 14653-2), tratamento por fatores'],
+    ['Amostra', `${r.amostrasUsadas} imóveis comparáveis num raio de ${a.raioKm} km`],
+    ['Enquadramento', `Fundamentação grau ${r.grauFundamentacao === 'fora' ? '-' : r.grauFundamentacao} · precisão grau ${r.grauPrecisao === 'fora' ? '-' : r.grauPrecisao}`],
+    ['Avaliador', `${marca?.nome || '-'}${marca?.registro ? ` – ${marca.registro}` : ''}`],
+  ];
+  resumo.forEach(([k, v], i) => {
+    fonte(9.2); const lin = doc.splitTextToSize(t(v), UTIL - 62) as string[];
+    const h = lin.length * 4.4 + 3.4;
+    if (i % 2 === 0) { doc.setFillColor(248, 247, 253); doc.rect(M, y - 4.4, UTIL, h, 'F'); }
+    fonte(7.4, 'bold', CINZA); doc.text(t(k.toUpperCase()), M + 3, y);
+    fonte(9.2, 'normal', TINTA); doc.text(lin, M + 62, y);
+    y += h;
+  });
+  y += 4;
+  doc.setFillColor(...ACENTO); doc.roundedRect(M, y, UTIL, 30, 2.5, 2.5, 'F');
+  fonte(7.4, 'bold', [220, 214, 250]); doc.text('VALOR DE MERCADO ADOTADO', M + 6, y + 8);
+  fonte(24, 'bold', [255, 255, 255]); doc.text(t(R$(vf)), M + 6, y + 19);
+  fonte(8.4, 'normal', [230, 226, 255]); doc.text(doc.splitTextToSize(t(`(${porExtenso(vf)})`), UTIL * 0.58) as string[], M + 6, y + 25);
+  fonte(7.4, 'bold', [220, 214, 250]); doc.text(t('VALOR POR M²'), LARG - M - 6, y + 8, { align: 'right' });
+  fonte(13, 'bold', [255, 255, 255]); doc.text(t(`${R$(vf / im.area)}/m²`), LARG - M - 6, y + 16, { align: 'right' });
+  fonte(8.2, 'normal', [230, 226, 255]); doc.text(t(`Faixa da amostra: ${R$(r.valorMinimo)} a ${R$(r.valorMaximo)}`), LARG - M - 6, y + 23, { align: 'right' });
+  y += 40;
+  const ySumario = y;
+  fonte(11, 'bold'); doc.text('Sumário', M, y); y += 7;
+  const paginaSumario = doc.getNumberOfPages();
 
   // ================= 1. SOLICITANTE E OBJETIVO =================
   novaPagina();
@@ -378,7 +423,7 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
   // ================= 11. AVALIADOR =================
   if (marca && (marca.nome || marca.registro)) {
     espaco(60);
-    titulo(a.modelo === 'ptam' ? 'Identificação do corretor avaliador' : 'Responsável técnico');
+    titulo(a.modelo === 'ptam' ? 'Identificação do corretor avaliador' : 'Identificação do responsável técnico');
     fichas([
       ['Nome', marca.nome || '-'], ['CPF', marca.cpf || '-'],
       [a.modelo === 'ptam' ? 'CRECI' : 'Registro profissional', (a.responsavel.tipoRegistro === 'CRECI' && a.responsavel.cnai ? `CRECI ${a.responsavel.cnai}` : marca.registro) || '-'], ...(a.modelo === 'ptam' ? (a.responsavel.tipoRegistro === 'CRECI' ? [] : [['CNAI', a.responsavel.cnai || marca.cnai || '-'] as [string, string]]) : [['ART / RRT', a.responsavel.art || '-'] as [string, string]]),
@@ -394,28 +439,31 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
   titulo('Encerramento');
   paragrafo(`Este ${a.modelo === 'ptam' ? 'parecer' : 'laudo'} é composto pelas páginas numeradas no rodapé${a.fotos.length ? ', incluindo o relatório fotográfico' : ''} e pelos anexos, e é assinado por quem o elaborou.`);
   fonte(9, 'normal'); doc.text(t(`${im.cidade}/SC, ${new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}.`), M, y); y += 8;
+  espaco(72); y += 4;
+  const caixaY = y, caixaH = 62;
+  doc.setDrawColor(...LINHA); doc.setLineWidth(0.4); doc.roundedRect(M, caixaY, UTIL, caixaH, 2.5, 2.5);
+  doc.setFillColor(...ACENTO); doc.rect(M, caixaY + 2.5, 1.4, caixaH - 5, 'F');
+  const cx = a.modelo === 'ptam' ? M + (UTIL - 50) / 2 : LARG / 2;
+  y = caixaY + 7;
   if (marca && (marca.nome || marca.assinatura)) {
-    espaco(50); y += 6;
-    const h = blocoAssinatura(doc, marca, LARG / 2, y, fonte, t, a.modelo === 'ptam' ? 'Corretor de imóveis avaliador' : 'Responsável técnico');
-    y += h;
-    const regs = [a.modelo === 'ptam' && a.responsavel.cnai ? `${a.responsavel.tipoRegistro === 'CRECI' ? 'CRECI' : 'CNAI'} nº ${a.responsavel.cnai}` : '', a.modelo === 'laudo' && a.responsavel.art ? `ART/RRT nº ${a.responsavel.art}` : ''].filter(Boolean).join(' · ');
-    if (regs) { fonte(8, 'bold', TINTA); doc.text(t(regs), LARG / 2, y, { align: 'center' }); y += 6; }
+    blocoAssinatura(doc, marca, cx, y, fonte, t, rotuloAvaliador);
   } else {
-    espaco(40); y += 20;
-    doc.setDrawColor(30, 34, 44); doc.setLineWidth(0.3); doc.line(LARG / 2 - 38, y, LARG / 2 + 38, y);
-    fonte(8, 'normal', CINZA); doc.text(t(a.modelo === 'ptam' ? 'Corretor de imóveis avaliador – CRECI e CNAI' : 'Responsável técnico – CREA/CAU e ART/RRT'), LARG / 2, y + 5, { align: 'center' }); y += 12;
+    fonte(7.5, 'bold', CINZA); doc.text(t(rotuloAvaliador.toUpperCase()), cx, y, { align: 'center' });
+    doc.setDrawColor(30, 34, 44); doc.setLineWidth(0.3); doc.line(cx - 38, y + 20, cx + 38, y + 20);
   }
+  const regs = [marca?.cpf ? `CPF ${marca.cpf}` : '', a.modelo === 'ptam' && a.responsavel.cnai ? `${a.responsavel.tipoRegistro === 'CRECI' ? 'CRECI' : 'CNAI'} nº ${a.responsavel.cnai}` : '', a.modelo === 'laudo' && a.responsavel.art ? `${prof.id === 'arquiteto' ? 'RRT' : 'ART'} nº ${a.responsavel.art}` : ''].filter(Boolean).join(' · ');
+  if (regs) { fonte(8, 'bold', TINTA); doc.text(t(regs), cx, caixaY + caixaH - 5, { align: 'center' }); }
   if (a.modelo === 'ptam') {
-    espaco(30);
-    doc.setDrawColor(...CINZA); doc.setLineWidth(0.3); (doc as any).setLineDashPattern?.([1.5, 1.2], 0); doc.rect(LARG - M - 42, y, 42, 22); (doc as any).setLineDashPattern?.([], 0);
-    fonte(6.8, 'normal', CINZA); doc.text(t('Selo certificador'), LARG - M - 21, y + 10, { align: 'center' }); doc.text(t('CNAI / CRECI'), LARG - M - 21, y + 14, { align: 'center' });
-    y += 26;
+    doc.setDrawColor(...CINZA); doc.setLineWidth(0.3); (doc as any).setLineDashPattern?.([1.5, 1.2], 0); doc.rect(LARG - M - 46, caixaY + 12, 40, 34); (doc as any).setLineDashPattern?.([], 0);
+    fonte(6.8, 'normal', CINZA); doc.text(t('Selo certificador'), LARG - M - 26, caixaY + 27, { align: 'center' }); doc.text(t('CNAI / CRECI'), LARG - M - 26, caixaY + 31, { align: 'center' });
   }
+  y = caixaY + caixaH + 6;
 
   // ================= ANEXO: FOTOS =================
   if (a.fotos.length) {
     novaPagina();
     fonte(15, 'bold'); doc.text('Anexo – Relatório fotográfico', M, y); y += 9;
+    secoes.push({ n: 0, titulo: 'Anexo – Relatório fotográfico', pagina: doc.getNumberOfPages() });
     const w = (UTIL - 6) / 2, h = 72;
     a.fotos.forEach((f, i) => {
       if (i && i % 4 === 0) { novaPagina(); }
@@ -432,7 +480,8 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
   // ================= ANEXO: CARTEIRA (imagem) =================
   if (marca?.carteira && !marca.carteira.startsWith('data:application/pdf')) {
     novaPagina();
-    fonte(15, 'bold'); doc.text(t(a.modelo === 'ptam' ? 'Anexo – Carteira do CRECI' : 'Anexo – Carteira profissional'), M, y); y += 9;
+    secoes.push({ n: 0, titulo: 'Anexo – Carteira profissional do avaliador', pagina: doc.getNumberOfPages() });
+    fonte(15, 'bold'); doc.text(t(`Anexo – Carteira profissional (${prof.id === 'corretor' ? 'CRECI / CNAI' : prof.registro})`), M, y); y += 9;
     try {
       const p = doc.getImageProperties(marca.carteira);
       const k = Math.min(UTIL / p.width, (ALT - y - 30) / p.height);
@@ -445,6 +494,7 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
   if (comLink.length) {
     novaPagina();
     fonte(15, 'bold'); doc.text('Anexo – Fontes das amostras', M, y); y += 9;
+    secoes.push({ n: 0, titulo: 'Anexo – Fontes das amostras', pagina: doc.getNumberOfPages() });
     for (const x of comLink) {
       fonte(8, 'bold'); espaco(10);
       doc.text(t(`${numero.get(x.id)}. ${x.titulo || x.tipo}`.slice(0, 110)), M, y); y += 4;
@@ -454,6 +504,24 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
     }
   }
 
+  // sumário (preenchido no fim, com as páginas reais)
+  doc.setPage(paginaSumario);
+  let ys = ySumario + 7;
+  const temCarteiraPDF = !!marca?.carteira?.startsWith('data:application/pdf');
+  const itensSum = [...secoes, ...(temCarteiraPDF ? [{ n: 0, titulo: 'Anexo – Carteira profissional do avaliador', pagina: doc.getNumberOfPages() + 1 }] : [])];
+  const colW = UTIL / 2 - 4;
+  itensSum.forEach((sc, i) => {
+    const col = i < Math.ceil(itensSum.length / 2) ? 0 : 1, lin = col ? i - Math.ceil(itensSum.length / 2) : i;
+    const x = M + col * (colW + 8), yy = ys + lin * 5.6;
+    if (yy > ALT - 22) return;
+    fonte(8.6, sc.n ? 'normal' : 'bold', sc.n ? TINTA : ACENTO);
+    const rot = t(sc.n ? `${sc.n}. ${sc.titulo}` : sc.titulo);
+    doc.text(rot, x, yy);
+    const wr = doc.getTextWidth(rot);
+    fonte(8.6, 'normal', CINZA); doc.text(String(sc.pagina), x + colW, yy, { align: 'right' });
+    doc.setDrawColor(210, 212, 220); doc.setLineWidth(0.15); (doc as any).setLineDashPattern?.([0.4, 0.9], 0); doc.line(x + wr + 1.5, yy - 0.6, x + colW - 6, yy - 0.6); (doc as any).setLineDashPattern?.([], 0);
+  });
+
   // rodapé
   const n = doc.getNumberOfPages();
   for (let i = 2; i <= n; i++) {
@@ -461,7 +529,7 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
     doc.setDrawColor(...LINHA); doc.setLineWidth(0.3); doc.line(M, ALT - 13, LARG - M, ALT - 13);
     fonte(7, 'normal', CINZA);
     doc.text(t(`${SIGLA_MODELO[a.modelo]} ${codigo} · ${marca?.nome ? `${marca.nome}${marca.registro ? ` – ${marca.registro}` : ''}` : 'Ajuda Imob'} · gerado em ${new Date().toLocaleDateString('pt-BR')}`), M, ALT - 8.5);
-    doc.text(`${i} / ${n}`, LARG - M, ALT - 8.5, { align: 'right' });
+    doc.text(t(`Página ${i} de ${n}${temCarteiraPDF ? ' + anexo' : ''}`), LARG - M, ALT - 8.5, { align: 'right' });
   }
   return doc;
 }

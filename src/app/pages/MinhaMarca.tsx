@@ -30,7 +30,7 @@ export function MinhaMarca() {
   const campo = (k: keyof MarcaUsuario, v: string) => { setM((x) => ({ ...(x || {}), [k]: v })); setMsg(''); };
   const enviarCarteira = async (f?: File) => {
     if (!f) return;
-    if (f.size > 1.5 * 1024 * 1024) { setMsg('A carteira deve ter até 1,5 MB.'); return; }
+    if (f.size > 3 * 1024 * 1024) { setMsg('A carteira deve ter até 3 MB.'); return; }
     if (f.type.startsWith('image/')) { try { campo('carteira', await prepararFoto(f)); } catch (e: any) { setMsg(e.message); } return; }
     const url = await new Promise<string>((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = erro; fr.readAsDataURL(f); });
     campo('carteira', url);
@@ -99,7 +99,7 @@ export function MinhaMarca() {
               <div className="space-y-1.5"><Label>CPF</Label><Input value={m.cpf || ''} onChange={(e) => campo('cpf', e.target.value)} placeholder="000.000.000-00" /></div>
               <div className="space-y-1.5"><Label>Endereço profissional</Label><Input value={m.enderecoProfissional || ''} onChange={(e) => campo('enderecoProfissional', e.target.value)} placeholder="Rua, nº, bairro, cidade" /></div>
               <div className="space-y-1.5 sm:col-span-2"><Label>Currículo resumido</Label><Textarea rows={3} value={m.curriculo || ''} onChange={(e) => campo('curriculo', e.target.value)} placeholder="Ex.: Corretor de imóveis desde 2012, avaliador inscrito no CNAI, curso de Avaliação Imobiliária (COFECI)…" /></div>
-              <div className="space-y-1.5 sm:col-span-2"><Label>Carteira do CRECI (opcional)</Label>
+              <div className="space-y-1.5 sm:col-span-2"><Label>Carteira profissional (CRECI, CNAI, CREA ou CAU)</Label>
                 <div className="flex flex-wrap items-center gap-3">
                   <label className="inline-flex"><input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => enviarCarteira(e.target.files?.[0])} />
                     <span className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm cursor-pointer hover:bg-gray-50"><ImagePlus className="w-4 h-4" />{m.carteira ? 'Trocar carteira' : 'Enviar PDF ou foto da carteira'}</span></label>

@@ -7,9 +7,10 @@ export interface MarcaUsuario {
   registro?: string;    // CRECI, CAU ou CREA
   cnai?: string;        // Cadastro Nacional de Avaliadores Imobiliários (PTAM)
   cpf?: string;
+  profissao?: 'corretor' | 'engenheiro' | 'arquiteto';
   enderecoProfissional?: string;
   curriculo?: string;   // currículo resumido (Resolução COFECI 1.066/2007, art. 5º, VI)
-  carteira?: string;    // carteira do CRECI: data URL (PDF ou imagem), anexada às avaliações
+  carteira?: string;    // carteira profissional (CRECI, CNAI, CREA ou CAU): data URL (PDF ou imagem), anexada às avaliações
   empresa?: string;     // imobiliária / construtora / escritório
   telefone?: string;
   email?: string;

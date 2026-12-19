@@ -8,12 +8,12 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Badge } from '../components/ui/badge';
-import { BadgeDollarSign, Camera, CheckCircle2, CircleDashed, FileText, Loader2, Map as MapaIcone, MapPin, Upload, X, XCircle } from 'lucide-react';
+import { BadgeDollarSign, BadgeCheck, Camera, ImagePlus, PenLine, CheckCircle2, CircleDashed, FileText, Loader2, Map as MapaIcone, MapPin, Upload, X, XCircle } from 'lucide-react';
 import { useAcesso } from '../acesso/acesso';
-import { minhaMarca, type MarcaUsuario } from '../viabilidade/marca';
+import { minhaMarca, prepararImagem, salvarMinhaMarca, type MarcaUsuario } from '../viabilidade/marca';
 import { calcularAvaliacao } from '../avaliacao/calculo';
 import * as av from '../avaliacao/servico';
-import { CONSERVACAO, DIFERENCIAIS, FINALIDADES, PADRAO, TIPOS_IMOVEL, type Avaliacao, type CaracteristicasImovel, type TipoImovel } from '../avaliacao/tipos';
+import { CONSERVACAO, DIFERENCIAIS, FINALIDADES, PADRAO, PROFISSOES, TIPOS_IMOVEL, type Avaliacao, type CaracteristicasImovel, type TipoImovel } from '../avaliacao/tipos';
 
 type LoteAvaliacao = { inscricao: string; endereco?: string; bairro?: string; area?: number; aneis?: [number, number][][]; ponto?: { lon: number; lat: number } | null };
 type Etapa = { id: string; nome: string; estado: 'pendente' | 'rodando' | 'ok' | 'erro'; detalhe?: string };
@@ -55,13 +55,33 @@ export function NovaAvaliacao() {
   const [solic, setSolic] = useState({ nome: '', documento: '', telefone: '', email: '' });
   const [finalidade, setFinalidade] = useState(FINALIDADES[0]);
   const [dataVistoria, setDataVistoria] = useState(new Date().toISOString().slice(0, 10));
+  // avaliador: dados que saem no parecer (vêm de "Minha marca" e voltam para lá ao gerar)
+  const [avl, setAvl] = useState<MarcaUsuario>({});
   const [cnai, setCnai] = useState('');
   const [tipoRegistro, setTipoRegistro] = useState<'CNAI' | 'CRECI'>('CNAI');
+  const [art, setArt] = useState('');
+  const [msgArq, setMsgArq] = useState('');
   useEffect(() => {
-    if (cnai) return;
-    if (marca?.cnai) { setTipoRegistro('CNAI'); setCnai(marca.cnai); }
-    else if (marca?.registro) { setTipoRegistro('CRECI'); setCnai(marca.registro.replace(/^\s*CRECI[\s/:-]*/i, '')); }
+    if (!marca) return;
+    setAvl((x) => ({ ...marca, ...x }));
+    if (!cnai) {
+      if (marca.cnai) { setTipoRegistro('CNAI'); setCnai(marca.cnai); }
+      else if (marca.registro && (marca.profissao || 'corretor') === 'corretor') { setTipoRegistro('CRECI'); setCnai(marca.registro.replace(/^\s*CRECI[\s/:-]*/i, '')); }
+    }
   }, [marca]); // eslint-disable-line react-hooks/exhaustive-deps
+  const profissao = avl.profissao || 'corretor';
+  const prof = PROFISSOES.find((p) => p.id === profissao)!;
+  const campoAvl = (k: keyof MarcaUsuario, v: string) => setAvl((x) => ({ ...x, [k]: v }));
+  const lerArquivo = (f: File) => new Promise<string>((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = erro; fr.readAsDataURL(f); });
+  async function enviarCarteira(f?: File) {
+    if (!f) return; setMsgArq('');
+    if (f.size > 3 * 1024 * 1024) { setMsgArq('A carteira deve ter até 3 MB.'); return; }
+    try { campoAvl('carteira', f.type.startsWith('image/') ? await av.prepararFoto(f) : await lerArquivo(f)); } catch (e: any) { setMsgArq(e.message); }
+  }
+  async function enviarLogo(f?: File) {
+    if (!f) return; setMsgArq('');
+    try { campoAvl('logo', await prepararImagem(f, 900, 360, true)); } catch (e: any) { setMsgArq(e.message); }
+  }
   const [observacoes, setObservacoes] = useState('');
   const [fotos, setFotos] = useState<{ url: string; legenda?: string }[]>([]);
   const [arqMatricula, setArqMatricula] = useState<File | null>(null);
@@ -107,8 +127,11 @@ export function NovaAvaliacao() {
     if (!numero(area)) f.push(rotArea.toLowerCase());
     if (!endereco.trim()) f.push('endereço');
     if (!solic.nome.trim()) f.push('nome do solicitante');
+    if (!avl.nome?.trim()) f.push('nome do avaliador');
+    if (!avl.registro?.trim()) f.push(`nº do ${prof.registro}`);
+    if (!avl.carteira) f.push('carteira profissional do avaliador');
     return f;
-  }, [lote, arqMatricula, matricula, area, endereco, solic.nome, rotArea]);
+  }, [lote, arqMatricula, matricula, area, endereco, solic.nome, rotArea, avl, prof]);
 
   const marcar = (id: string, estado: Etapa['estado'], detalhe?: string) => setEtapas((l) => l.map((e) => (e.id === id ? { ...e, estado, detalhe } : e)));
 
@@ -121,7 +144,7 @@ export function NovaAvaliacao() {
       { id: 'salvar', nome: 'Salvando a avaliação', estado: 'pendente' },
     ]);
     const a: Avaliacao = {
-      criadoEm: new Date().toISOString(), modelo: 'ptam', finalidade,
+      criadoEm: new Date().toISOString(), modelo: prof.modelo, finalidade,
       objetivo: `Determinar o valor de mercado para venda do imóvel descrito, para fins de ${finalidade.toLowerCase()}.`,
       solicitante: { nome: solic.nome.trim(), documento: solic.documento.trim() || undefined, telefone: solic.telefone.trim() || undefined, email: solic.email.trim() || undefined },
       imovel: {
@@ -131,9 +154,11 @@ export function NovaAvaliacao() {
         conservacao, padrao, diferenciais, descricao: descricao.trim() || undefined,
       },
       localizacao: lote.ponto, aneisLote: lote.aneis, matricula, fotos, valorPretendido: numero(pretendido),
-      dataVistoria, amostras: [], raioKm: 10, responsavel: { cnai: cnai.trim() || undefined, tipoRegistro }, observacoes: observacoes.trim() || undefined,
-      marca: marca || undefined,
+      dataVistoria, amostras: [], raioKm: 10, responsavel: { profissao, cnai: profissao === 'corretor' ? cnai.trim() || undefined : undefined, tipoRegistro, art: profissao !== 'corretor' ? art.trim() || undefined : undefined }, observacoes: observacoes.trim() || undefined,
+      marca: { ...avl, profissao, cnai: profissao === 'corretor' && tipoRegistro === 'CNAI' ? cnai.trim() || avl.cnai : avl.cnai },
     };
+    // os dados do avaliador ficam guardados para as próximas avaliações
+    salvarMinhaMarca({ ...(marca || {}), ...a.marca }).then(() => setMarca(a.marca!)).catch(() => null);
     try {
       marcar('pesquisa', 'rodando');
       const p = await av.pesquisarComparaveis(a, pasta);
@@ -168,7 +193,7 @@ export function NovaAvaliacao() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Nova avaliação</h1>
-          <p className="text-gray-500 mt-1">PTAM pronto em minutos: pesquisa de anúncios num raio de 10 km, cálculo pela NBR 14653-2 e o modelo da Resolução COFECI 1.066/2007, com a sua marca e assinatura.</p>
+          <p className="text-gray-500 mt-1">Avaliação pronta em minutos: pesquisa de anúncios num raio de 10 km e cálculo pela NBR 14653-2. PTAM para corretores (Resolução COFECI 1.066/2007) ou laudo para engenheiros e arquitetos, com a sua marca, assinatura e carteira profissional.</p>
         </div>
         <Badge variant="secondary" className="gap-1"><BadgeDollarSign className="w-3.5 h-3.5" />Florianópolis/SC</Badge>
       </div>
@@ -277,28 +302,69 @@ export function NovaAvaliacao() {
         </CardContent>
       </Card>
 
-      {/* 6. quem assina */}
-      <Card>
-        <CardHeader><CardTitle>6. Corretor avaliador</CardTitle><CardDescription>O PTAM sai em seu nome, com a sua logomarca e assinatura, como avaliação feita por você.</CardDescription></CardHeader>
-        <CardContent className="grid sm:grid-cols-2 gap-4 text-sm">
-          <div className="rounded-lg bg-gray-50 p-3 space-y-1">
-            {marca?.nome ? <><p className="font-semibold">{marca.nome}</p><p className="text-gray-600">{[marca.registro, marca.empresa].filter(Boolean).join(' · ') || 'Sem CRECI cadastrado'}</p><p className="text-gray-600">CPF: {marca.cpf || <span className="text-amber-700">não informado</span>}</p>
-                <ul className="text-gray-500 text-xs space-y-0.5 pt-1">
-                  <li>{marca.assinatura ? '✓ assinatura' : '• sem assinatura'} · {marca.logo ? '✓ logomarca' : '• sem logomarca'}</li>
-                  <li>{marca.carteira ? '✓ carteira do CRECI (vai anexada)' : '• carteira do CRECI não enviada (opcional)'} · {marca.curriculo ? '✓ currículo' : '• sem currículo resumido'}</li>
-                </ul></>
-              : <p className="text-amber-700">Cadastre seu nome, CPF, CRECI, logomarca, assinatura e a carteira do CRECI em "Minha marca e assinatura" para saírem no PTAM.</p>}
-            <Button size="sm" variant="link" className="px-0" onClick={() => navigate('/dashboard/minha-marca')}>Completar meus dados, assinatura e carteira</Button>
+      {/* 6. avaliador */}
+      <Card className="border-purple-200">
+        <CardHeader><CardTitle className="flex items-center gap-2"><BadgeCheck className="w-5 h-5 text-purple-600" />6. Avaliador responsável</CardTitle>
+          <CardDescription>A avaliação sai em seu nome, com seus dados, sua logomarca, sua assinatura e a sua carteira profissional anexada. Eles ficam guardados para as próximas.</CardDescription></CardHeader>
+        <CardContent className="space-y-5 text-sm">
+          <div className="flex flex-wrap gap-2">
+            {PROFISSOES.map((p) => (
+              <button key={p.id} type="button" onClick={() => campoAvl('profissao', p.id)} className={`rounded-xl border px-4 py-2.5 text-left ${profissao === p.id ? 'border-purple-600 bg-purple-50 ring-1 ring-purple-600' : 'hover:bg-gray-50'}`}>
+                <p className="font-semibold">{p.nome}</p><p className="text-xs text-gray-500">{p.registro} · emite {p.documento}</p>
+              </button>
+            ))}
           </div>
-          <div className="space-y-3">
-            <div className="space-y-1.5"><Label>Registro do avaliador</Label>
+          <div className="grid sm:grid-cols-3 gap-4">
+            <div className="space-y-1.5"><Label>Nome completo</Label><Input value={avl.nome || ''} onChange={(e) => campoAvl('nome', e.target.value)} /></div>
+            <div className="space-y-1.5"><Label>CPF</Label><Input value={avl.cpf || ''} onChange={(e) => campoAvl('cpf', e.target.value)} placeholder="000.000.000-00" /></div>
+            <div className="space-y-1.5"><Label>Nº do {prof.registro}</Label><Input value={avl.registro || ''} onChange={(e) => campoAvl('registro', e.target.value)} placeholder={profissao === 'corretor' ? 'CRECI/SC 12345-F' : profissao === 'engenheiro' ? 'CREA-SC 000000-0' : 'CAU A00000-0'} /></div>
+            {profissao === 'corretor' ? (
+              <div className="space-y-1.5"><Label>Registro de avaliador</Label>
+                <div className="flex gap-2">
+                  <div className="flex rounded-md border overflow-hidden shrink-0">{(['CNAI', 'CRECI'] as const).map((k) => <button key={k} type="button" onClick={() => setTipoRegistro(k)} className={`px-3 text-sm ${tipoRegistro === k ? 'bg-purple-600 text-white' : 'bg-white hover:bg-gray-50'}`}>{k}</button>)}</div>
+                  <Input value={cnai} onChange={(e) => setCnai(e.target.value)} placeholder={tipoRegistro === 'CNAI' ? 'Nº do CNAI' : 'Nº do CRECI'} />
+                </div></div>
+            ) : (
+              <div className="space-y-1.5"><Label>Nº da {profissao === 'engenheiro' ? 'ART' : 'RRT'} (opcional)</Label><Input value={art} onChange={(e) => setArt(e.target.value)} /></div>
+            )}
+            <div className="space-y-1.5"><Label>Imobiliária / empresa</Label><Input value={avl.empresa || ''} onChange={(e) => campoAvl('empresa', e.target.value)} placeholder="Opcional" /></div>
+            <div className="space-y-1.5"><Label>Telefone</Label><Input value={avl.telefone || ''} onChange={(e) => campoAvl('telefone', e.target.value)} /></div>
+            <div className="space-y-1.5"><Label>E-mail</Label><Input value={avl.email || ''} onChange={(e) => campoAvl('email', e.target.value)} /></div>
+            <div className="space-y-1.5 sm:col-span-2"><Label>Endereço profissional</Label><Input value={avl.enderecoProfissional || ''} onChange={(e) => campoAvl('enderecoProfissional', e.target.value)} /></div>
+          </div>
+
+          <div className="grid sm:grid-cols-3 gap-4">
+            {/* carteira (obrigatória) */}
+            <div className={`rounded-xl border-2 p-4 space-y-2 ${avl.carteira ? 'border-green-300 bg-green-50/50' : 'border-dashed border-purple-300'}`}>
+              <p className="font-semibold flex items-center gap-1.5">{avl.carteira ? <CheckCircle2 className="w-4 h-4 text-green-600" /> : <FileText className="w-4 h-4 text-purple-600" />}Carteira profissional <span className="text-red-600">*</span></p>
+              <p className="text-xs text-gray-500">{profissao === 'corretor' ? 'CRECI ou CNAI' : profissao === 'engenheiro' ? 'Carteira do CREA' : 'Carteira do CAU'} em PDF ou foto. Sai anexada no arquivo da avaliação.</p>
+              {avl.carteira && !avl.carteira.startsWith('data:application/pdf') && <img src={avl.carteira} alt="Carteira" className="max-h-28 rounded border" />}
+              {avl.carteira?.startsWith('data:application/pdf') && <p className="text-xs text-green-700">PDF da carteira enviado.</p>}
+              <label className="inline-flex"><input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => enviarCarteira(e.target.files?.[0])} />
+                <span className="inline-flex items-center gap-2 rounded-md border bg-white px-3 py-1.5 text-xs cursor-pointer hover:bg-gray-50"><Upload className="w-3.5 h-3.5" />{avl.carteira ? 'Trocar' : 'Enviar carteira'}</span></label>
+            </div>
+            {/* logomarca */}
+            <div className={`rounded-xl border p-4 space-y-2 ${avl.logo ? 'border-green-300 bg-green-50/50' : ''}`}>
+              <p className="font-semibold flex items-center gap-1.5"><ImagePlus className="w-4 h-4 text-purple-600" />Sua logomarca</p>
+              <p className="text-xs text-gray-500">Sai na capa e no topo de todas as páginas. PNG ou JPG.</p>
+              {avl.logo && <div className="rounded border bg-white p-2 flex justify-center"><img src={avl.logo} alt="Logomarca" className="max-h-14" /></div>}
               <div className="flex gap-2">
-                <div className="flex rounded-md border overflow-hidden shrink-0">{(['CNAI', 'CRECI'] as const).map((k) => <button key={k} type="button" onClick={() => setTipoRegistro(k)} className={`px-3 text-sm ${tipoRegistro === k ? 'bg-purple-600 text-white' : 'bg-white hover:bg-gray-50'}`}>{k}</button>)}</div>
-                <Input value={cnai} onChange={(e) => setCnai(e.target.value)} placeholder={tipoRegistro === 'CNAI' ? 'Nº no Cadastro Nacional de Avaliadores' : 'Nº do CRECI (ex.: 12345-F/SC)'} />
+                <label className="inline-flex"><input type="file" accept="image/*" className="hidden" onChange={(e) => enviarLogo(e.target.files?.[0])} />
+                  <span className="inline-flex items-center gap-2 rounded-md border bg-white px-3 py-1.5 text-xs cursor-pointer hover:bg-gray-50"><Upload className="w-3.5 h-3.5" />{avl.logo ? 'Trocar' : 'Enviar logomarca'}</span></label>
+                {avl.logo && <Button size="sm" variant="ghost" className="h-7 text-xs text-red-600" onClick={() => campoAvl('logo', '')}>Tirar</Button>}
               </div>
-              <p className="text-xs text-gray-500">Informe o CNAI ou, se não tiver, o número do CRECI.</p></div>
-            <div className="space-y-1.5"><Label>Observações (opcional)</Label><Textarea rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} /></div>
+            </div>
+            {/* assinatura */}
+            <div className={`rounded-xl border p-4 space-y-2 ${avl.assinatura ? 'border-green-300 bg-green-50/50' : ''}`}>
+              <p className="font-semibold flex items-center gap-1.5"><PenLine className="w-4 h-4 text-purple-600" />Sua assinatura</p>
+              <p className="text-xs text-gray-500">Desenhada na tela ou foto da assinatura, em "Minha marca e assinatura".</p>
+              {avl.assinatura ? <div className="rounded border bg-white p-2 flex justify-center"><img src={avl.assinatura} alt="Assinatura" className="max-h-12" /></div> : <p className="text-xs text-amber-700">Sem assinatura: o PDF sai com a linha para assinar à mão.</p>}
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate('/dashboard/minha-marca')}>{avl.assinatura ? 'Trocar assinatura' : 'Cadastrar assinatura'}</Button>
+            </div>
           </div>
+          {msgArq && <p className="text-sm text-red-600">{msgArq}</p>}
+          <div className="space-y-1.5"><Label>Observações para o parecer (opcional)</Label><Textarea rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} /></div>
+          <p className="text-xs text-gray-500">Depois da pesquisa, você vê os anúncios e o valor indicado pela amostra e informa o <b>valor final da sua avaliação</b>, que é o que vai no documento.</p>
         </CardContent>
       </Card>
 
