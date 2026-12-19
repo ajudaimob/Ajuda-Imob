@@ -30,7 +30,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': cob.id },
       body: JSON.stringify({
         transaction_amount: plano.valor_centavos / 100,
-        description: `Ajuda Imob – ${plano.nome}`,
+        description: `Ajuda Imob Viabilidades – ${plano.nome}`,
         payment_method_id: 'pix',
         payer: { email: u.user.email, first_name: (u.perfil?.nome || '').split(' ')[0] || undefined },
         external_reference: cob.id,

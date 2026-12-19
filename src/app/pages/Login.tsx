@@ -41,13 +41,11 @@ export function Login() {
         </Link>
         <Card className="w-full">
           <CardHeader className="space-y-4 text-center">
-            <div className="mx-auto w-16 h-16 bg-gradient-to-br from-purple-600 to-blue-600 rounded-2xl flex items-center justify-center">
-              <Building2 className="w-10 h-10 text-white" />
-            </div>
+            <img src="/logo-icone.svg" alt="" className="mx-auto w-16 h-16" />
             <div>
-              <CardTitle className="text-2xl">Entrar na Plataforma</CardTitle>
+              <CardTitle className="text-2xl">Ajuda Imob Viabilidades</CardTitle>
               <CardDescription>
-                Acesse sua conta para gerenciar avaliações e contratos
+                Entre para fazer seus estudos de viabilidade
               </CardDescription>
             </div>
           </CardHeader>

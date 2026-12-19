@@ -49,8 +49,9 @@ export function Cadastro() {
         <Link to="/login" className="flex items-center gap-2 text-purple-600 hover:text-purple-700"><ArrowLeft className="w-4 h-4" /><span className="text-sm font-medium">Já tenho conta</span></Link>
         <Card>
           <CardHeader className="text-center space-y-3">
-            <div className="mx-auto w-14 h-14 bg-gradient-to-br from-purple-600 to-blue-600 rounded-2xl flex items-center justify-center"><Building2 className="w-8 h-8 text-white" /></div>
+            <img src="/logo-icone.svg" alt="" className="mx-auto w-14 h-14" />
             <CardTitle className="text-2xl">Criar conta</CardTitle>
+            <p className="text-sm font-semibold text-purple-600 -mt-1">Ajuda Imob Viabilidades</p>
             <CardDescription>Cadastre-se para fazer estudos de viabilidade. O acesso é liberado após a conferência dos dados.</CardDescription>
           </CardHeader>
           <CardContent>

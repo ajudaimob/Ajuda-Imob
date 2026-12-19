@@ -62,7 +62,7 @@ function carimbo(ctx: CanvasRenderingContext2D, W: number, H: number, titulo: st
   ctx.strokeStyle = TINTA; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(24, H - h); ctx.lineTo(W - 24, H - h); ctx.stroke();
   texto(ctx, titulo.toUpperCase(), 24, H - h / 2 - 8, 16, 700);
   texto(ctx, subtitulo, 24, H - h / 2 + 12, 13, 400, CINZA);
-  texto(ctx, 'AJUDA IMOB · ESTUDO DE VIABILIDADE', W - 24, H - h / 2, 12, 600, CINZA, 'right');
+  texto(ctx, 'AJUDA IMOB VIABILIDADES', W - 24, H - h / 2, 12, 600, CINZA, 'right');
 }
 
 function escalaGrafica(ctx: CanvasRenderingContext2D, x: number, y: number, pxPorMetro: number) {

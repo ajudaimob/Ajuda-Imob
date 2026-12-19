@@ -56,6 +56,10 @@ async function escurecerBase(url: string, fracaoVisivel: number): Promise<string
   grad.addColorStop(1, 'rgba(27,35,51,0.97)');
   g.fillStyle = grad; g.fillRect(0, 0, c.width, fim);
   g.fillStyle = 'rgb(27,35,51)'; g.fillRect(0, fim, c.width, c.height - fim);
+  // faixa superior escura para o nome e o número do estudo ficarem legíveis sobre o céu claro
+  const topo = g.createLinearGradient(0, 0, 0, img.height * 0.16);
+  topo.addColorStop(0, 'rgba(27,35,51,0.72)'); topo.addColorStop(1, 'rgba(27,35,51,0)');
+  g.fillStyle = topo; g.fillRect(0, 0, c.width, img.height * 0.16);
   return c.toDataURL('image/jpeg', 0.9);
 }
 
@@ -68,6 +72,9 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   const comAnuncios = op.incluirAnuncios && !!e.mercado;
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   await carregarFonte(doc);
+  // logomarca (PNG em public/) – se não carregar, o PDF segue só com o nome
+  let logo: string | null = null;
+  try { const b = await (await fetch('/logo-512.png')).blob(); logo = await new Promise<string>((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = erro; fr.readAsDataURL(b); }); } catch { logo = null; }
   const codigo = e.codigo || 'VIA-RASCUNHO';
   const sumario: { n: string; titulo: string; pagina: number }[] = [];
   let y = M;
@@ -76,7 +83,8 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   // ---------------- primitivas ----------------
   const fonte = (tam: number, peso: 'normal' | 'bold' = 'normal', cor: RGB = TINTA) => { doc.setFont(FONTE, peso); doc.setFontSize(tam); doc.setTextColor(...cor); };
   const cabecalho = () => {
-    fonte(7.5, 'bold', ACENTO); doc.text('AJUDA IMOB', M, 11);
+    if (logo) doc.addImage(logo, 'PNG', M, 6.6, 5.6, 5.6, 'logo', 'FAST');
+    fonte(7.5, 'bold', ACENTO); doc.text('AJUDA IMOB VIABILIDADES', M + (logo ? 7.4 : 0), 11);
     fonte(7.5, 'normal', CINZA); doc.text(t(`${codigo}  ·  ${e.nomeEstudo}`), LARG - M, 11, { align: 'right' });
     doc.setDrawColor(...LINHA); doc.setLineWidth(0.3); doc.line(M, 14, LARG - M, 14);
     y = 24;
@@ -182,7 +190,8 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   const persp = await escurecerBase(imagemVolumetria(r, rec, 2000, 1700, 'perspectiva'), hHero / (LARG * 0.85));
   doc.addImage(persp, 'JPEG', 0, 0, LARG, LARG * 0.85, undefined, 'FAST');
   doc.setFillColor(...TINTA); doc.rect(0, hHero, LARG, ALT - hHero, 'F');
-  fonte(9, 'bold', [255, 255, 255]); doc.text('AJUDA IMOB', M, 14);
+  if (logo) doc.addImage(logo, 'PNG', M, 8, 9, 9, 'logo', 'FAST');
+  fonte(9, 'bold', [255, 255, 255]); doc.text('AJUDA IMOB VIABILIDADES', M + (logo ? 11.5 : 0), 14);
   fonte(8, 'normal', [235, 235, 245]); doc.text(t(`Nº ${codigo}`), LARG - M, 14, { align: 'right' });
   fonte(9, 'bold', [196, 186, 255]); doc.text('ESTUDO DE VIABILIDADE', M, hHero - 24);
   fonte(24, 'bold', [255, 255, 255]); doc.text(doc.splitTextToSize(t(e.nomeEstudo), UTIL) as string[], M, hHero - 13);
@@ -426,7 +435,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
     doc.setPage(i);
     doc.setDrawColor(...LINHA); doc.setLineWidth(0.3); doc.line(M, ALT - 13, LARG - M, ALT - 13);
     fonte(7, 'normal', CINZA);
-    doc.text(t(`Estudo preliminar gerado pelo Ajuda Imob em ${new Date().toLocaleDateString('pt-BR')} · não gera direito de construir`), M, ALT - 8.5);
+    doc.text(t(`Estudo preliminar gerado pelo Ajuda Imob Viabilidades em ${new Date().toLocaleDateString('pt-BR')} · não gera direito de construir`), M, ALT - 8.5);
     doc.text(`${i} / ${n}`, LARG - M, ALT - 8.5, { align: 'right' });
   }
   return doc;

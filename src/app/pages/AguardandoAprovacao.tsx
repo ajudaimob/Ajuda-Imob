@@ -17,11 +17,11 @@ export function AguardandoAprovacao({ acesso }: { acesso: Acesso }) {
           <h1 className="text-2xl font-bold text-gray-900">{pendente ? 'Cadastro em análise' : acesso.status === 'suspenso' ? 'Acesso suspenso' : 'Cadastro não aprovado'}</h1>
           {pendente ? (
             <p className="text-gray-600">
-              Recebemos o seu cadastro{acesso.nome ? `, ${acesso.nome.split(' ')[0]}` : ''}. A equipe do Ajuda Imob vai conferir os dados
+              Recebemos o seu cadastro{acesso.nome ? `, ${acesso.nome.split(' ')[0]}` : ''}. A equipe do Ajuda Imob Viabilidades vai conferir os dados
               {acesso.tipo_solicitado === 'profissional' ? ' e o registro no CAU/CREA' : ''} e liberar o acesso. Você recebe a confirmação no e-mail {user?.email}.
             </p>
           ) : (
-            <p className="text-gray-600">{acesso.motivo_recusa || 'Fale com a equipe do Ajuda Imob para mais informações.'}</p>
+            <p className="text-gray-600">{acesso.motivo_recusa || 'Fale com a equipe do Ajuda Imob Viabilidades para mais informações.'}</p>
           )}
           <p className="text-sm text-gray-500">Tipo de acesso pedido: <b>{acesso.tipo_solicitado === 'profissional' ? 'Arquiteto / Engenheiro' : 'Comum'}</b></p>
           <div className="flex justify-center gap-3 pt-2">
