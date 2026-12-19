@@ -1,5 +1,6 @@
 // Orquestra o estudo: aplica a pesquisa de mercado às premissas e roda o motor.
 import { calcularEstudo } from './motor.js';
+import { aplicarIdeiaResultado } from './ideia.js';
 import type { DocumentosLote, EstudoViabilidade, OpcoesEstudo } from './tipos.js';
 
 export const OPCOES_PADRAO: OpcoesEstudo = { incluirAnuncios: true, incluirValores: true };
@@ -23,7 +24,7 @@ export function processarEstudo(e: EstudoViabilidade, manterManuais = false): Es
   const comMercado = aplicarMercado(e, manterManuais);
   const resultado = calcularEstudo(comMercado);
   if (e.lotes && e.lotes.length > 1) resultado.alertasDocumentos = [...conferirLotes(e.lotes), ...resultado.alertasDocumentos];
-  return { ...comMercado, resultado };
+  return aplicarIdeiaResultado({ ...comMercado, resultado });
 }
 
 const soDigitos = (s?: string) => (s || '').replace(/\D/g, '').slice(0, 11);

@@ -15,12 +15,15 @@ import { ANUNCIOS_EXEMPLO, EXEMPLO_INGLESES } from '../viabilidade/exemplo';
 import * as svc from '../viabilidade/servico';
 import { SeletorTipos } from '../viabilidade/SeletorTipos';
 import type { DocumentosLote, EstudoViabilidade } from '../viabilidade/tipos';
+import { EXEMPLOS_IDEIA, aplicarIdeiaPremissas, interpretarIdeiaRegras, type IdeiaProjeto } from '../viabilidade/ideia';
+import { Lightbulb } from 'lucide-react';
 
 type LoteEscolhido = { inscricao: string; endereco?: string; bairro?: string; area?: number };
 const UNICO = '__unico';
 
 type Estado = 'pendente' | 'rodando' | 'ok' | 'aviso' | 'erro';
 const ETAPAS = [
+  { id: 'ideia', nome: 'Entendendo a sua ideia' },
   { id: 'upload', nome: 'Enviando documentos' },
   { id: 'extrair', nome: 'Lendo consulta de viabilidade, consulta ambiental e matrícula' },
   { id: 'geoportal', nome: 'Localizando o terreno no Geoportal da Prefeitura' },
@@ -64,6 +67,8 @@ export function NovaViabilidade() {
   const [incluirValores, setIncluirValores] = useState(true);
   const [tipos, setTipos] = useState<string[] | undefined>(undefined);
   const [precos, setPrecos] = useState({ residencial: '', comercial: '', casa: '' });
+  const [ideiaTexto, setIdeiaTexto] = useState('');
+  const previaIdeia = ideiaTexto.trim().length > 6 ? interpretarIdeiaRegras(ideiaTexto) : null;
   const [perfil, setPerfil] = useState<Awaited<ReturnType<typeof svc.perfilUsuario>>>(null);
 
   useEffect(() => { svc.perfilUsuario().then(setPerfil).catch(() => setPerfil(null)); }, []);
@@ -73,7 +78,8 @@ export function NovaViabilidade() {
   const abrirExemplo = () => {
     const base = { ...EXEMPLO_INGLESES, codigo: 'VIA-EXEMPLO', criadoEm: new Date().toISOString().slice(0, 10), opcoes: { incluirAnuncios, incluirValores, cenarios: tipos },
       premissas: { ...EXEMPLO_INGLESES.premissas, precoM2VendaManual: Number(precos.residencial) || undefined, precoM2ComercialManual: Number(precos.comercial) || undefined, precoM2CasaManual: Number(precos.casa) || undefined } };
-    const e = processarEstudo({ ...base, mercado: consolidarPesquisa(base.geoportal!.centroide!, ANUNCIOS_EXEMPLO, 10) });
+    const ideia = ideiaTexto.trim() ? interpretarIdeiaRegras(ideiaTexto) : undefined;
+    const e = processarEstudo({ ...base, ideia, premissas: aplicarIdeiaPremissas(base.premissas, ideia), mercado: consolidarPesquisa(base.geoportal!.centroide!, ANUNCIOS_EXEMPLO, 10) });
     sessionStorage.setItem('viabilidade-exemplo', JSON.stringify(e));
     navigate('/dashboard/viabilidade/exemplo');
   };
@@ -101,6 +107,12 @@ export function NovaViabilidade() {
       opcoes: { incluirAnuncios, incluirValores, cenarios: tipos },
     };
     try {
+      if (ideiaTexto.trim()) {
+        marcar('ideia', 'rodando');
+        const ideia: IdeiaProjeto = await svc.interpretarIdeia(ideiaTexto.trim());
+        estudo = { ...estudo, ideia, premissas: aplicarIdeiaPremissas(estudo.premissas, ideia) };
+        marcar('ideia', 'ok', ideia.resumo);
+      } else marcar('ideia', 'ok', 'Sem ideia informada: o estudo mostra todas as opções');
       marcar('upload', 'rodando');
       const enviados = await Promise.all(chaves.map((k, i) => Promise.all(DOCS.map((d) =>
         svc.enviarDocumento(arquivos[k]![d.tipo]!, d.tipo, chaves.length > 1 ? `${pasta}/lote-${i + 1}` : pasta).then((r) => ({ tipo: d.tipo, url: r.url }))))));
@@ -200,6 +212,24 @@ export function NovaViabilidade() {
           <div className="space-y-2"><Label>Nome do estudo</Label><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Terreno Rua Luiz Elias Daux – Ingleses" /></div>
           <div className="space-y-2"><Label>Solicitante</Label><Input value={solicitante} onChange={(e) => setSolicitante(e.target.value)} placeholder="Nome de quem pediu o estudo" /></div>
           {!lotes.length && <div className="space-y-2 sm:col-span-2"><Label>Inscrição imobiliária (opcional)</Label><Input value={inscricao} onChange={(e) => setInscricao(e.target.value)} placeholder="Lida da consulta automaticamente; preencha se quiser conferir" /></div>}
+        </CardContent>
+      </Card>
+
+      <Card className="border-amber-200 bg-amber-50/40">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Lightbulb className="w-5 h-5 text-amber-500" />O que você quer construir?</CardTitle>
+          <CardDescription>Escreva a sua ideia do seu jeito. O estudo já calcula com ela e diz se cabe, quantas unidades e em qual cenário. Opcional: em branco, o estudo mostra todas as opções.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <textarea value={ideiaTexto} onChange={(e) => setIdeiaTexto(e.target.value)} rows={3} maxLength={1500}
+            className="w-full rounded-md border border-input bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+            placeholder="Ex.: quero studios de 25 m² para aluguel, com lojas no térreo e sem vaga de garagem" />
+          <div className="flex flex-wrap gap-2">
+            {EXEMPLOS_IDEIA.map((x) => (
+              <button key={x} type="button" onClick={() => setIdeiaTexto(x)} className="text-xs rounded-full border border-amber-300 bg-white px-3 py-1 text-amber-800 hover:bg-amber-100">{x}</button>
+            ))}
+          </div>
+          {previaIdeia && <p className="text-sm text-gray-700"><Sparkles className="w-4 h-4 inline text-purple-600 mr-1" />{previaIdeia.resumo}</p>}
         </CardContent>
       </Card>
 

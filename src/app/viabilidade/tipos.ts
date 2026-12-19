@@ -219,7 +219,7 @@ export interface ResultadoEstudo {
   pavimentosMaximosIncentivados: number;
   cenarios: Cenario[];
   recomendado: string;           // id do cenário
-  criterioRecomendacao: 'lucro' | 'aproveitamento';
+  criterioRecomendacao: 'lucro' | 'aproveitamento' | 'ideia';
   lote: { poligono: Ponto[]; frenteIndice: number; frentes?: number[]; testada: number; profundidade: number };
   entorno?: { lotes: Ponto[][]; edificacoes: { poligono: Ponto[]; altura: number }[] };
 }
@@ -289,4 +289,6 @@ export interface EstudoViabilidade {
   notasProfissional?: string;
   /** Marca e assinatura de quem fez o estudo (copiada ao salvar; sai na capa, no cabeçalho e no fim do PDF). */
   marca?: import('./marca.js').MarcaUsuario;
+  /** O que a pessoa quer construir, em texto livre, e como o sistema atendeu. */
+  ideia?: import('./ideia.js').IdeiaProjeto;
 }

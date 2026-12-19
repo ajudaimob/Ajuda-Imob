@@ -4,6 +4,7 @@ import { claude, cors, extrairJSON, MODELO, textoDaResposta, usuarioAutenticado 
 import { calcularEstudo } from '../../src/app/viabilidade/motor.js';
 import { parecerAutomatico, promptParecer } from '../../src/app/viabilidade/parecer.js';
 import type { EstudoViabilidade } from '../../src/app/viabilidade/tipos.js';
+import { aplicarIdeiaResultado } from '../../src/app/viabilidade/ideia.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (cors(req, res)) return;
@@ -15,7 +16,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (estudo.perfil === 'profissional' && auth.perfil?.tipo_acesso !== 'profissional') {
     estudo.perfil = 'comum'; delete estudo.notasProfissional;
   }
-  const resultado = calcularEstudo(estudo);
+  const resultado = aplicarIdeiaResultado({ ...estudo, resultado: calcularEstudo(estudo) }).resultado!;
   try {
     const msg = await claude().messages.create({ model: MODELO, max_tokens: 6000, messages: [{ role: 'user', content: promptParecer(estudo, resultado) }] });
     const texto = extrairJSON<Record<string, string>>(textoDaResposta(msg));

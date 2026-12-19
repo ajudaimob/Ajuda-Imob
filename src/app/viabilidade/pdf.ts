@@ -238,6 +238,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   const ySumario = y;
   y += 62; // espaço reservado; preenchido no fim
   titulo('Resumo executivo');
+  if (e.ideia?.texto) aviso('A ideia do solicitante', [`“${e.ideia.texto}”`, ...(e.ideia.atendimento ? [e.ideia.atendimento] : [])], ACENTO, [244, 240, 255]);
   paragrafo(par.resumo, 10.2, [40, 45, 56]);
   const alertas = [...r.alertasDocumentos, ...r.divergenciasArea];
   if (alertas.length) aviso('Atenção aos documentos', alertas);

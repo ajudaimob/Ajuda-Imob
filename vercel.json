@@ -15,6 +15,9 @@
     },
     "api/viabilidade/mapa.ts": {
       "maxDuration": 30
+    },
+    "api/viabilidade/ideia.ts": {
+      "maxDuration": 30
     }
   },
   "regions": [

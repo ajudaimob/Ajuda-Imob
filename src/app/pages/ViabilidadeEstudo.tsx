@@ -149,12 +149,24 @@ export function ViabilidadeEstudo() {
         ))}
       </div>
 
+      {estudo.ideia?.texto && (
+        <Card className="border-amber-200 bg-amber-50/50">
+          <CardContent className="pt-5 space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">A sua ideia</p>
+            <p className="italic text-gray-700">“{estudo.ideia.texto}”</p>
+            {estudo.ideia.resumo && <p className="text-xs text-gray-500">{estudo.ideia.resumo}</p>}
+            {estudo.ideia.atendimento && <p className="font-medium text-gray-900"><Sparkles className="w-4 h-4 inline text-purple-600 mr-1" />{estudo.ideia.atendimento}</p>}
+            {estudo.ideia.cenarioAtende && sel !== estudo.ideia.cenarioAtende && <Button size="sm" variant="outline" onClick={() => setSel(estudo.ideia!.cenarioAtende!)}>Ver o cenário da sua ideia</Button>}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader><CardTitle>O que pode ser construído</CardTitle><CardDescription>Clique num cenário para ver a volumetria, a implantação e o corte.</CardDescription></CardHeader>
         <CardContent className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {r.cenarios.map((c) => (
             <button key={c.id} onClick={() => setSel(c.id)} className={`text-left rounded-xl border p-3 transition ${c.id === cen.id ? 'border-purple-500 ring-2 ring-purple-200' : 'border-gray-200 hover:border-purple-300'}`}>
-              <div className="flex items-center justify-between gap-2"><span className={`text-xs px-2 py-0.5 rounded ${COR_ADEQ[c.adequacao]}`}>{NOME_ADEQ[c.adequacao]}</span>{c.id === r.recomendado && <Badge>{r.criterioRecomendacao === 'aproveitamento' ? 'Maior aproveitamento' : 'Recomendado'}</Badge>}</div>
+              <div className="flex items-center justify-between gap-2"><span className={`text-xs px-2 py-0.5 rounded ${COR_ADEQ[c.adequacao]}`}>{NOME_ADEQ[c.adequacao]}</span>{c.id === r.recomendado && <Badge>{r.criterioRecomendacao === 'ideia' ? 'Atende a sua ideia' : r.criterioRecomendacao === 'aproveitamento' ? 'Maior aproveitamento' : 'Recomendado'}</Badge>}</div>
               <p className="font-semibold mt-2 text-sm">{c.nome}</p>
               <p className="text-xs text-gray-500 mt-1">{c.descricaoUnidades}</p>
               {op.incluirValores && c.financeiro.vgv > 0 && <p className="text-xs mt-2">VGV {R$(c.financeiro.vgv)} · margem {pct(c.financeiro.margem)}</p>}

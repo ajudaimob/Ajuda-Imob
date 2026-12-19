@@ -2,6 +2,7 @@
 import { supabase } from '../../lib/supabase';
 import { codigoEstudo } from './estudo';
 import { minhaMarca, temMarca } from './marca';
+import { interpretarIdeiaRegras, type IdeiaProjeto } from './ideia';
 import type { LoteMapa } from './mapaLotes';
 import type { DadosConsultaAmbiental, DadosConsultaViabilidade, DadosGeoportal, DadosMatricula, EstudoViabilidade, PesquisaMercado } from './tipos';
 
@@ -45,6 +46,9 @@ export async function enviarDocumento(arquivo: File, tipo: TipoDocumento, pasta:
 
 export const extrairDocumentos = (arquivos: { tipo: TipoDocumento; url: string }[], ref?: string) =>
   api<{ consulta?: DadosConsultaViabilidade; ambiental?: DadosConsultaAmbiental; matricula?: DadosMatricula; erros: string[]; teste?: boolean }>('extrair', { arquivos, ref });
+
+/** Entende a ideia do solicitante (IA no servidor; sem conexão, regras locais). */
+export const interpretarIdeia = (texto: string) => api<IdeiaProjeto>('ideia', { texto }).catch(() => interpretarIdeiaRegras(texto));
 
 export const consultarGeoportal = (inscricao: string | string[]) =>
   api<DadosGeoportal>('geoportal', Array.isArray(inscricao) ? { inscricoes: inscricao } : { inscricao });
