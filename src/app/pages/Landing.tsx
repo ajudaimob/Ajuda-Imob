@@ -17,6 +17,8 @@ import {
   ArrowRight,
   Check,
   AlertCircle,
+  MapPin,
+  Infinity as InfinityIcon,
 } from "lucide-react";
 import {
   Dialog,
@@ -305,14 +307,24 @@ export function Landing() {
       </section>
 
       {/* Pricing */}
-      <section className="py-20 px-4" id="planos">
-        <div className="container mx-auto max-w-6xl">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-              Planos para todos os perfis
+      <section className="relative pb-24 px-4 overflow-hidden bg-[#0b0720]" id="planos">
+        {/* fundo: edifício em construção (render do próprio motor 3D), visível em cima à direita */}
+        <div className="absolute inset-x-0 top-0 h-[560px] md:h-[640px]">
+          <img src="/fundo-planos.jpg" alt="" aria-hidden="true" className="w-full h-full object-cover object-[78%_40%]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0b0720] via-[#0b0720]/85 to-[#0b0720]/40 md:via-[#0b0720]/40 md:to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0b0720] via-transparent to-transparent" />
+        </div>
+        <div className="relative container mx-auto max-w-6xl">
+          <div className="pt-24 md:pt-28 pb-16 md:pb-24 max-w-xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-amber-400/15 px-4 py-1.5 text-sm text-amber-200 mb-6 backdrop-blur-sm">
+              <MapPin className="w-4 h-4 shrink-0" />
+              <span>Por enquanto, só em <b className="text-white">Florianópolis/SC</b> · em breve em outras cidades</span>
+            </div>
+            <h2 className="text-4xl md:text-5xl font-bold text-white leading-tight mb-5">
+              Descubra o que dá para construir <span className="text-amber-300">antes</span> de comprar o terreno
             </h2>
-            <p className="text-lg text-gray-600">
-              Comece com um estudo teste grátis. Depois, pague só pelos estudos que fizer, com PIX.
+            <p className="text-lg text-purple-100/90">
+              Plano Diretor, incentivos, outorga, volumetria 3D e orçamento da obra em um só estudo. Comece com um teste grátis e pague só pelos estudos que fizer, com PIX.
             </p>
           </div>
 
@@ -320,15 +332,15 @@ export function Landing() {
             {planos.map((plano, index) => (
               <Card
                 key={index}
-                className={`relative ${
+                className={`relative bg-white/95 backdrop-blur ${
                   plano.destaque
-                    ? "border-purple-600 border-2 shadow-xl"
-                    : "border-gray-200"
+                    ? "border-amber-400 border-2 shadow-2xl shadow-amber-500/20 lg:-translate-y-2"
+                    : "border-white/20 shadow-xl"
                 }`}
               >
                 {plano.destaque && (
                   <div className="absolute -top-4 left-1/2 -translate-x-1/2">
-                    <Badge className="bg-purple-600 text-white">
+                    <Badge className="bg-amber-400 text-gray-900">
                       Mais escolhido
                     </Badge>
                   </div>
@@ -364,6 +376,15 @@ export function Landing() {
                 </CardContent>
               </Card>
             ))}
+          </div>
+
+          <div className="mt-8 rounded-2xl border border-white/15 bg-white/10 backdrop-blur-md p-6 flex flex-wrap items-center gap-5 text-white">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center"><InfinityIcon className="w-7 h-7" /></div>
+            <div className="flex-1 min-w-[260px]">
+              <div className="flex items-center gap-2"><p className="text-xl font-bold">Plano mensal ilimitado</p><Badge className="bg-amber-400 text-gray-900">Em breve</Badge></div>
+              <p className="text-purple-100/90 text-sm mt-1">Estudos ilimitados todo mês para imobiliárias, construtoras e escritórios de arquitetura e engenharia.</p>
+            </div>
+            <Button variant="outline" disabled className="bg-transparent border-white/40 text-white">Em breve</Button>
           </div>
         </div>
       </section>

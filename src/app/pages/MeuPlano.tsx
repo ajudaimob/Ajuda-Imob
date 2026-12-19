@@ -92,7 +92,7 @@ export function MeuPlano() {
       )}
 
       <Card>
-        <CardHeader><CardTitle>Planos</CardTitle><CardDescription>{acesso.cobranca_pix_ativa ? 'Pague com PIX: os créditos entram assim que o pagamento é confirmado. Cada estudo usa 1 crédito; quando acabar, é só comprar de novo.' : 'A cobrança via PIX será ativada em breve. Os valores abaixo são de referência.'}</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Planos</CardTitle><CardDescription>Estudos disponíveis por enquanto só para terrenos em Florianópolis/SC (em breve outras cidades). {acesso.cobranca_pix_ativa ? 'Pague com PIX: os créditos entram assim que o pagamento é confirmado. Cada estudo usa 1 crédito; quando acabar, é só comprar de novo.' : 'A cobrança via PIX será ativada em breve. Os valores abaixo são de referência.'}</CardDescription></CardHeader>
         <CardContent className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className={`rounded-xl border p-4 flex flex-col gap-2 ${acesso.teste_disponivel ? 'border-green-300 bg-green-50' : 'opacity-70'}`}>
             <p className="font-semibold">Teste grátis</p>
@@ -113,6 +113,10 @@ export function MeuPlano() {
             </div>
           ))}
           {!meus.length && <p className="text-sm text-gray-500">Nenhum plano cadastrado ainda.</p>}
+          <div className="rounded-xl border border-dashed p-4 flex flex-col gap-2 opacity-80 sm:col-span-2 lg:col-span-4">
+            <div className="flex items-center gap-2"><p className="font-semibold">Plano mensal ilimitado</p><Badge variant="secondary">Em breve</Badge></div>
+            <p className="text-sm text-gray-500">Estudos ilimitados todo mês para imobiliárias, construtoras e escritórios de arquitetura e engenharia.</p>
+          </div>
         </CardContent>
       </Card>
 

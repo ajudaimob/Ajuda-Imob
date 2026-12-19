@@ -54,7 +54,7 @@ export function Cadastro() {
             <img src="/logo-icone.svg" alt="" className="mx-auto w-14 h-14" />
             <CardTitle className="text-2xl">Criar conta</CardTitle>
             <p className="text-sm font-semibold text-purple-600 -mt-1">Ajuda Imob Viabilidades</p>
-            <CardDescription>Cadastre-se para fazer estudos de viabilidade. O acesso é liberado após a conferência dos dados.</CardDescription>
+            <CardDescription>Cadastre-se para fazer estudos de viabilidade. Por enquanto, só para terrenos em Florianópolis/SC; em breve outras cidades.</CardDescription>
           </CardHeader>
           <CardContent>
             {feito ? (
