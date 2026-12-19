@@ -229,7 +229,7 @@ export function NovaViabilidade() {
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>Tipo de viabilidade</CardTitle><CardDescription>Os dois usam os mesmos cálculos; muda o tamanho do estudo e do PDF. Depois dá para baixar o PDF no outro formato.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Como você quer o estudo?</CardTitle><CardDescription>Escolha o tamanho do estudo e se ele traz valores. Depois dá para baixar o PDF no outro formato.</CardDescription></CardHeader>
         <CardContent className="grid sm:grid-cols-2 gap-3">
           {([
             ['simplificado', 'Viabilidade simplificada', 'Direto ao ponto: o que dá para construir, quantas unidades, área, outorga, implantação e volumetria. PDF de poucas páginas, sem pesquisa de anúncios.'],
@@ -237,6 +237,16 @@ export function NovaViabilidade() {
           ] as const).map(([id, titulo, texto]) => (
             <button key={id} type="button" onClick={() => { setNivel(id); if (id === 'simplificado') setIncluirAnuncios(false); }}
               className={`text-left rounded-xl border-2 p-4 transition ${nivel === id ? 'border-purple-600 bg-purple-50' : 'border-gray-200 hover:border-purple-300'}`}>
+              <p className="font-semibold">{titulo}</p><p className="text-sm text-gray-600 mt-1">{texto}</p>
+            </button>
+          ))}
+          <p className="sm:col-span-2 text-sm font-medium text-gray-900 mt-2">O estudo deve trazer valores?</p>
+          {([
+            [true, 'Com valores potenciais', 'Inclui VGV (venda), custo de obra, impostos, terreno ou permuta, lucro e margem de cada cenário.'],
+            [false, 'Só o estudo de obra', 'Apenas o que dá para executar: pavimentos, unidades, áreas, índices, incentivos, outorga, implantação e volumetria. Sem valores de venda nem lucro.'],
+          ] as const).map(([v, titulo, texto]) => (
+            <button key={titulo} type="button" onClick={() => { setIncluirValores(v); if (!v) setIncluirAnuncios(false); }}
+              className={`text-left rounded-xl border-2 p-4 transition ${incluirValores === v ? 'border-purple-600 bg-purple-50' : 'border-gray-200 hover:border-purple-300'}`}>
               <p className="font-semibold">{titulo}</p><p className="text-sm text-gray-600 mt-1">{texto}</p>
             </button>
           ))}
