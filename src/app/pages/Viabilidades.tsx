@@ -31,7 +31,7 @@ export function Viabilidades() {
                   <td className="py-2 font-mono text-purple-700"><Link to={`/dashboard/viabilidade/${l.id}`}>{l.codigo}</Link></td>
                   <td><Link to={`/dashboard/viabilidade/${l.id}`} className="font-medium hover:underline">{l.nome_estudo}</Link><p className="text-xs text-gray-500">{l.endereco}</p></td>
                   <td>{l.solicitante} {l.perfil === 'profissional' && <Badge variant="secondary">Pro</Badge>}</td>
-                  <td>{r?.zonaPrincipal.nome}</td><td className="text-xs">{rec?.nome}</td><td>{R$(rec?.financeiro.vgv)}</td>
+                  <td>{r?.zonaPrincipal.nome}</td><td className="text-xs">{rec?.nome}</td><td>{l.dados?.opcoes?.incluirValores === false ? '-' : R$(rec?.financeiro.vgv)}</td>
                   <td className="text-gray-500">{new Date(l.created_at).toLocaleDateString('pt-BR')}</td>
                 </tr>); })}
             </tbody></table>

@@ -149,6 +149,10 @@ export interface PremissasEstudo {
   precoM2Comercial: number;      // R$/m² privativo loja/sala
   precoM2Galpao: number;         // R$/m²
   precoM2Lote: number;           // R$/m² de lote urbanizado
+  // Valores de venda do m² privativo informados por quem faz o estudo (substituem a pesquisa de mercado)
+  precoM2VendaManual?: number;
+  precoM2ComercialManual?: number;
+  precoM2CasaManual?: number;
   valorTerreno?: number;         // R$, se informado
   permutaPercentual: number;     // % do VGV em permuta
   ieOutorga: number;             // Índice de Estímulos LC 755/2023 (0–1)
@@ -212,6 +216,7 @@ export interface ResultadoEstudo {
   pavimentosMaximosIncentivados: number;
   cenarios: Cenario[];
   recomendado: string;           // id do cenário
+  criterioRecomendacao: 'lucro' | 'aproveitamento';
   lote: { poligono: Ponto[]; frenteIndice: number; testada: number; profundidade: number };
   entorno?: { lotes: Ponto[][]; edificacoes: { poligono: Ponto[]; altura: number }[] };
 }
@@ -243,6 +248,12 @@ export interface PesquisaMercado {
   observacoes?: string[];
 }
 
+/** O que entra no estudo – escolhido por quem faz o estudo. */
+export interface OpcoesEstudo {
+  incluirAnuncios: boolean;      // pesquisa de mercado com anúncios reais (raio de 10 km)
+  incluirValores: boolean;       // estudo de valores: VGV, custos, lucro, margem, permuta, valor do terreno
+}
+
 export interface EstudoViabilidade {
   id?: string;
   numero?: number;
@@ -257,6 +268,7 @@ export interface EstudoViabilidade {
   matricula?: DadosMatricula;
   geoportal?: DadosGeoportal;
   premissas: PremissasEstudo;
+  opcoes?: OpcoesEstudo;
   resultado?: ResultadoEstudo;
   mercado?: PesquisaMercado;
   parecer?: Record<string, string>;   // seções em texto

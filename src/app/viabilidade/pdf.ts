@@ -3,6 +3,7 @@ import { jsPDF } from 'jspdf';
 import { desenhoCorte, desenhoImplantacao } from './desenhos';
 import { REFERENCIAS_LEGAIS } from './legislacao';
 import { parecerAutomatico } from './parecer';
+import { opcoesDe } from './estudo';
 import type { Cenario, EstudoViabilidade } from './tipos';
 import { imagemVolumetria } from './volumetria';
 
@@ -63,6 +64,8 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   const par = { ...parecerAutomatico(e, r), ...(e.parecer || {}) };
   const rec = r.cenarios.find((c) => c.id === r.recomendado)!;
   const via = e.consulta?.via || e.geoportal?.via;
+  const op = opcoesDe(e);
+  const comAnuncios = op.incluirAnuncios && !!e.mercado;
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   await carregarFonte(doc);
   const codigo = e.codigo || 'VIA-RASCUNHO';
@@ -195,7 +198,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
     fonte(10, 'normal', [255, 255, 255]); doc.text(doc.splitTextToSize(t(v), col) as string[], x, yy + 5);
   });
   y += 42;
-  const kc: [string, string][] = [['Terreno', `${num(r.areaReferencia, 0)} m²`], ['Pavimentos máx.', `${r.pavimentosMaximosIncentivados}`], ['VGV estimado', R$(rec.financeiro.vgv)], ['Outorga aprox.', R$(rec.outorga.valor)]];
+  const kc: [string, string][] = [['Terreno', `${num(r.areaReferencia, 0)} m²`], ['Pavimentos máx.', `${r.pavimentosMaximosIncentivados}`], op.incluirValores ? ['VGV estimado', R$(rec.financeiro.vgv)] : ['Área construída', `${num(rec.areaConstruidaTotal, 0)} m²`], ['Outorga aprox.', R$(rec.outorga.valor)]];
   const wk = (UTIL - 9) / 4;
   kc.forEach(([k, v], i) => {
     const x = M + i * (wk + 3);
@@ -222,16 +225,19 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   fonte(12, 'bold'); doc.text(t(rec.nome), M, y); y += 5;
   fonte(9, 'normal', CINZA); doc.text(t(rec.descricaoUnidades), M, y); y += 6;
   imagem(imagemVolumetria(r, rec, 2000, 1150, 'iso'), UTIL, UTIL * 0.575, M, 'Volumetria isométrica com o lote, recuos e entorno cadastrado no Geoportal.');
-  kpis([['Pavimentos', `${rec.pavimentos}`], ['Área construída', `${num(rec.areaConstruidaTotal, 0)} m²`], ['Área privativa', `${num(rec.areaPrivativa, 0)} m²`], ['Margem', pct(rec.financeiro.margem)]], true);
+  kpis([['Pavimentos', `${rec.pavimentos}`], ['Área construída', `${num(rec.areaConstruidaTotal, 0)} m²`], ['Área privativa', `${num(rec.areaPrivativa, 0)} m²`], op.incluirValores ? ['Margem', pct(rec.financeiro.margem)] : ['Unidades', `${rec.unidades}`]], true);
   const yFicha = y;
   chaveValor([
     ['Altura total', `${num(rec.alturaTotal, 1)} m`], ['CA utilizado', num(rec.caUtilizado)], ['TO do térreo', pct(rec.taxaOcupacaoTerreo)],
     ['Afastamento frontal', `${num(rec.afastamentoFrontal)} m`], ['Afastamento lateral máx.', `${num(rec.afastamentoLateralMax)} m`], ['Vagas', `${rec.vagas}`],
   ], M, (UTIL - 10) / 2);
   const yEsq = y; y = yFicha;
-  chaveValor([
+  chaveValor(op.incluirValores ? [
     ['VGV', R$(rec.financeiro.vgv)], ['Custo de obra (CUB)', R$(rec.financeiro.custoObra)], ['Outorga onerosa', R$(rec.outorga.valor)],
     ['Lucro estimado', R$(rec.financeiro.lucro)], ['ROI', pct(rec.financeiro.roi)], ['Valor máx. do terreno', R$(rec.financeiro.valorResidualTerreno)],
+  ] : [
+    ['Área computável', `${num(rec.areaComputavel)} m²`], ['Acima do CA básico', `${num(rec.outorga.areaExcedente)} m²`], ['PGUrb', `R$ ${num(rec.outorga.pgUrb)}/m²`],
+    ['Outorga onerosa', R$(rec.outorga.valor)], ['Unidades', `${rec.unidades}`], ['Critério', 'Maior aproveitamento'],
   ], M + (UTIL + 10) / 2, (UTIL - 10) / 2);
   y = Math.max(y, yEsq) + 2;
   fonte(8, 'normal', CINZA); doc.text(t(`Incentivos: ${rec.incentivos.join(', ') || 'nenhum'}`), M, y);
@@ -301,9 +307,12 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   // ================= TIPOLOGIAS =================
   titulo('O que pode ser construído', true);
   paragrafo(par.tipologias, 9.4);
-  tabela(['Cenário', 'Situação', 'Pav.', 'Área constr.', 'Produto', 'Outorga', 'VGV', 'Margem'],
+  if (op.incluirValores) tabela(['Cenário', 'Situação', 'Pav.', 'Área constr.', 'Produto', 'Outorga', 'VGV', 'Margem'],
     r.cenarios.map((c) => [c.nome, ADEQ[c.adequacao], `${c.pavimentos}`, `${num(c.areaConstruidaTotal, 0)} m²`, c.descricaoUnidades, R$(c.outorga.valor), R$(c.financeiro.vgv), c.financeiro.vgv ? pct(c.financeiro.margem) : '-']),
     [2, 0.95, 0.4, 0.9, 2, 0.85, 1, 0.65], { tam: 7.4, destaque: r.cenarios.findIndex((c) => c.id === r.recomendado), corCol: (i, k) => (k === 1 ? COR_ADEQ[r.cenarios[i].adequacao] : undefined) });
+  else tabela(['Cenário', 'Situação', 'Pav.', 'Área constr.', 'Área privativa', 'Produto', 'CA', 'Outorga'],
+    r.cenarios.map((c) => [c.nome, ADEQ[c.adequacao], `${c.pavimentos}`, `${num(c.areaConstruidaTotal, 0)} m²`, `${num(c.areaPrivativa, 0)} m²`, c.descricaoUnidades, num(c.caUtilizado), R$(c.outorga.valor)]),
+    [2, 0.95, 0.4, 0.9, 0.9, 2, 0.45, 0.85], { tam: 7.4, destaque: r.cenarios.findIndex((c) => c.id === r.recomendado), corCol: (i, k) => (k === 1 ? COR_ADEQ[r.cenarios[i].adequacao] : undefined) });
 
   const detalhar = r.cenarios.filter((c) => c.niveis.length && c.adequacao !== 'inadequado');
   detalhar.sort((a, b) => (a.id === r.recomendado ? -1 : b.id === r.recomendado ? 1 : 0));
@@ -319,7 +328,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
     y += 7; fonte(15, 'bold'); doc.text(t(c.nome), M, y); y += 5;
     fonte(9, 'normal', CINZA); doc.text(t(`${c.descricaoUnidades} · incentivos: ${c.incentivos.join(', ') || 'nenhum'}`), M, y); y += 7;
     imagem(imagemVolumetria(r, c, 2000, 920, 'iso'), UTIL, UTIL * 0.46);
-    kpis([['Pavimentos', `${c.pavimentos}`], ['Área construída', `${num(c.areaConstruidaTotal, 0)} m²`], ['Unidades', `${c.unidades}`], ['Outorga', R$(c.outorga.valor)], ['VGV', R$(c.financeiro.vgv)]]);
+    kpis([['Pavimentos', `${c.pavimentos}`], ['Área construída', `${num(c.areaConstruidaTotal, 0)} m²`], ['Unidades', `${c.unidades}`], ['Outorga', R$(c.outorga.valor)], op.incluirValores ? ['VGV', R$(c.financeiro.vgv)] : ['Área privativa', `${num(c.areaPrivativa, 0)} m²`]]);
     imagem(desenhoCorte(r, c, 1600, 1000), UTIL * 0.56, UTIL * 0.56 * 0.625);
     const yTab = y;
     // tabela de pavimentos à direita do corte
@@ -337,15 +346,21 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
     const meio = (UTIL - 10) / 2, y0 = y;
     chaveValor([['CA utilizado', num(c.caUtilizado)], ['TO do térreo', pct(c.taxaOcupacaoTerreo)], ['Afastamento frontal', `${num(c.afastamentoFrontal)} m`], ['Afastamento lateral máx.', `${num(c.afastamentoLateralMax)} m`], ['Área privativa', `${num(c.areaPrivativa)} m²`], ['Vagas', `${c.vagas}`]], M, meio, 8.6);
     const yE = y; y = y0;
-    chaveValor([['Custo de obra (CUB)', R$(c.financeiro.custoObra)], ['Custos indiretos', R$(c.financeiro.custosIndiretos)], ['Impostos e comercialização', R$(c.financeiro.impostos)], ['Terreno / permuta', R$(c.financeiro.terreno)], ['Lucro · margem', `${R$(c.financeiro.lucro)} · ${pct(c.financeiro.margem)}`], ['Valor máx. do terreno', R$(c.financeiro.valorResidualTerreno)]], M + meio + 10, meio, 8.6);
+    if (!op.incluirValores) chaveValor([['Área computável', `${num(c.areaComputavel)} m²`], ['Acima do CA básico', `${num(c.outorga.areaExcedente)} m²`], ['PGUrb', `R$ ${num(c.outorga.pgUrb)}/m²`], ['Índice de estímulo (IE)', num(c.outorga.ie)], ['Outorga onerosa', R$(c.outorga.valor)], ['Incentivos', c.incentivos.join(', ') || 'nenhum']], M + meio + 10, meio, 8.6);
+    else chaveValor([['Custo de obra (CUB)', R$(c.financeiro.custoObra)], ['Custos indiretos', R$(c.financeiro.custosIndiretos)], ['Impostos e comercialização', R$(c.financeiro.impostos)], ['Terreno / permuta', R$(c.financeiro.terreno)], ['Lucro · margem', `${R$(c.financeiro.lucro)} · ${pct(c.financeiro.margem)}`], ['Valor máx. do terreno', R$(c.financeiro.valorResidualTerreno)]], M + meio + 10, meio, 8.6);
     y = Math.max(y, yE) + 1;
     paragrafo([`Outorga: ${c.outorga.formula}.`, ...c.observacoes].join(' · '), 7.4, CINZA);
   }
 
   // ================= MERCADO =================
-  if (e.mercado) {
-    titulo(`Pesquisa de mercado · raio de ${e.mercado.raioKm} km`, true);
+  if (op.incluirValores && !comAnuncios) {
+    titulo('Estudo de valores', true);
     paragrafo(par.mercado);
+    kpis([['Venda residencial', `${R$(e.premissas.precoM2Venda)}/m²`], ['Venda comercial', `${R$(e.premissas.precoM2Comercial)}/m²`], ['VGV do recomendado', R$(rec.financeiro.vgv)], ['Margem', pct(rec.financeiro.margem)]], true);
+  }
+  if (comAnuncios && e.mercado) {
+    titulo(`Pesquisa de mercado · raio de ${e.mercado.raioKm} km`, true);
+    if (op.incluirValores) paragrafo(par.mercado); else paragrafo(`Pesquisa de ${e.mercado.anuncios.length} anúncios reais de venda num raio de ${e.mercado.raioKm} km, para referência de mercado.`);
     kpis([['Apartamentos', `${R$(e.mercado.medianaM2Apartamento)}/m²`], ['Salas e lojas', `${R$(e.mercado.medianaM2Comercial)}/m²`], ['Casas', `${R$(e.mercado.medianaM2Casa)}/m²`], ['Anúncios', `${e.mercado.anuncios.length}`]], true);
     tabela(['Anúncio (link)', 'Tipo', 'Bairro', 'Dist.', 'Área', 'Preço', 'R$/m²'],
       e.mercado.anuncios.map((a) => [a.titulo, a.tipo, a.bairro || '-', a.distanciaKm !== undefined ? `${num(a.distanciaKm, 1)} km` : '-', a.areaPrivativa ? `${num(a.areaPrivativa, 0)} m²` : '-', R$(a.preco), R$(a.precoM2)]),
@@ -360,15 +375,20 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   if (e.notasProfissional) { titulo('Parecer do profissional'); paragrafo(e.notasProfissional); }
   titulo('Premissas e referências');
   const p = e.premissas;
-  tabela(['Premissa', 'Valor', 'Premissa', 'Valor'], [
-    ['Preço de venda residencial', `${R$(p.precoM2Venda)}/m²`, 'Preço comercial', `${R$(p.precoM2Comercial)}/m²`],
+  if (!op.incluirValores) tabela(['Premissa', 'Valor', 'Premissa', 'Valor'], [
+    ['Unidade-tipo', `${p.areaUnidade} m² privativos`, 'Eficiência privativa', pct(p.eficienciaPrivativa)],
+    ['Vagas por unidade', `${p.vagasPorUnidade}`, 'Pé-direito (piso a piso)', `${num(p.peDireito)} m`],
+    ['IE da outorga', num(p.ieOutorga), 'Contrapartida não pecuniária', p.descontoOutorgaNaoPecuniaria ? 'Sim (−20%)' : 'Não'],
+  ], [1.3, 1, 1.3, 1], { tam: 8 });
+  else tabela(['Premissa', 'Valor', 'Premissa', 'Valor'], [
+    ['Venda residencial (m² privativo)', `${R$(p.precoM2Venda)}/m²${p.precoM2VendaManual ? ' (informado)' : comAnuncios ? ' (anúncios)' : ' (referência)'}`, 'Venda comercial (m² privativo)', `${R$(p.precoM2Comercial)}/m²${p.precoM2ComercialManual ? ' (informado)' : ''}`],
     ['CUB/SC adotado', `${R$(p.cub)}/m²`, 'Padrão construtivo', `× ${num(p.fatorPadrao)}`],
     ['Unidade-tipo', `${p.areaUnidade} m² privativos`, 'Eficiência privativa', pct(p.eficienciaPrivativa)],
     ['Vagas por unidade', `${p.vagasPorUnidade}`, 'Pé-direito (piso a piso)', `${num(p.peDireito)} m`],
     ['Custos indiretos', pct(p.custosIndiretos), 'Impostos e comercialização', pct(p.impostosComercializacao)],
     ['Terreno', p.valorTerreno ? R$(p.valorTerreno) : `Permuta de ${pct(p.permutaPercentual)} do VGV`, 'IE da outorga · margem-alvo', `${num(p.ieOutorga)} · ${pct(p.margemAlvo)}`],
   ], [1.3, 1, 1.3, 1], { tam: 8 });
-  aviso('Importante', ['Este estudo é uma análise preliminar baseada nos documentos enviados, no Geoportal da Prefeitura de Florianópolis e em anúncios públicos. Não substitui a consulta de viabilidade, a aprovação de projeto pela SMDU, o licenciamento ambiental nem o levantamento topográfico, e não gera direito de construir. Valores de outorga, custos e vendas são estimativas.'], CINZA, FUNDO);
+  aviso('Importante', [`Este estudo é uma análise preliminar baseada nos documentos enviados${comAnuncios ? ', no Geoportal da Prefeitura de Florianópolis e em anúncios públicos' : ' e no Geoportal da Prefeitura de Florianópolis'}. Não substitui a consulta de viabilidade, a aprovação de projeto pela SMDU, o licenciamento ambiental nem o levantamento topográfico, e não gera direito de construir. ${op.incluirValores ? 'Valores de outorga, custos e vendas são estimativas.' : 'O valor da outorga é uma estimativa.'}`], CINZA, FUNDO);
   subtitulo('Referências legais'); paragrafo(REFERENCIAS_LEGAIS.join(' · '), 7.6, CINZA);
   if (e.perfil === 'profissional' && e.responsavelTecnico?.nome) {
     espaco(28); y += 14; doc.setDrawColor(...TINTA); doc.setLineWidth(0.3); doc.line(LARG / 2 - 40, y, LARG / 2 + 40, y);

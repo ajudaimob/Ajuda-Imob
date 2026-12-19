@@ -1,14 +1,21 @@
 // Orquestra o estudo: aplica a pesquisa de mercado às premissas e roda o motor.
 import { calcularEstudo } from './motor';
-import type { EstudoViabilidade } from './tipos';
+import type { EstudoViabilidade, OpcoesEstudo } from './tipos';
 
+export const OPCOES_PADRAO: OpcoesEstudo = { incluirAnuncios: true, incluirValores: true };
+export const opcoesDe = (e: EstudoViabilidade): OpcoesEstudo => ({ ...OPCOES_PADRAO, ...(e.opcoes || {}) });
+
+/** Define os preços de venda: mediana dos anúncios (se incluída) e, por cima, os valores informados manualmente. */
 export function aplicarMercado(e: EstudoViabilidade, manterManuais = false): EstudoViabilidade {
-  if (!e.mercado || manterManuais) return e;
   const p = { ...e.premissas };
-  if (e.mercado.medianaM2Apartamento) p.precoM2Venda = Math.round(e.mercado.medianaM2Apartamento);
-  if (e.mercado.medianaM2Comercial) p.precoM2Comercial = Math.round(e.mercado.medianaM2Comercial);
-  if (e.mercado.medianaM2Galpao) p.precoM2Galpao = Math.round(e.mercado.medianaM2Galpao);
-  if (e.mercado.medianaM2Terreno) p.precoM2Lote = Math.round(e.mercado.medianaM2Terreno);
+  if (e.mercado && !manterManuais && opcoesDe(e).incluirAnuncios) {
+    if (e.mercado.medianaM2Apartamento) p.precoM2Venda = Math.round(e.mercado.medianaM2Apartamento);
+    if (e.mercado.medianaM2Comercial) p.precoM2Comercial = Math.round(e.mercado.medianaM2Comercial);
+    if (e.mercado.medianaM2Galpao) p.precoM2Galpao = Math.round(e.mercado.medianaM2Galpao);
+    if (e.mercado.medianaM2Terreno) p.precoM2Lote = Math.round(e.mercado.medianaM2Terreno);
+  }
+  if (p.precoM2VendaManual) p.precoM2Venda = p.precoM2VendaManual;
+  if (p.precoM2ComercialManual) p.precoM2Comercial = p.precoM2ComercialManual;
   return { ...e, premissas: p };
 }
 

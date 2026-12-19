@@ -5,6 +5,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Badge } from '../components/ui/badge';
+import { Switch } from '../components/ui/switch';
 import { CheckCircle2, CircleDashed, FileText, Loader2, Sparkles, Upload, XCircle, AlertTriangle } from 'lucide-react';
 import { PREMISSAS_PADRAO } from '../viabilidade/legislacao';
 import { processarEstudo } from '../viabilidade/estudo';
@@ -38,6 +39,9 @@ export function NovaViabilidade() {
   const [arquivos, setArquivos] = useState<Partial<Record<svc.TipoDocumento, File>>>({});
   const [estados, setEstados] = useState<Record<string, { e: Estado; msg?: string }>>({});
   const [rodando, setRodando] = useState(false);
+  const [incluirAnuncios, setIncluirAnuncios] = useState(true);
+  const [incluirValores, setIncluirValores] = useState(true);
+  const [precos, setPrecos] = useState({ residencial: '', comercial: '', casa: '' });
   const [perfil, setPerfil] = useState<Awaited<ReturnType<typeof svc.perfilUsuario>>>(null);
 
   useEffect(() => { svc.perfilUsuario().then(setPerfil).catch(() => setPerfil(null)); }, []);
@@ -45,7 +49,8 @@ export function NovaViabilidade() {
   const marcar = (id: string, e: Estado, msg?: string) => { if (e === 'rodando') etapaAtual.id = id; setEstados((s) => ({ ...s, [id]: { e, msg } })); };
 
   const abrirExemplo = () => {
-    const base = { ...EXEMPLO_INGLESES, codigo: 'VIA-EXEMPLO', criadoEm: new Date().toISOString().slice(0, 10) };
+    const base = { ...EXEMPLO_INGLESES, codigo: 'VIA-EXEMPLO', criadoEm: new Date().toISOString().slice(0, 10), opcoes: { incluirAnuncios, incluirValores },
+      premissas: { ...EXEMPLO_INGLESES.premissas, precoM2VendaManual: Number(precos.residencial) || undefined, precoM2ComercialManual: Number(precos.comercial) || undefined, precoM2CasaManual: Number(precos.casa) || undefined } };
     const e = processarEstudo({ ...base, mercado: consolidarPesquisa(base.geoportal!.centroide!, ANUNCIOS_EXEMPLO, 10) });
     sessionStorage.setItem('viabilidade-exemplo', JSON.stringify(e));
     navigate('/dashboard/viabilidade/exemplo');
@@ -59,7 +64,9 @@ export function NovaViabilidade() {
     let estudo: EstudoViabilidade = {
       nomeEstudo: nome, solicitante, perfil: perfil?.tipoAcesso === 'profissional' ? 'profissional' : 'comum',
       responsavelTecnico: perfil?.tipoAcesso === 'profissional' ? { nome: perfil.nome, registro: perfil.registro } : undefined,
-      criadoEm: new Date().toISOString(), premissas: { ...PREMISSAS_PADRAO },
+      criadoEm: new Date().toISOString(),
+      premissas: { ...PREMISSAS_PADRAO, precoM2VendaManual: Number(precos.residencial) || undefined, precoM2ComercialManual: Number(precos.comercial) || undefined, precoM2CasaManual: Number(precos.casa) || undefined },
+      opcoes: { incluirAnuncios, incluirValores },
     };
     try {
       marcar('upload', 'rodando');
@@ -79,8 +86,9 @@ export function NovaViabilidade() {
         marcar('geoportal', geo.encontrado ? (geo.avisos?.length ? 'aviso' : 'ok') : 'aviso', geo.avisos?.join(' '));
       } catch (e: any) { marcar('geoportal', 'aviso', `${e.message}. O estudo segue só com os documentos.`); }
 
-      marcar('mercado', 'rodando');
-      try {
+      if (!incluirAnuncios) marcar('mercado', 'ok', 'Não incluída neste estudo');
+      else try {
+        marcar('mercado', 'rodando');
         const c = estudo.geoportal?.centroide;
         if (!c) throw new Error('sem localização do terreno');
         estudo.mercado = await svc.pesquisarMercado({ endereco: estudo.consulta?.endereco, bairro: estudo.geoportal?.bairro || estudo.consulta?.distrito, centroide: c });
@@ -140,6 +148,25 @@ export function NovaViabilidade() {
               <p className="text-xs text-gray-500 mt-2">{arquivos[d.tipo]?.name || d.ajuda}</p>
             </label>
           ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>O que incluir no estudo</CardTitle><CardDescription>O estudo de viabilidade de construção (o que pode ser construído, índices, incentivos, volumetria e outorga) sempre é feito. O resto é opcional.</CardDescription></CardHeader>
+        <CardContent className="space-y-4">
+          <label className="flex items-start gap-3"><Switch checked={incluirAnuncios} onCheckedChange={setIncluirAnuncios} /><span><span className="font-medium">Incluir anúncios (pesquisa de mercado)</span><span className="block text-xs text-gray-500">Busca anúncios reais de venda num raio de 10 km e calcula o R$/m² médio da região.</span></span></label>
+          <label className="flex items-start gap-3"><Switch checked={incluirValores} onCheckedChange={setIncluirValores} /><span><span className="font-medium">Incluir estudo de valores</span><span className="block text-xs text-gray-500">VGV, custo de obra, lucro, margem, permuta e valor máximo a pagar pelo terreno.</span></span></label>
+          {incluirValores && (
+            <div className="rounded-xl bg-gray-50 p-4">
+              <p className="text-sm font-medium">Valor de venda do m² privativo (opcional)</p>
+              <p className="text-xs text-gray-500 mb-3">Preencha se quiser usar o seu valor. Em branco, o sistema usa a média dos anúncios{incluirAnuncios ? '' : ' (ou um valor de referência, já que os anúncios estão desligados)'}.</p>
+              <div className="grid sm:grid-cols-3 gap-3">
+                {([['residencial', 'Apartamentos (R$/m²)'], ['comercial', 'Lojas e salas (R$/m²)'], ['casa', 'Casas (R$/m²)']] as const).map(([k, rot]) => (
+                  <div key={k} className="space-y-1"><Label className="text-xs">{rot}</Label><Input type="number" min={0} value={precos[k]} onChange={(e) => setPrecos({ ...precos, [k]: e.target.value })} placeholder={incluirAnuncios ? 'Média dos anúncios' : 'Referência'} /></div>
+                ))}
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 

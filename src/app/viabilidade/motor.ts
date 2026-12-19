@@ -313,6 +313,7 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
   ];
 
   // ---- Cenários ----------------------------------------------------------------------------
+  const precoCasa = p.precoM2CasaManual ?? (e.opcoes?.incluirAnuncios !== false ? e.mercado?.medianaM2Casa : undefined) ?? p.precoM2Venda * 0.9;
   const cen: Cenario[] = [];
   const aMulti = adequacaoUso(zona.nome, 'multifamiliar');
   const aUni = adequacaoUso(zona.nome, 'unifamiliar');
@@ -327,7 +328,7 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
     const vol = montarNiveis(ctx, pavs.slice(0, Math.min(2, zona.pavimentos)), { npAntesIncentivo: 2, multTO: 1, embasamento80: false, limiteComputavel: Math.min(areaRef * zona.caBasico, 450), maxPiso: 225 });
     const areaConstr = vol.niveis.reduce((s, n) => s + n.areaPiso, 0);
     const priv = areaConstr * 0.9;
-    const fin = financeiro(ctx, { areaResPriv: priv, areaComPriv: 0, areaGalpao: 0, areaLotes: 0, areaConstruida: areaConstr, areaGaragem: 0, outorga: 0, unidades: 1, precoResM2: e.mercado?.medianaM2Casa ?? p.precoM2Venda * 0.9 });
+    const fin = financeiro(ctx, { areaResPriv: priv, areaComPriv: 0, areaGalpao: 0, areaLotes: 0, areaConstruida: areaConstr, areaGaragem: 0, outorga: 0, unidades: 1, precoResM2: precoCasa });
     cen.push({ id: 'casa', nome: 'Residência unifamiliar', tipologia: 'casa', adequacao: aUni, incentivos: [], pavimentos: vol.niveis.length, alturaTotal: vol.altura,
       afastamentoFrontal: recuoFrontal, afastamentoLateralMax: vol.afastMax, areaComputavel: r2(vol.computavel), areaConstruidaTotal: r2(areaConstr), areaPrivativa: r2(priv),
       caUtilizado: r2(vol.computavel / areaRef), taxaOcupacaoTerreo: r2((vol.niveis[0]?.areaPiso ?? 0) / areaUtil), unidades: 1, descricaoUnidades: `1 casa de ~${Math.round(areaConstr)} m²`,
@@ -345,7 +346,7 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
     if (n >= 2) {
       const areaConstr = n * areaCasa;
       const vol = montarNiveis(ctx, [{ uso: 'casa', altura: 3 }, { uso: 'casa', altura: 3 }], { npAntesIncentivo: 2, multTO: 1, embasamento80: false, limiteComputavel: areaConstr, maxPiso: areaConstr / 2 });
-      const fin = financeiro(ctx, { areaResPriv: areaConstr * 0.92, areaComPriv: 0, areaGalpao: 0, areaLotes: 0, areaConstruida: areaConstr, areaGaragem: 0, outorga: 0, unidades: n, precoResM2: e.mercado?.medianaM2Casa ?? p.precoM2Venda * 0.9 });
+      const fin = financeiro(ctx, { areaResPriv: areaConstr * 0.92, areaComPriv: 0, areaGalpao: 0, areaLotes: 0, areaConstruida: areaConstr, areaGaragem: 0, outorga: 0, unidades: n, precoResM2: precoCasa });
       cen.push({ id: 'casas', nome: `Condomínio de ${n} casas/sobrados geminados`, tipologia: 'casas_condominio', adequacao: aMulti, incentivos: [], pavimentos: 2, alturaTotal: 6,
         afastamentoFrontal: recuoFrontal, afastamentoLateralMax: 1.5, areaComputavel: areaConstr, areaConstruidaTotal: areaConstr, areaPrivativa: r2(areaConstr * 0.92),
         caUtilizado: r2(areaConstr / areaRef), taxaOcupacaoTerreo: r2(areaConstr / 2 / areaUtil), unidades: n, descricaoUnidades: `${n} sobrados de ~${areaCasa} m²`,
@@ -407,15 +408,19 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
       observacoes: viavel ? ['Loteamento exige doação de áreas públicas (≈35%) e infraestrutura; condomínio de lotes limitado à área máxima do Anexo F01.'] : [`Com ${areaUtil.toFixed(0)} m² e testada de ${dims.testada.toFixed(1)} m não é possível gerar 2 lotes com ${zona.areaMinimaLote} m² e ${zona.testadaMinima} m de testada.`] });
   }
 
+  // Com estudo de valores: maior lucro. Sem valores: maior aproveitamento (área privativa) entre os usos adequados.
+  const comValores = e.opcoes?.incluirValores !== false;
   const elegiveis = cen.filter((c) => c.adequacao !== 'inadequado' && c.financeiro.vgv > 0);
-  const recomendado = (elegiveis.sort((a, b) => b.financeiro.lucro - a.financeiro.lucro)[0] || cen[0])?.id;
+  const porAproveitamento = cen.filter((c) => c.adequacao === 'adequado' && c.areaPrivativa > 0 && c.pavimentos > 0)
+    .sort((a, b) => b.areaPrivativa - a.areaPrivativa);
+  const recomendado = (comValores ? elegiveis.sort((a, b) => b.financeiro.lucro - a.financeiro.lucro)[0] : porAproveitamento[0] || elegiveis[0])?.id || cen[0]?.id;
   // ordem de exibição estável
   const ordem = ['casa', 'casas', 'multi_basico', 'multi_oodc', 'misto_incentivos', 'comercial', 'galpao', 'parcelamento'];
   cen.sort((a, b) => ordem.indexOf(a.id) - ordem.indexOf(b.id));
 
   return {
     areaReferencia: r2(areaRef), areaUtil: r2(areaUtil), divergenciasArea: divergencias, alertasDocumentos: alertas, zonaPrincipal: zona,
-    incentivosAplicaveis, pavimentosMaximosIncentivados: pavMaxIncentivado, cenarios: cen, recomendado,
+    incentivosAplicaveis, pavimentosMaximosIncentivados: pavMaxIncentivado, cenarios: cen, recomendado, criterioRecomendacao: comValores ? 'lucro' : 'aproveitamento',
     lote: { poligono: lote, frenteIndice: frente, testada: r2(dims.testada), profundidade: r2(dims.profundidade) }, entorno,
   };
 }
