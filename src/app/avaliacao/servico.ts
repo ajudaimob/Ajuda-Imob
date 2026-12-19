@@ -1,4 +1,4 @@
-// Avaliações: banco (tabela avaliacoes), envio da matrícula, leitura e pesquisa de anúncios.
+// Avaliações: banco (tabela avaliacoes_imoveis), envio da matrícula, leitura e pesquisa de anúncios.
 import { supabase } from '../../lib/supabase';
 import { minhaMarca, temMarca } from '../viabilidade/marca';
 import { enviarDocumento } from '../viabilidade/servico';
@@ -46,29 +46,29 @@ export async function salvarNova(original: Avaliacao, consumoRef?: string): Prom
   const marca = original.marca || await minhaMarca().catch(() => null);
   const { modoTeste: _t, ...semTeste } = original;
   const a: Avaliacao = temMarca(marca) ? { ...semTeste, marca } : semTeste;
-  const { data, error } = await supabase.from('avaliacoes').insert({
+  const { data, error } = await supabase.from('avaliacoes_imoveis').insert({
     user_id: u.user.id, titulo: tituloAvaliacao(a), solicitante: a.solicitante.nome, endereco: a.imovel.endereco, modelo: a.modelo,
     dados: a, resumo: resumoAvaliacao(a), ...(consumoRef ? { consumo_ref: consumoRef } : {}),
   }).select('id, numero, codigo').single();
   if (error) {
-    if (/relation .*avaliacoes.* does not exist|avaliacoes/i.test(error.message) && /exist/i.test(error.message)) throw new Error('O banco ainda não tem a tabela de avaliações. Rode o AVALIACAO_SUPABASE.sql no Supabase.');
+    if (/avaliacoes_imoveis/i.test(error.message) && /exist/i.test(error.message)) throw new Error('O banco ainda não tem a tabela de avaliações. Rode o AVALIACAO_SUPABASE.sql no Supabase.');
     throw new Error(/row-level security|policy/i.test(error.message) ? 'Para salvar esta avaliação é preciso ter crédito. Compre um avulso ou um pacote em "Meu plano".' : error.message);
   }
   const final: Avaliacao = { ...a, id: data.id, numero: data.numero, codigo: data.codigo };
-  await supabase.from('avaliacoes').update({ dados: final }).eq('id', data.id);
+  await supabase.from('avaliacoes_imoveis').update({ dados: final }).eq('id', data.id);
   return final;
 }
 
 export async function atualizarAvaliacao(a: Avaliacao & { somenteLeitura?: boolean }) {
   const { somenteLeitura: _s, ...limpo } = a;
   if (!limpo.id) return salvarNova(limpo);
-  const { error } = await supabase.from('avaliacoes').update({ dados: limpo, resumo: resumoAvaliacao(limpo), titulo: tituloAvaliacao(limpo), solicitante: limpo.solicitante.nome, modelo: limpo.modelo, updated_at: new Date().toISOString() }).eq('id', limpo.id);
+  const { error } = await supabase.from('avaliacoes_imoveis').update({ dados: limpo, resumo: resumoAvaliacao(limpo), titulo: tituloAvaliacao(limpo), solicitante: limpo.solicitante.nome, modelo: limpo.modelo, updated_at: new Date().toISOString() }).eq('id', limpo.id);
   if (error) throw new Error(error.message);
   return limpo;
 }
 
 export async function obterAvaliacao(id: string): Promise<(Avaliacao & { somenteLeitura?: boolean }) | null> {
-  const { data, error } = await supabase.from('avaliacoes').select('id, numero, codigo, dados, user_id').eq('id', id).maybeSingle();
+  const { data, error } = await supabase.from('avaliacoes_imoveis').select('id, numero, codigo, dados, user_id').eq('id', id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return null;
   const { data: u } = await supabase.auth.getUser();
@@ -76,7 +76,7 @@ export async function obterAvaliacao(id: string): Promise<(Avaliacao & { somente
 }
 
 export async function excluirAvaliacao(id: string) {
-  const { data, error } = await supabase.from('avaliacoes').delete().eq('id', id).select('id');
+  const { data, error } = await supabase.from('avaliacoes_imoveis').delete().eq('id', id).select('id');
   if (error) throw new Error(error.message);
   if (!data?.length) throw new Error('Só o master pode excluir avaliações.');
 }
