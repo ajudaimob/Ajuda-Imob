@@ -10,11 +10,16 @@ Estudo de viabilidade automático a partir de 3 documentos: **consulta de viabil
 - **Comum** (`profiles.tipo_acesso = 'comum'`): envia os documentos e recebe o estudo automático.
 - **Profissional** (`'profissional'`, liberado só pelo admin): ajusta premissas (preço, unidade-tipo, CUB, IE da outorga, área, nº de pavimentos, subsolo, sustentabilidade…), escreve notas/palpites que entram no PDF como “Parecer do profissional” e assina com CAU/CREA.
 
+## Cadastro aberto, aprovação e cobrança
+- Qualquer pessoa se cadastra em `/cadastro` escolhendo **acesso comum** ou **arquiteto/engenheiro** (com nº do CAU/CREA). A conta fica **em análise** até um administrador aprovar em **Usuários** (`/dashboard/usuarios`), escolhendo se entra como comum ou profissional. Também dá para recusar e suspender.
+- Contas que já existiam antes do script continuam aprovadas.
+- **PIX**: planos, cobranças e créditos já estão no banco (`ACESSO_SUPABASE.sql`) e nas funções `api/pix/criar.ts` (gera o QR pelo Mercado Pago) e `api/pix/webhook.ts` (confirma consultando o pagamento no Mercado Pago). Fica **desligado** até você ligar o botão "Cobrança via PIX" na tela Usuários. Ligado, cada estudo novo exige assinatura em dia ou um crédito avulso (consumido uma vez por estudo). Ajuste os valores na tabela `planos` antes de ligar.
+
 ## Como ativar
-1. **Supabase**: rode `VIABILIDADE_SUPABASE.sql` no SQL Editor (tabela `viabilidades` com numeração, colunas de perfil e bucket privado `viabilidade-docs`).
-2. **Vercel → Environment Variables**: `ANTHROPIC_API_KEY` (console.anthropic.com), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (também usadas pelas funções), opcional `ANTHROPIC_MODEL`.
+1. **Supabase**: rode no SQL Editor, nesta ordem, `VIABILIDADE_SUPABASE.sql` (estudos numerados e bucket privado `viabilidade-docs`) e `ACESSO_SUPABASE.sql` (aprovação de cadastros e PIX). Depois marque você como administrador com o comando do fim do `ACESSO_SUPABASE.sql`.
+2. **Vercel → Environment Variables**: `ANTHROPIC_API_KEY` (console.anthropic.com), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (também usadas pelas funções), `SUPABASE_SERVICE_ROLE_KEY` (só servidor, para o PIX), `VITE_APP_URL`, opcional `ANTHROPIC_MODEL`.
 3. `pnpm install` (novas dependências: three, jspdf, @turf/turf, @anthropic-ai/sdk, leaflet) e deploy.
-4. Para liberar um profissional: `update profiles set tipo_acesso='profissional', registro_profissional='CAU ...' where id='...';`
+4. Aprovações e tipo de acesso: pela tela **Usuários** (não precisa mais de SQL).
 
 ## Onde está cada parte
 | Caminho | O que faz |

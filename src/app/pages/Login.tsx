@@ -92,7 +92,7 @@ export function Login() {
                 <a href="#" className="text-purple-600 hover:underline">
                   Esqueceu a senha?
                 </a>
-                <Link to="/" className="text-purple-600 hover:underline">
+                <Link to="/cadastro" className="text-purple-600 hover:underline">
                   Criar conta
                 </Link>
               </div>

@@ -42,8 +42,8 @@ export async function enviarDocumento(arquivo: File, tipo: TipoDocumento, pasta:
   return { caminho, url: s.data.signedUrl };
 }
 
-export const extrairDocumentos = (arquivos: { tipo: TipoDocumento; url: string }[]) =>
-  api<{ consulta?: DadosConsultaViabilidade; ambiental?: DadosConsultaAmbiental; matricula?: DadosMatricula; erros: string[] }>('extrair', { arquivos });
+export const extrairDocumentos = (arquivos: { tipo: TipoDocumento; url: string }[], ref?: string) =>
+  api<{ consulta?: DadosConsultaViabilidade; ambiental?: DadosConsultaAmbiental; matricula?: DadosMatricula; erros: string[] }>('extrair', { arquivos, ref });
 
 export const consultarGeoportal = (inscricao: string | string[]) =>
   api<DadosGeoportal>('geoportal', Array.isArray(inscricao) ? { inscricoes: inscricao } : { inscricao });

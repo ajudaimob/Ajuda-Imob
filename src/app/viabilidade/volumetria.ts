@@ -184,6 +184,142 @@ function pavimentoEstrutural(n: PavimentoCenario, comNucleo: boolean): THREE.Gro
   return grupo;
 }
 
+// ---------------------------------------------------------------- estilo arquitetônico (apresentação)
+// Edifício com estrutura aparente (lajes e pilares) e fachada real por uso: pele de vidro com caixilhos e
+// brises de madeira (residencial), vitrine com marquise (comercial), brises horizontais (garagem).
+const VIDRO = () => new THREE.MeshPhysicalMaterial({ color: 0x8fa6b8, metalness: 0.15, roughness: 0.06, transparent: true, opacity: 0.55, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false });
+const VIDRO_LOJA = () => new THREE.MeshPhysicalMaterial({ color: 0xb7c6cf, emissive: 0x6b4a1c, emissiveIntensity: 0.22, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.5, envMapIntensity: 1.2, side: THREE.DoubleSide, depthWrite: false });
+const CAIXILHO = () => new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.45, metalness: 0.6 });
+const MADEIRA = () => new THREE.MeshStandardMaterial({ color: 0xa27a52, roughness: 0.7 });
+const BRISE_GAR = () => new THREE.MeshStandardMaterial({ color: 0xc9c3b8, roughness: 0.6, metalness: 0.2 });
+const LAJE_ARQ = () => new THREE.MeshStandardMaterial({ color: 0xfbfaf7, roughness: 0.8 });
+
+function sentidoAntiHorario(p: Ponto[]) { let a = 0; p.forEach((q, i) => { const r = p[(i + 1) % p.length]; a += q.x * r.y - r.x * q.y; }); return a > 0 ? p : p.slice().reverse(); }
+
+/** Percorre as arestas com direção e normal externa (plano x,y do estudo). */
+function arestas(p: Ponto[]) {
+  const q = sentidoAntiHorario(p);
+  return q.map((a, i) => {
+    const b = q[(i + 1) % q.length];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+    return { a, b, len, u, n: { x: u.y, y: -u.x }, ang: Math.atan2(b.y - a.y, b.x - a.x) };
+  }).filter((e) => e.len > 0.6);
+}
+
+/** Instancia caixas (largura ao longo da aresta, altura, profundidade na normal). */
+class Caixas {
+  private itens: { x: number; y: number; z: number; ang: number; w: number; h: number; d: number }[] = [];
+  constructor(private mat: THREE.Material, private sombra = true) {}
+  add(px: number, py: number, cota: number, ang: number, w: number, h: number, d: number) { this.itens.push({ x: px, y: cota + h / 2, z: -py, ang, w, h, d }); }
+  malha() {
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.mat, Math.max(1, this.itens.length));
+    const o = new THREE.Object3D();
+    this.itens.forEach((it, i) => { o.position.set(it.x, it.y, it.z); o.rotation.set(0, it.ang, 0); o.scale.set(it.w, it.h, it.d); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+    m.count = this.itens.length;
+    m.castShadow = this.sombra; m.receiveShadow = true;
+    return m;
+  }
+}
+
+function painelVidro(e: ReturnType<typeof arestas>[number], cota: number, h: number, recuo: number, mat: THREE.Material) {
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(e.len, h), mat);
+  const cx = (e.a.x + e.b.x) / 2 - e.n.x * recuo, cy = (e.a.y + e.b.y) / 2 - e.n.y * recuo;
+  pl.position.set(cx, cota + h / 2, -cy);
+  pl.rotation.y = e.ang;
+  return pl;
+}
+
+function pavimentoArquitetonico(n: PavimentoCenario, opts: { comNucleo: boolean; frente: { x: number; y: number }; ultimo: boolean; primeiro: boolean }): THREE.Group {
+  const grupo = new THREE.Group();
+  const esp = 0.3;
+  const hP = n.altura - esp;
+  const base = n.cotaBase + esp;
+  // laje com borda saliente (friso branco que marca cada pavimento)
+  const borda = recuarPoligono(n.poligono, n.poligono.map(() => -0.12));
+  const laje = new THREE.Mesh(extrudar(borda.length ? borda : n.poligono, esp, n.cotaBase), LAJE_ARQ());
+  laje.castShadow = true; laje.receiveShadow = true;
+  grupo.add(laje);
+  grupo.add(new THREE.LineSegments(new THREE.EdgesGeometry(laje.geometry, 25), new THREE.LineBasicMaterial({ color: 0x9a968e })));
+  // pilares (estrutura aparente atrás do vidro)
+  const pil = new Caixas(MAT_PILAR());
+  for (const q of malhaPilares(n.poligono, n.uso === 'galpao' ? 7.5 : 5.5)) pil.add(q.x, q.y, base, 0, 0.4, hP, 0.4);
+  grupo.add(pil.malha());
+  // miolo escuro para dar profundidade ao vidro
+  const miolo = recuarPoligono(n.poligono, n.poligono.map(() => 1.2));
+  if (miolo.length && n.uso !== 'garagem') {
+    const m = new THREE.Mesh(extrudar(miolo, 0.02, base), new THREE.MeshStandardMaterial({ color: n.uso === 'comercial' ? 0xd9c7a8 : 0xcfcac2, roughness: 1 }));
+    m.receiveShadow = true; grupo.add(m);
+  }
+  if (opts.comNucleo) {
+    const c = centroide(n.poligono);
+    const nucleo = new THREE.Mesh(new THREE.BoxGeometry(4.2, hP, 6.2), new THREE.MeshStandardMaterial({ color: 0xe6e2da, roughness: 0.9 }));
+    nucleo.position.set(c.x, base + hP / 2, -c.y); nucleo.castShadow = true; nucleo.receiveShadow = true;
+    grupo.add(nucleo);
+  }
+  const ars = arestas(n.poligono);
+  const caix = new Caixas(CAIXILHO(), false), mad = new Caixas(MADEIRA()), brise = new Caixas(BRISE_GAR()), branco = new Caixas(LAJE_ARQ());
+  for (const e of ars) {
+    const mod = n.uso === 'comercial' ? 3 : 1.6;
+    const nMod = Math.max(1, Math.round(e.len / mod));
+    const at = (t: number, off: number) => ({ x: e.a.x + e.u.x * t + e.n.x * off, y: e.a.y + e.u.y * t + e.n.y * off });
+    const voltadaFrente = e.n.x * opts.frente.x + e.n.y * opts.frente.y > 0.55;
+    if (n.uso === 'garagem') {
+      grupo.add(painelVidro(e, base, hP, 0.6, new THREE.MeshStandardMaterial({ color: 0x6a6d72, roughness: 1, side: THREE.DoubleSide })));
+      for (let y = 0.15; y < hP - 0.05; y += 0.3) { const c = at(e.len / 2, -0.02); brise.add(c.x, c.y, base + y, e.ang, e.len, 0.07, 0.22); }
+      continue;
+    }
+    // pele de vidro e caixilhos
+    grupo.add(painelVidro(e, base, hP, 0.1, n.uso === 'comercial' ? VIDRO_LOJA() : VIDRO()));
+    for (let k = 0; k <= nMod; k++) { const c = at((e.len * k) / nMod, -0.08); caix.add(c.x, c.y, base, e.ang, 0.07, hP, 0.12); }
+    const cm = at(e.len / 2, -0.08);
+    caix.add(cm.x, cm.y, base + hP - 0.06, e.ang, e.len, 0.06, 0.1);
+    if (n.uso === 'residencial') {
+      caix.add(cm.x, cm.y, base + 1.05, e.ang, e.len, 0.05, 0.1); // guarda-corpo
+      // brises verticais de madeira em ritmo de 3,2 m (só em fachadas com mais de 6 m)
+      if (e.len > 6) for (let t = 1.6; t < e.len - 0.8; t += 3.2) { const c = at(t, 0.2); mad.add(c.x, c.y, base, e.ang, 0.14, hP, 0.45); }
+    }
+    if (n.uso === 'comercial' && opts.primeiro && voltadaFrente) {
+      // marquise sobre as vitrines
+      const c = at(e.len / 2, 0.9);
+      branco.add(c.x, c.y, base + Math.min(3.4, hP - 0.4), e.ang, e.len + 0.4, 0.18, 1.8);
+    }
+  }
+  for (const c of [caix, mad, brise, branco]) grupo.add(c.malha());
+  // cobertura: platibanda e casa de máquinas
+  if (opts.ultimo && n.uso !== 'casa' && n.uso !== 'galpao') {
+    const topo = n.cotaBase + n.altura;
+    const cob = new THREE.Mesh(extrudar(borda.length ? borda : n.poligono, esp, topo), LAJE_ARQ());
+    cob.castShadow = true; cob.receiveShadow = true; grupo.add(cob);
+    const ext = borda.length ? borda : n.poligono, int = recuarPoligono(ext, ext.map(() => 0.2));
+    if (int.length) {
+      const s = forma(sentidoAntiHorario(ext)); s.holes.push(new THREE.Path(sentidoAntiHorario(int).slice().reverse().map((q) => new THREE.Vector2(q.x, q.y))));
+      const g = new THREE.ExtrudeGeometry(s, { depth: 1.1, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, topo + esp, 0);
+      const pl = new THREE.Mesh(g, LAJE_ARQ()); pl.castShadow = true; pl.receiveShadow = true; grupo.add(pl);
+      grupo.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), new THREE.LineBasicMaterial({ color: 0x9a968e })));
+    }
+    if (opts.comNucleo) {
+      const c = centroide(n.poligono);
+      const cm = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3, 6.6), LAJE_ARQ());
+      cm.position.set(c.x, topo + esp + 1.5, -c.y); cm.castShadow = true; cm.receiveShadow = true; grupo.add(cm);
+      const eq = new Caixas(new THREE.MeshStandardMaterial({ color: 0xbdbab3, roughness: 0.6, metalness: 0.3 }));
+      for (const [dx, dy] of [[5, 2], [5, -2], [-5.2, 1.5]]) if (dentro(int.length ? int : n.poligono, { x: c.x + dx, y: c.y + dy })) eq.add(c.x + dx, c.y + dy, topo + esp, 0, 1.6, 1.1, 1.2);
+      grupo.add(eq.malha());
+    }
+  }
+  return grupo;
+}
+
+function texturaCeu() {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 512;
+  const g = c.getContext('2d')!;
+  const gr = g.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0, '#c9dbea'); gr.addColorStop(0.55, '#e9eff3'); gr.addColorStop(1, '#f7f4ee');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 512);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 /** Estrutura do telhado de duas águas (tesouras em linha) para casas. */
 function telhadoEstrutural(p: Ponto[], cota: number) {
   const m = telhado(p, cota);
@@ -197,7 +333,7 @@ function telhadoEstrutural(p: Ponto[], cota: number) {
 }
 
 /** Telhado de duas águas sobre a projeção (casas). */
-function telhado(p: Ponto[], cota: number): THREE.Mesh {
+function telhado(p: Ponto[], cota: number, inclinacao = 0.22, cor = 0x8c4a32, metal = 0): THREE.Mesh {
   // eixo principal = aresta mais longa
   let melhor = 0, ang = 0;
   for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; const d = Math.hypot(b.x - a.x, b.y - a.y); if (d > melhor) { melhor = d; ang = Math.atan2(b.y - a.y, b.x - a.x); } }
@@ -205,14 +341,14 @@ function telhado(p: Ponto[], cota: number): THREE.Mesh {
   const loc = p.map((q) => ({ x: (q.x - c.x) * cs - (q.y - c.y) * sn, y: (q.x - c.x) * sn + (q.y - c.y) * cs }));
   const minX = Math.min(...loc.map((q) => q.x)) - 0.5, maxX = Math.max(...loc.map((q) => q.x)) + 0.5;
   const minY = Math.min(...loc.map((q) => q.y)) - 0.5, maxY = Math.max(...loc.map((q) => q.y)) + 0.5;
-  const h = (maxY - minY) * 0.22;
+  const h = (maxY - minY) * inclinacao;
   const volta = (x: number, y: number, z: number) => { const cc = Math.cos(ang), ss = Math.sin(ang); return [c.x + x * cc - y * ss, cota + z, -(c.y + x * ss + y * cc)]; };
   const v = [volta(minX, minY, 0), volta(maxX, minY, 0), volta(maxX, maxY, 0), volta(minX, maxY, 0), volta(minX, (minY + maxY) / 2, h), volta(maxX, (minY + maxY) / 2, h)];
   const idx = [0, 1, 5, 0, 5, 4, 3, 4, 5, 3, 5, 2, 0, 4, 3, 1, 2, 5];
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(idx.flatMap((i) => v[i]), 3));
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x8c4a32, roughness: 0.8, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: cor, roughness: metal ? 0.35 : 0.8, metalness: metal, side: THREE.DoubleSide }));
   m.castShadow = true;
   return m;
 }
@@ -224,7 +360,7 @@ function arvoreMaquete(x: number, z: number, h: number) {
   const g = new THREE.Group();
   const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, h * 0.5, 6), new THREE.MeshStandardMaterial({ color: 0xbfbcb5, roughness: 1 }));
   tronco.position.set(x, h * 0.25, z); tronco.castShadow = true;
-  const copa = new THREE.Mesh(new THREE.SphereGeometry(h * 0.3, 20, 14), new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.9 }));
+  const copa = new THREE.Mesh(new THREE.SphereGeometry(h * 0.3, 28, 20), new THREE.MeshStandardMaterial({ color: 0xe3eadb, roughness: 0.95 }));
   copa.position.set(x, h * 0.66, z); copa.castShadow = true; copa.receiveShadow = true;
   g.add(tronco, copa);
   return g;
@@ -235,7 +371,7 @@ function ccw(p: Ponto[]) { let ar = 0; p.forEach((q, i) => { const r = p[(i + 1)
 export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltura?: boolean; estilo?: EstiloVolumetria; envelope?: boolean } = {}) {
   const estrutural = (opts.estilo ?? 'estrutural') === 'estrutural';
   const cena = new THREE.Scene();
-  cena.background = new THREE.Color(0xf6f6f4);
+  cena.background = texturaCeu();
 
   const lote = res.lote.poligono;
   const f = res.lote.frenteIndice;
@@ -249,8 +385,8 @@ export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltu
   const hEnvelope = cen.pavimentos > 0 ? res.zonaPrincipal.alturaFachada + Math.max(0, cen.pavimentos - res.zonaPrincipal.pavimentos) * 3.6 : 0;
 
   // luz suave de estúdio + sol para sombras
-  cena.add(new THREE.HemisphereLight(0xffffff, 0xcfccc4, 0.55));
-  const sol = new THREE.DirectionalLight(0xfffaf0, 2.3);
+  cena.add(new THREE.HemisphereLight(0xe8f0ff, 0xd8cfc0, 0.6));
+  const sol = new THREE.DirectionalLight(0xfff1dc, 2.6);
   const dirSol = new THREE.Vector3(fora.x * 0.5 + ux * 0.9, 1.25, -(fora.y * 0.5 + uy * 0.9)).normalize();
   sol.position.set(c.x + dirSol.x * 140, dirSol.y * 140, -c.y + dirSol.z * 140);
   sol.target.position.set(c.x, 0, -c.y);
@@ -307,7 +443,7 @@ export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltu
   }
 
   // lote: base levemente elevada, verde-acinzentado discreto, divisa marcada
-  const base = new THREE.Mesh(extrudar(lote, 0.12, 0), new THREE.MeshStandardMaterial({ color: 0xe4ead9, roughness: 1 }));
+  const base = new THREE.Mesh(extrudar(lote, 0.12, 0), new THREE.MeshStandardMaterial({ color: 0xdfe6d3, roughness: 1 }));
   base.receiveShadow = true; cena.add(base);
   cena.add(linhaPoligono(lote, 0.14, 0x3f6b35));
   const edif = recuarPoligono(lote, lote.map((_, i) => ((res.lote.frentes ?? [f]).includes(i) ? cen.afastamentoFrontal || 4 : 1.5)));
@@ -329,12 +465,19 @@ export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltu
   const ultimo = cen.niveis[cen.niveis.length - 1];
   if (estrutural) {
     const comNucleo = cen.pavimentos >= 3 && cen.tipologia !== 'galpao';
-    for (const n of cen.niveis) cena.add(pavimentoEstrutural(n, comNucleo));
-    if (ultimo) {
+    const frente2d = { x: fora.x, y: fora.y };
+    const vertical = cen.niveis.length >= 2 && !['casa', 'galpao'].includes(ultimo?.uso || '');
+    cen.niveis.forEach((n, i) => cena.add(n.uso === 'casa' || n.uso === 'galpao' ? pavimento(n)
+      : vertical || n.uso !== 'residencial' ? pavimentoArquitetonico(n, { comNucleo, frente: frente2d, primeiro: i === 0, ultimo: i === cen.niveis.length - 1 })
+      : pavimentoEstrutural(n, comNucleo)));
+    if (ultimo && !(vertical || ultimo.uso !== 'residencial') || ultimo?.uso === 'casa' || ultimo?.uso === 'galpao') {
       const cob = new THREE.Mesh(extrudar(ultimo.poligono, 0.25, ultimo.cotaBase + ultimo.altura - 0.01), MAT_CONCRETO());
       cob.castShadow = true; cob.receiveShadow = true; cena.add(cob);
       cena.add(new THREE.LineSegments(new THREE.EdgesGeometry(cob.geometry, 20), new THREE.LineBasicMaterial({ color: 0x55534f })));
-      if (ultimo.uso === 'casa' || ultimo.uso === 'galpao') cena.add(telhadoEstrutural(ultimo.poligono, ultimo.cotaBase + ultimo.altura + 0.24));
+      if (ultimo.uso === 'casa' || ultimo.uso === 'galpao') {
+        const tel = ultimo.uso === 'casa' ? telhado(ultimo.poligono, ultimo.cotaBase + ultimo.altura + 0.24, 0.2, 0xb4643c) : telhado(ultimo.poligono, ultimo.cotaBase + ultimo.altura + 0.24, 0.08, 0xd2d6d9, 0.45);
+        tel.receiveShadow = true; cena.add(tel, new THREE.LineSegments(new THREE.EdgesGeometry(tel.geometry, 10), new THREE.LineBasicMaterial({ color: ultimo.uso === 'casa' ? 0x7a3f24 : 0x8f959a })));
+      }
     }
   } else for (const n of cen.niveis) cena.add(pavimento(n));
   if (!estrutural && ultimo && (ultimo.uso === 'casa')) cena.add(telhado(ultimo.poligono, ultimo.cotaBase + ultimo.altura));
@@ -342,9 +485,9 @@ export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltu
   // arborização abstrata nas calçadas
   for (let i = -5; i <= 5; i++) {
     const p = { x: mid.x + ux * i * 9 + fora.x * 1.5, y: mid.y + uy * i * 9 + fora.y * 1.5 };
-    cena.add(arvoreMaquete(p.x, -p.y, 4.4));
+    cena.add(arvoreMaquete(p.x, -p.y, 4.2 + ((i * 7 + 11) % 5) * 0.35));
     const q = { x: mid.x + ux * (i * 9 + 4.5) + fora.x * 16.1, y: mid.y + uy * (i * 9 + 4.5) + fora.y * 16.1 };
-    cena.add(arvoreMaquete(q.x, -q.y, 4.4));
+    cena.add(arvoreMaquete(q.x, -q.y, 4.0 + ((i * 3 + 5) % 5) * 0.35));
   }
 
   return {
@@ -433,7 +576,8 @@ export function imagemVolumetria(res: ResultadoEstudo, cen: Cenario, largura = 1
   }
   // pós-processamento: oclusão ambiente (GTAO) para profundidade nos encontros de lajes e pilares
   try {
-    const comp = new EffectComposer(r);
+    // alvo com MSAA: o pós-processamento sem isso perde o antisserrilhado das arestas
+    const comp = new EffectComposer(r, new THREE.WebGLRenderTarget(largura, altura, { samples: 4, type: THREE.HalfFloatType }));
     comp.setSize(largura, altura);
     comp.addPass(new RenderPass(cena, cam));
     const ao = new GTAOPass(cena, cam, largura, altura);

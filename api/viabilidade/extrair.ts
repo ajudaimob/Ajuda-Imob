@@ -1,7 +1,7 @@
 // Lê os PDFs enviados (consulta de viabilidade da PMF, consulta ambiental da Floram e matrícula) com a API da Claude
 // e devolve os dados estruturados. Os arquivos ficam no Supabase Storage; aqui chegam como URLs assinadas.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { claude, cors, extrairJSON, MODELO, textoDaResposta, usuarioAutenticado } from '../_lib/comum';
+import { claude, cors, extrairJSON, MODELO, textoDaResposta, usuarioAutenticado, verificarPagamento } from '../_lib/comum';
 
 const ESQUEMAS: Record<string, string> = {
   consulta: `{
@@ -62,7 +62,10 @@ async function extrairDocumento(tipo: string, url: string) {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (cors(req, res)) return;
-  if (!(await usuarioAutenticado(req))) return res.status(401).json({ error: 'Faça login.' });
+  const u = await usuarioAutenticado(req);
+  if (!u) return res.status(401).json({ error: 'Faça login (ou aguarde a aprovação do seu cadastro).' });
+  const semPagamento = await verificarPagamento(u, String(req.body?.ref || req.body?.arquivos?.[0]?.url?.split('?')[0]?.split('/').slice(-2, -1)[0] || 'sem-ref'));
+  if (semPagamento) return res.status(402).json({ error: semPagamento });
   try {
     const arquivos: { tipo: 'consulta' | 'ambiental' | 'matricula'; url: string }[] = req.body?.arquivos || [];
     // Os três documentos são obrigatórios: sem eles o estudo não roda.

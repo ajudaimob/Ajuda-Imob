@@ -22,8 +22,35 @@ export async function usuarioAutenticado(req: VercelRequest) {
   const sb = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${token}` } } });
   const { data } = await sb.auth.getUser(token);
   if (!data.user) return null;
+  // cadastro aberto com aprovação interna: só contas aprovadas usam as funções do sistema
+  const { data: acesso, error: erroAcesso } = await sb.rpc('meu_acesso');
+  if (!erroAcesso && acesso && acesso.status !== 'aprovado') return null;
   const { data: perfil } = await sb.from('profiles').select('tipo_acesso, nome, registro_profissional').eq('id', data.user.id).maybeSingle();
-  return { user: data.user, perfil, sb };
+  return { user: data.user, perfil, sb, acesso };
+}
+
+/** Cliente com service role (só no servidor): grava cobranças e consome créditos. */
+export function supabaseServidor() {
+  const url = process.env.VITE_SUPABASE_URL, chave = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !chave) throw new Error('SUPABASE_SERVICE_ROLE_KEY não configurada na Vercel.');
+  return createClient(url, chave, { auth: { persistSession: false } });
+}
+
+/**
+ * Cobrança via PIX: quando ligada, cada estudo novo exige assinatura em dia ou um crédito avulso.
+ * O crédito é consumido uma vez por estudo (identificado por `ref`); chamadas repetidas do mesmo estudo não cobram de novo.
+ * Devolve uma mensagem de erro, ou null se pode seguir.
+ */
+export async function verificarPagamento(u: NonNullable<Awaited<ReturnType<typeof usuarioAutenticado>>>, ref: string): Promise<string | null> {
+  const a: any = u.acesso;
+  if (!a || !a.cobranca_pix_ativa || a.is_admin) return null;
+  if (a.acesso_ate && new Date(a.acesso_ate) > new Date()) return null;
+  const sb = supabaseServidor();
+  const { data: ja } = await sb.from('consumos_estudo').select('id').eq('user_id', u.user.id).eq('ref', ref).maybeSingle();
+  if (ja) return null;
+  if (!a.creditos_estudos || a.creditos_estudos <= 0) return 'Seu acesso precisa de pagamento para fazer novos estudos. Acesse "Meu plano" e pague com PIX.';
+  const { error } = await sb.rpc('consumir_credito_estudo', { usuario: u.user.id, referencia: ref });
+  return error ? `Não foi possível usar o crédito: ${error.message}` : null;
 }
 
 export function claude() {

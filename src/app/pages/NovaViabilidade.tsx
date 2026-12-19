@@ -103,7 +103,7 @@ export function NovaViabilidade() {
       marcar('upload', 'ok');
 
       marcar('extrair', 'rodando');
-      const exts = await Promise.all(enviados.map((env) => svc.extrairDocumentos(env)));
+      const exts = await Promise.all(enviados.map((env) => svc.extrairDocumentos(env, pasta)));
       const erros = exts.flatMap((x, i) => (x.erros || []).map((er) => (chaves.length > 1 ? `Lote ${chaves[i]}: ` : '') + er));
       if (erros.length) throw new Error(`O estudo não pode rodar: ${erros.join(' ')}`);
       const docsLotes: DocumentosLote[] = exts.map((x, i) => ({ inscricao: chaves[i] === UNICO ? (x.consulta?.inscricaoImobiliaria || inscricao) : chaves[i], consulta: x.consulta, ambiental: x.ambiental, matricula: x.matricula }));
