@@ -138,12 +138,7 @@ export function Landing() {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-10 h-10 bg-gradient-to-br from-purple-600 to-blue-600 rounded-lg flex items-center justify-center">
-                <Home className="w-6 h-6 text-white" />
-              </div>
-              <span className="text-xl font-bold text-gray-900">
-                Ajuda Imob
-              </span>
+              <img src="/logo.svg" alt="Ajuda Imob Viabilidades" className="h-10" />
             </div>
             <div className="flex items-center gap-4">
               <Link to="/login">
@@ -391,10 +386,8 @@ export function Landing() {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             <div>
               <div className="flex items-center gap-2 mb-4">
-                <div className="w-8 h-8 bg-gradient-to-br from-purple-600 to-blue-600 rounded-lg flex items-center justify-center">
-                  <Home className="w-5 h-5 text-white" />
-                </div>
-                <span className="font-bold text-gray-900">Ajuda Imob</span>
+                <img src="/logo-icone.svg" alt="" className="w-8 h-8" />
+                <span className="font-bold text-gray-900">Ajuda Imob Viabilidades</span>
               </div>
               <p className="text-sm text-gray-600">
                 Plataforma profissional para corretores de imóveis
@@ -452,7 +445,7 @@ export function Landing() {
             </div>
           </div>
           <div className="border-t mt-8 pt-8 text-center text-sm text-gray-600">
-            © 2026 Ajuda Imob. Todos os direitos reservados.
+            © 2026 Ajuda Imob Viabilidades. Todos os direitos reservados.
           </div>
         </div>
       </footer>

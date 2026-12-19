@@ -37,7 +37,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const preference = {
       items: [
         {
-          title: `Assinatura ${plano.nome} - Ajuda Imob`,
+          title: `Assinatura ${plano.nome} - Ajuda Imob Viabilidades`,
           description: plano.descricao,
           unit_price: plano.preco,
           quantity: 1,

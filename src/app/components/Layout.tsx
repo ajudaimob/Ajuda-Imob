@@ -1,6 +1,8 @@
 import { Outlet, Link, useNavigate } from "react-router";
 import { Button } from "./ui/button";
-import { Building2, Home, Plus, LogOut, User, FileText } from "lucide-react";
+import { Building2, Home, Plus, LogOut, User, FileText, Landmark, Map as MapIcon, Users, CreditCard } from "lucide-react";
+import { useAuth } from "../../contexts/AuthContext";
+import { useAcesso } from "../acesso/acesso";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,8 +15,13 @@ import { Avatar, AvatarFallback } from "./ui/avatar";
 
 export function Layout() {
   const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+  const { acesso } = useAcesso();
+  const nome = acesso?.nome || (user?.user_metadata as any)?.nome || user?.email || "Minha conta";
+  const iniciais = nome.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((p: string) => p[0]?.toUpperCase()).join("");
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await signOut();
     navigate("/login");
   };
 
@@ -25,11 +32,9 @@ export function Layout() {
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center gap-8">
               <Link to="/dashboard" className="flex items-center gap-2">
-                <div className="w-10 h-10 bg-gradient-to-br from-purple-600 to-blue-600 rounded-lg flex items-center justify-center">
-                  <Building2 className="w-6 h-6 text-white" />
-                </div>
+                <img src="/logo-icone.svg" alt="" className="w-10 h-10" />
                 <span className="text-xl font-semibold text-gray-900">
-                  Ajuda Imob
+                  Ajuda Imob <span className="text-purple-600">Viabilidades</span>
                 </span>
               </Link>
               <nav className="hidden md:flex gap-4">
@@ -45,12 +50,32 @@ export function Layout() {
                     Nova Avaliação
                   </Button>
                 </Link>
+                <Link to="/dashboard/viabilidades">
+                  <Button variant="ghost" className="gap-2">
+                    <Landmark className="w-4 h-4" />
+                    Viabilidade
+                  </Button>
+                </Link>
+                <Link to="/dashboard/mapa-viabilidade">
+                  <Button variant="ghost" className="gap-2">
+                    <MapIcon className="w-4 h-4" />
+                    Mapa
+                  </Button>
+                </Link>
                 <Link to="/dashboard/contratos">
                   <Button variant="ghost" className="gap-2">
                     <FileText className="w-4 h-4" />
                     Contratos
                   </Button>
                 </Link>
+                {acesso?.is_admin && (
+                  <Link to="/dashboard/usuarios">
+                    <Button variant="ghost" className="gap-2">
+                      <Users className="w-4 h-4" />
+                      Usuários
+                    </Button>
+                  </Link>
+                )}
               </nav>
             </div>
             <div className="flex items-center gap-4">
@@ -58,17 +83,21 @@ export function Layout() {
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="gap-2">
                     <Avatar className="w-8 h-8">
-                      <AvatarFallback>JC</AvatarFallback>
+                      <AvatarFallback>{iniciais || "?"}</AvatarFallback>
                     </Avatar>
-                    <span className="hidden sm:inline">João Corretor</span>
+                    <span className="hidden sm:inline max-w-[160px] truncate">{nome}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuLabel>Minha Conta</DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem>
+                  <DropdownMenuItem disabled>
                     <User className="mr-2 h-4 w-4" />
-                    <span>Perfil</span>
+                    <span>{acesso?.tipo_acesso === "profissional" ? "Acesso profissional" : "Acesso comum"}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/dashboard/meu-plano")}>
+                    <CreditCard className="mr-2 h-4 w-4" />
+                    <span>Meu plano</span>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleLogout}>
