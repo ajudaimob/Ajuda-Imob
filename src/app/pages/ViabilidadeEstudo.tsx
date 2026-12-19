@@ -41,6 +41,7 @@ export function ViabilidadeEstudo() {
   const [ocupado, setOcupado] = useState('');
   const [modoPro, setModoPro] = useState(false);
   const [podePro, setPodePro] = useState(false);
+  const [estilo3d, setEstilo3d] = useState<'estrutural' | 'fachada'>('estrutural');
   const ref3d = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -65,8 +66,8 @@ export function ViabilidadeEstudo() {
 
   useEffect(() => {
     if (!ref3d.current || !r || !cen || !cen.niveis.length) return;
-    return montarVisualizador(ref3d.current, r, cen);
-  }, [r, cen]);
+    return montarVisualizador(ref3d.current, r, cen, estilo3d);
+  }, [r, cen, estilo3d]);
 
   if (erro) return <p className="text-red-600">{erro}</p>;
   if (!estudo || !r || !cen) return <div className="flex items-center gap-2 text-gray-500"><Loader2 className="w-4 h-4 animate-spin" /> Carregando estudo…</div>;
@@ -142,7 +143,12 @@ export function ViabilidadeEstudo() {
             <Tabs defaultValue="3d">
               <TabsList><TabsTrigger value="3d">Volumetria 3D</TabsTrigger><TabsTrigger value="implantacao">Implantação</TabsTrigger><TabsTrigger value="corte">Corte</TabsTrigger></TabsList>
               <TabsContent value="3d" forceMount className="data-[state=inactive]:hidden">
-                <div ref={ref3d} className="w-full h-[460px] rounded-xl overflow-hidden bg-slate-50" />
+                <div className="relative">
+                  <div ref={ref3d} className="w-full h-[460px] rounded-xl overflow-hidden bg-slate-50" />
+                  <div className="absolute top-3 right-3 flex rounded-lg bg-white/90 shadow text-xs overflow-hidden">
+                    {(['estrutural', 'fachada'] as const).map((k) => <button key={k} onClick={() => setEstilo3d(k)} className={`px-3 py-1.5 ${estilo3d === k ? 'bg-purple-600 text-white' : 'text-gray-700'}`}>{k === 'estrutural' ? 'Estrutural' : 'Fachada'}</button>)}
+                  </div>
+                </div>
                 <div className="flex flex-wrap gap-3 mt-2 text-xs text-gray-600">{Object.entries(CORES_USO).map(([u, c]) => <span key={u} className="flex items-center gap-1"><span className="w-3 h-3 rounded" style={{ background: `#${c.toString(16).padStart(6, '0')}` }} />{u}</span>)}<span>· arraste para girar, role para aproximar</span></div>
               </TabsContent>
               <TabsContent value="implantacao">{imagens && <img src={imagens.implantacao} className="w-full rounded-xl border" />}</TabsContent>

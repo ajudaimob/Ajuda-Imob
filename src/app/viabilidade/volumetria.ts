@@ -135,6 +135,82 @@ function pavimento(n: PavimentoCenario): THREE.Group {
   return grupo;
 }
 
+// ---------------------------------------------------------------- estilo estrutural (maquete)
+function dentro(p: Ponto[], q: Ponto) {
+  let c = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const a = p[i], b = p[j];
+    if ((a.y > q.y) !== (b.y > q.y) && q.x < ((b.x - a.x) * (q.y - a.y)) / (b.y - a.y) + a.x) c = !c;
+  }
+  return c;
+}
+
+/** Malha de pilares alinhada à maior aresta da projeção (vãos de ~5,5 m). */
+function malhaPilares(p: Ponto[], vao = 5.5): Ponto[] {
+  let melhor = 0, ang = 0;
+  for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; const d = Math.hypot(b.x - a.x, b.y - a.y); if (d > melhor) { melhor = d; ang = Math.atan2(b.y - a.y, b.x - a.x); } }
+  const c = centroide(p), cs = Math.cos(ang), sn = Math.sin(ang);
+  const loc = p.map((q) => ({ x: (q.x - c.x) * cs + (q.y - c.y) * sn, y: -(q.x - c.x) * sn + (q.y - c.y) * cs }));
+  const minX = Math.min(...loc.map((q) => q.x)) + 0.45, maxX = Math.max(...loc.map((q) => q.x)) - 0.45;
+  const minY = Math.min(...loc.map((q) => q.y)) + 0.45, maxY = Math.max(...loc.map((q) => q.y)) - 0.45;
+  const nx = Math.max(1, Math.round((maxX - minX) / vao)), ny = Math.max(1, Math.round((maxY - minY) / vao));
+  const out: Ponto[] = [];
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) {
+    const lx = minX + ((maxX - minX) * i) / nx, ly = minY + ((maxY - minY) * j) / ny;
+    const q = { x: c.x + lx * cs - ly * sn, y: c.y + lx * sn + ly * cs };
+    if (dentro(p, q)) out.push(q);
+  }
+  return out;
+}
+
+const MAT_CONCRETO = () => new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.85 });
+const MAT_PILAR = () => new THREE.MeshStandardMaterial({ color: 0xd9d6cf, roughness: 0.8 });
+
+function pavimentoEstrutural(n: PavimentoCenario, comNucleo: boolean): THREE.Group {
+  const grupo = new THREE.Group();
+  const esp = 0.25;
+  // laje de piso
+  const laje = new THREE.Mesh(extrudar(n.poligono, esp, n.cotaBase), MAT_CONCRETO());
+  laje.castShadow = true; laje.receiveShadow = true;
+  grupo.add(laje);
+  grupo.add(new THREE.LineSegments(new THREE.EdgesGeometry(laje.geometry, 20), new THREE.LineBasicMaterial({ color: 0x8c8a85 })));
+  // pilares
+  const hP = n.altura - esp;
+  const geoP = new THREE.BoxGeometry(0.4, hP, 0.4);
+  for (const q of malhaPilares(n.poligono, n.uso === 'galpao' ? 7.5 : n.uso === 'casa' ? 4.2 : 5.5)) {
+    const m = new THREE.Mesh(geoP, MAT_PILAR());
+    m.position.set(q.x, n.cotaBase + esp + hP / 2, -q.y);
+    m.castShadow = true;
+    grupo.add(m);
+  }
+  // envelope translúcido com a cor do uso
+  const env = extrudar(n.poligono, hP, n.cotaBase + esp);
+  const vidro = new THREE.Mesh(env, new THREE.MeshStandardMaterial({ color: CORES_USO[n.uso] ?? 0x9ca3af, transparent: true, opacity: n.uso === 'garagem' ? 0.06 : 0.16, roughness: 0.2, depthWrite: false, side: THREE.DoubleSide }));
+  grupo.add(vidro);
+  grupo.add(new THREE.LineSegments(new THREE.EdgesGeometry(env, 20), new THREE.LineBasicMaterial({ color: CORES_USO[n.uso] ?? 0x9ca3af, transparent: true, opacity: 0.85 })));
+  // núcleo de circulação vertical (escada + elevador)
+  if (comNucleo) {
+    const c = centroide(n.poligono);
+    const nucleo = new THREE.Mesh(new THREE.BoxGeometry(4.2, hP, 6.2), new THREE.MeshStandardMaterial({ color: 0xc9c5bd, roughness: 0.9 }));
+    nucleo.position.set(c.x, n.cotaBase + esp + hP / 2, -c.y);
+    nucleo.castShadow = true;
+    grupo.add(nucleo);
+  }
+  return grupo;
+}
+
+/** Estrutura do telhado de duas águas (tesouras em linha) para casas. */
+function telhadoEstrutural(p: Ponto[], cota: number) {
+  const m = telhado(p, cota);
+  const g = new THREE.Group();
+  (m.material as THREE.MeshStandardMaterial).transparent = true;
+  (m.material as THREE.MeshStandardMaterial).opacity = 0.18;
+  (m.material as THREE.MeshStandardMaterial).color.set(0xb5651d);
+  (m.material as THREE.MeshStandardMaterial).depthWrite = false;
+  g.add(m, new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 10), new THREE.LineBasicMaterial({ color: 0x8c4a32 })));
+  return g;
+}
+
 /** Telhado de duas águas sobre a projeção (casas). */
 function telhado(p: Ponto[], cota: number): THREE.Mesh {
   // eixo principal = aresta mais longa
@@ -184,7 +260,10 @@ function carro(x: number, z: number, ang: number, cor: number) {
 }
 
 // ---------------------------------------------------------------- cena
-export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltura?: boolean } = {}) {
+export type EstiloVolumetria = 'estrutural' | 'fachada';
+
+export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltura?: boolean; estilo?: EstiloVolumetria } = {}) {
+  const estrutural = (opts.estilo ?? 'estrutural') === 'estrutural';
   const cena = new THREE.Scene();
   cena.background = texturaCeu();
 
@@ -271,10 +350,20 @@ export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltu
   if (edif.length) cena.add(linhaPoligono(edif, 0.11, 0x2563eb, true));
 
   // edificação
-  for (const n of cen.niveis) cena.add(pavimento(n));
   const ultimo = cen.niveis[cen.niveis.length - 1];
-  if (ultimo && (ultimo.uso === 'casa')) cena.add(telhado(ultimo.poligono, ultimo.cotaBase + ultimo.altura));
-  else if (ultimo && ultimo.uso === 'residencial' && cen.pavimentos >= 3) {
+  if (estrutural) {
+    const comNucleo = cen.pavimentos >= 3 && cen.tipologia !== 'galpao';
+    for (const n of cen.niveis) cena.add(pavimentoEstrutural(n, comNucleo));
+    if (ultimo) {
+      // laje de cobertura
+      const cob = new THREE.Mesh(extrudar(ultimo.poligono, 0.25, ultimo.cotaBase + ultimo.altura - 0.01), MAT_CONCRETO());
+      cob.castShadow = true; cena.add(cob);
+      cena.add(new THREE.LineSegments(new THREE.EdgesGeometry(cob.geometry, 20), new THREE.LineBasicMaterial({ color: 0x8c8a85 })));
+      if (ultimo.uso === 'casa' || ultimo.uso === 'galpao') cena.add(telhadoEstrutural(ultimo.poligono, ultimo.cotaBase + ultimo.altura + 0.24));
+    }
+  } else for (const n of cen.niveis) cena.add(pavimento(n));
+  if (!estrutural && ultimo && (ultimo.uso === 'casa')) cena.add(telhado(ultimo.poligono, ultimo.cotaBase + ultimo.altura));
+  else if (!estrutural && ultimo && ultimo.uso === 'residencial' && cen.pavimentos >= 3) {
     // platibanda e casa de máquinas
     const cm = recuarPoligono(ultimo.poligono, ultimo.poligono.map(() => 0.5));
     if (cm.length) {
@@ -327,8 +416,8 @@ function aplicarAmbiente(r: THREE.WebGLRenderer, cena: THREE.Scene) {
 export type VistaRender = 'iso' | 'topo' | 'perspectiva';
 
 /** Renderiza uma imagem (dataURL JPEG) do cenário. */
-export function imagemVolumetria(res: ResultadoEstudo, cen: Cenario, largura = 1600, altura = 1000, vista: VistaRender = 'iso'): string {
-  const { cena, centro, raio, frenteDir, alturaMax } = criarCena(res, cen, { limiteAltura: false });
+export function imagemVolumetria(res: ResultadoEstudo, cen: Cenario, largura = 1600, altura = 1000, vista: VistaRender = 'iso', estilo: EstiloVolumetria = 'estrutural'): string {
+  const { cena, centro, raio, frenteDir, alturaMax } = criarCena(res, cen, { limiteAltura: false, estilo });
   const canvas = document.createElement('canvas');
   canvas.width = largura; canvas.height = altura;
   const r = renderizador(canvas);
@@ -366,8 +455,8 @@ export function imagemVolumetria(res: ResultadoEstudo, cen: Cenario, largura = 1
 }
 
 /** Visualizador interativo (girar, aproximar). Retorna função para destruir. */
-export function montarVisualizador(el: HTMLElement, res: ResultadoEstudo, cen: Cenario): () => void {
-  const { cena, centro, raio, frenteDir, alturaMax } = criarCena(res, cen);
+export function montarVisualizador(el: HTMLElement, res: ResultadoEstudo, cen: Cenario, estilo: EstiloVolumetria = 'estrutural'): () => void {
+  const { cena, centro, raio, frenteDir, alturaMax } = criarCena(res, cen, { estilo });
   const w = el.clientWidth || 800, h = el.clientHeight || 500;
   const r = renderizador();
   r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
