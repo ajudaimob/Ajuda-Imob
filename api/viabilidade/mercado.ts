@@ -1,9 +1,9 @@
 // Pesquisa de mercado automática: busca anúncios reais de venda num raio de 10 km com a ferramenta de busca na web
 // da API da Claude e consolida o preço por m² (medianas por tipo).
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { claude, cors, extrairJSON, MODELO, textoDaResposta, usuarioAutenticado } from '../_lib/comum';
-import { consolidarPesquisa } from '../../src/app/viabilidade/mercado';
-import type { AnuncioMercado, LonLat } from '../../src/app/viabilidade/tipos';
+import { claude, cors, extrairJSON, MODELO, textoDaResposta, usuarioAutenticado } from '../_lib/comum.js';
+import { consolidarPesquisa } from '../../src/app/viabilidade/mercado.js';
+import type { AnuncioMercado, LonLat } from '../../src/app/viabilidade/tipos.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (cors(req, res)) return;

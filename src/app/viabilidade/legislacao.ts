@@ -3,7 +3,7 @@
 // Decreto 25.643/2023 (Anexo Único – pavimentos adicionais) e Decreto 25.644/2023 (ADI).
 // Os valores abaixo são parâmetros de cálculo; a consulta de viabilidade e o projeto aprovado prevalecem.
 
-import type { Adequacao, PremissasEstudo } from './tipos';
+import type { Adequacao, PremissasEstudo } from './tipos.js';
 
 export const REFERENCIAS_LEGAIS = [
   'LC 482/2014 (Plano Diretor), revisada pela LC 739/2023',

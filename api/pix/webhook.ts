@@ -1,7 +1,7 @@
 // Notificação do Mercado Pago para pagamentos PIX. Não confia no corpo recebido: consulta o pagamento na API
 // do Mercado Pago e só libera o acesso se ele estiver aprovado e bater com a cobrança registrada.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { supabaseServidor } from '../_lib/comum';
+import { supabaseServidor } from '../_lib/comum.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST' && req.method !== 'GET') return res.status(405).end();

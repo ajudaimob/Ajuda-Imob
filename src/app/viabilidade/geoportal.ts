@@ -1,7 +1,7 @@
 // Núcleo da consulta ao Geoportal (usado pela função serverless). Localiza o lote no Geoportal de Florianópolis (GeoServer do GeoFloripa) pela inscrição imobiliária
 // e cruza o polígono com zoneamento, sistema viário, ADI, incentivos, restrições ambientais, PGUrb e bairro.
 import * as turf from '@turf/turf';
-import type { DadosGeoportal, IncentivosMapa, ParametrosZona, RestricaoAmbiental } from './tipos';
+import type { DadosGeoportal, IncentivosMapa, ParametrosZona, RestricaoAmbiental } from './tipos.js';
 
 const GEO = (typeof process !== 'undefined' && process.env?.GEOPORTAL_URL) || 'https://geofloripa.pmf.sc.gov.br/geoserver2';
 

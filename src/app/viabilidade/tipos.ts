@@ -285,8 +285,8 @@ export interface EstudoViabilidade {
   resultado?: ResultadoEstudo;
   mercado?: PesquisaMercado;
   parecer?: Record<string, string>;   // seções em texto
-  orcamentos?: import('./orcamento').OrcamentoSalvo[];  // orçamentos preliminares de obra pedidos depois do estudo
+  orcamentos?: import('./orcamento.js').OrcamentoSalvo[];  // orçamentos preliminares de obra pedidos depois do estudo
   notasProfissional?: string;
   /** Marca e assinatura de quem fez o estudo (copiada ao salvar; sai na capa, no cabeçalho e no fim do PDF). */
-  marca?: import('./marca').MarcaUsuario;
+  marca?: import('./marca.js').MarcaUsuario;
 }

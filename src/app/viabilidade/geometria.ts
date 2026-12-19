@@ -1,4 +1,4 @@
-import type { LonLat, Ponto } from './tipos';
+import type { LonLat, Ponto } from './tipos.js';
 
 const R = 6378137;
 

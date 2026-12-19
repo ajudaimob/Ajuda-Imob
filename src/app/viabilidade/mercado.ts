@@ -1,5 +1,5 @@
-import { haversineKm } from './geometria';
-import type { AnuncioMercado, LonLat, PesquisaMercado } from './tipos';
+import { haversineKm } from './geometria.js';
+import type { AnuncioMercado, LonLat, PesquisaMercado } from './tipos.js';
 
 /** Centróides aproximados de bairros (fallback quando o anúncio não traz coordenadas). */
 export const CENTROIDES_BAIRROS: Record<string, LonLat> = {

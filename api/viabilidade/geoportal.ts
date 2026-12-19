@@ -1,7 +1,7 @@
 // Função serverless: consulta o Geoportal de Florianópolis pela inscrição imobiliária.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { cors, usuarioAutenticado } from '../_lib/comum';
-import { consultarGeoportal } from '../../src/app/viabilidade/geoportal';
+import { cors, usuarioAutenticado } from '../_lib/comum.js';
+import { consultarGeoportal } from '../../src/app/viabilidade/geoportal.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (cors(req, res)) return;

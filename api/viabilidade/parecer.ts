@@ -1,9 +1,9 @@
 // Redige o parecer personalizado do estudo com a API da Claude, a partir dos números do motor de regras.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { claude, cors, extrairJSON, MODELO, textoDaResposta, usuarioAutenticado } from '../_lib/comum';
-import { calcularEstudo } from '../../src/app/viabilidade/motor';
-import { parecerAutomatico, promptParecer } from '../../src/app/viabilidade/parecer';
-import type { EstudoViabilidade } from '../../src/app/viabilidade/tipos';
+import { claude, cors, extrairJSON, MODELO, textoDaResposta, usuarioAutenticado } from '../_lib/comum.js';
+import { calcularEstudo } from '../../src/app/viabilidade/motor.js';
+import { parecerAutomatico, promptParecer } from '../../src/app/viabilidade/parecer.js';
+import type { EstudoViabilidade } from '../../src/app/viabilidade/tipos.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (cors(req, res)) return;

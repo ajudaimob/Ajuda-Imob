@@ -2,7 +2,7 @@
 // Metodologia: custo por m² do padrão escolhido × área equivalente (NBR 12721, simplificada) = custo direto,
 // distribuído por etapas da obra; somam-se custos indiretos percentuais e a outorga onerosa do estudo.
 // Quantitativos e prazo saem de índices médios de obras semelhantes. Tudo é estimativa preliminar.
-import type { Cenario, EstudoViabilidade, PavimentoCenario } from './tipos';
+import type { Cenario, EstudoViabilidade, PavimentoCenario } from './tipos.js';
 
 export type PadraoObra = 'baixo' | 'medio' | 'medio_alto' | 'alto' | 'altissimo';
 export type CategoriaObra = 'casa' | 'predio' | 'galpao';

@@ -1,6 +1,6 @@
 // Marca e assinatura de cada usuário: logomarca e assinatura que saem nos PDFs (estudo e orçamento).
 import type { jsPDF } from 'jspdf';
-import { supabase } from '../../lib/supabase';
+import { supabase } from '../../lib/supabase.js';
 
 export interface MarcaUsuario {
   nome?: string;        // como assina (ex.: "Ana Souza")

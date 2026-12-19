@@ -1,7 +1,7 @@
 // Lê os PDFs enviados (consulta de viabilidade da PMF, consulta ambiental da Floram e matrícula) com a API da Claude
 // e devolve os dados estruturados. Os arquivos ficam no Supabase Storage; aqui chegam como URLs assinadas.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { claude, cors, extrairJSON, MODELO, textoDaResposta, usuarioAutenticado, verificarPagamento } from '../_lib/comum';
+import { claude, cors, extrairJSON, MODELO, textoDaResposta, usuarioAutenticado, verificarPagamento } from '../_lib/comum.js';
 
 const ESQUEMAS: Record<string, string> = {
   consulta: `{

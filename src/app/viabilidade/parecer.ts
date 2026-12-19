@@ -1,8 +1,8 @@
 // Texto do parecer. A IA (api/viabilidade/parecer) escreve a versão personalizada a partir do JSON do estudo;
 // esta função gera a versão automática usada como fallback e como base.
-import { calcularEstudo } from './motor';
-import { opcoesDe } from './estudo';
-import type { EstudoViabilidade, ResultadoEstudo } from './tipos';
+import { calcularEstudo } from './motor.js';
+import { opcoesDe } from './estudo.js';
+import type { EstudoViabilidade, ResultadoEstudo } from './tipos.js';
 
 export const SECOES_PARECER: { chave: string; titulo: string }[] = [
   { chave: 'resumo', titulo: 'Resumo executivo' },

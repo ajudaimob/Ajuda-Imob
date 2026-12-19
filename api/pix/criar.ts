@@ -1,6 +1,6 @@
 // Gera a cobrança PIX (Mercado Pago) de um plano. Só funciona com a cobrança ligada em configuracoes.cobranca_pix_ativa.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { cors, supabaseServidor, usuarioAutenticado } from '../_lib/comum';
+import { cors, supabaseServidor, usuarioAutenticado } from '../_lib/comum.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (cors(req, res)) return;

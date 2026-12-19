@@ -1,7 +1,7 @@
 // Função serverless do mapa de lotes: lotes na área visível, busca por inscrição/endereço e zoneamento do ponto.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { cors, usuarioAutenticado } from '../_lib/comum';
-import { buscarLotes, loteNoPonto, zonaNoPonto } from '../../src/app/viabilidade/mapaLotes';
+import { cors, usuarioAutenticado } from '../_lib/comum.js';
+import { buscarLotes, loteNoPonto, zonaNoPonto } from '../../src/app/viabilidade/mapaLotes.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (cors(req, res)) return;

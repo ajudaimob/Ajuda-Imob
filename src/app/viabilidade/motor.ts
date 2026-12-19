@@ -6,11 +6,11 @@
 import {
   adequacaoUso, afastamentoLateral, calcularOutorga, familiaZona, LOCAIS_SUBSOLO_CONDICIONADO,
   pavimentosAdicionaisMaximos, permiteEmbasamento80, taxaOcupacaoPavimento, ZONAS_USO_MISTO,
-} from './legislacao';
-import { areaAbs, arestaMaisProxima, arestasFrente, dimensoesLote, escalarParaArea, loteRetangular, projetarLocal, projetarPonto, recuarPoligono, simplificar } from './geometria';
+} from './legislacao.js';
+import { areaAbs, arestaMaisProxima, arestasFrente, dimensoesLote, escalarParaArea, loteRetangular, projetarLocal, projetarPonto, recuarPoligono, simplificar } from './geometria.js';
 import type {
   Adequacao, Cenario, EstudoViabilidade, IncentivosMapa, LonLat, ParametrosZona, PavimentoCenario, Ponto, PremissasEstudo, ResultadoEstudo,
-} from './tipos';
+} from './tipos.js';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 

@@ -1,6 +1,6 @@
 // Orquestra o estudo: aplica a pesquisa de mercado às premissas e roda o motor.
-import { calcularEstudo } from './motor';
-import type { DocumentosLote, EstudoViabilidade, OpcoesEstudo } from './tipos';
+import { calcularEstudo } from './motor.js';
+import type { DocumentosLote, EstudoViabilidade, OpcoesEstudo } from './tipos.js';
 
 export const OPCOES_PADRAO: OpcoesEstudo = { incluirAnuncios: true, incluirValores: true };
 export const opcoesDe = (e: EstudoViabilidade): OpcoesEstudo => ({ ...OPCOES_PADRAO, ...(e.opcoes || {}) });
