@@ -160,7 +160,11 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
       if (destaque) { doc.setFillColor(...ACENTO); doc.rect(x, y - 4, w, 18, 'F'); }
       else { doc.setDrawColor(...LINHA); doc.setLineWidth(0.3); doc.rect(x, y - 4, w, 18); }
       fonte(6.8, 'bold', destaque ? [220, 214, 250] : CINZA); doc.text(t(rot.toUpperCase()), x + 3.5, y + 1);
-      fonte(12.5, 'bold', destaque ? [255, 255, 255] : TINTA); doc.text(t(val), x + 3.5, y + 9.5);
+      // reduz a fonte quando o valor não cabe no cartão (ex.: VGV acima de R$ 100 milhões)
+      let tam = 12.5;
+      fonte(tam, 'bold', destaque ? [255, 255, 255] : TINTA);
+      while (tam > 8 && doc.getTextWidth(t(val)) > w - 7) { tam -= 0.5; doc.setFontSize(tam); }
+      doc.text(t(val), x + 3.5, y + 9.5);
     });
     y += 21;
   };
@@ -256,6 +260,13 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
     ['Construções averbadas', mat?.construcoesAverbadas?.join('; ') || '-'],
     ['Área adotada no estudo', `${num(r.areaReferencia)} m² (área útil ${num(r.areaUtil)} m²) · testada ~${num(r.lote.testada)} m · profundidade média ~${num(r.lote.profundidade)} m`],
   ], [1.2, 3.6]);
+  if (e.lotes && e.lotes.length > 1) {
+    subtitulo(`Remembramento: ${e.lotes.length} lotes estudados como um terreno só`);
+    tabela(['#', 'Inscrição', 'Matrícula', 'Área (matrícula)', 'Consulta de viabilidade', 'Consulta ambiental'],
+      e.lotes.map((l, i) => [`${i + 1}`, l.inscricao, l.matricula?.numero || '-', l.matricula?.area ? `${num(l.matricula.area)} m²` : '-', l.consulta?.numero || '-', l.ambiental?.numero || '-']),
+      [0.3, 1.3, 1, 1.1, 1.3, 1.2]);
+    fonte(8, 'normal', CINZA); doc.text(t('A unificação das matrículas no Registro de Imóveis é necessária antes da aprovação do projeto na Prefeitura.'), M, y); y += 5;
+  }
   const bi = e.geoportal?.bairroInfo;
   if (bi) {
     subtitulo(`Bairro ${bi.nome}`);

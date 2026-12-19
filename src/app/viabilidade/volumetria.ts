@@ -310,13 +310,13 @@ export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltu
   const base = new THREE.Mesh(extrudar(lote, 0.12, 0), new THREE.MeshStandardMaterial({ color: 0xe4ead9, roughness: 1 }));
   base.receiveShadow = true; cena.add(base);
   cena.add(linhaPoligono(lote, 0.14, 0x3f6b35));
-  const edif = recuarPoligono(lote, lote.map((_, i) => (i === f ? cen.afastamentoFrontal || 4 : 1.5)));
+  const edif = recuarPoligono(lote, lote.map((_, i) => ((res.lote.frentes ?? [f]).includes(i) ? cen.afastamentoFrontal || 4 : 1.5)));
   if (edif.length) cena.add(linhaPoligono(edif, 0.15, 0x2563eb, true));
 
   // envelope legal máximo (recuos + altura com incentivos)
   if (opts.envelope !== false && hEnvelope > 0 && cen.pavimentos >= 2) {
     const latSup = Math.max(3, hEnvelope / 7);
-    const env = recuarPoligono(lote, lote.map((_, i) => (i === f ? cen.afastamentoFrontal || 4 : latSup)));
+    const env = recuarPoligono(lote, lote.map((_, i) => ((res.lote.frentes ?? [f]).includes(i) ? cen.afastamentoFrontal || 4 : latSup)));
     if (env.length) {
       const g = extrudar(env, hEnvelope, 0.12);
       cena.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide })));

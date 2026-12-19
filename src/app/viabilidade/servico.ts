@@ -1,6 +1,7 @@
 // Comunicação do app com Supabase (banco e storage) e com as funções /api/viabilidade/*.
 import { supabase } from '../../lib/supabase';
 import { codigoEstudo } from './estudo';
+import type { LoteMapa } from './mapaLotes';
 import type { DadosConsultaAmbiental, DadosConsultaViabilidade, DadosGeoportal, DadosMatricula, EstudoViabilidade, PesquisaMercado } from './tipos';
 
 export type TipoDocumento = 'consulta' | 'ambiental' | 'matricula';
@@ -44,7 +45,13 @@ export async function enviarDocumento(arquivo: File, tipo: TipoDocumento, pasta:
 export const extrairDocumentos = (arquivos: { tipo: TipoDocumento; url: string }[]) =>
   api<{ consulta?: DadosConsultaViabilidade; ambiental?: DadosConsultaAmbiental; matricula?: DadosMatricula; erros: string[] }>('extrair', { arquivos });
 
-export const consultarGeoportal = (inscricao: string) => api<DadosGeoportal>('geoportal', { inscricao });
+export const consultarGeoportal = (inscricao: string | string[]) =>
+  api<DadosGeoportal>('geoportal', Array.isArray(inscricao) ? { inscricoes: inscricao } : { inscricao });
+
+// mapa de lotes
+export const loteNoPonto = (lon: number, lat: number) => api<{ lote: LoteMapa | null }>('mapa', { acao: 'ponto', lon, lat }).then((r) => r.lote);
+export const buscarLotes = (texto: string) => api<{ lotes: LoteMapa[] }>('mapa', { acao: 'busca', texto }).then((r) => r.lotes);
+export const zonaNoPonto = (lon: number, lat: number) => api<{ zona: { nome: string; descricao?: string; pavimentos?: number; taxaOcupacao?: string; caBasico?: number; caMaximo?: number } | null }>('mapa', { acao: 'zona', lon, lat }).then((r) => r.zona);
 
 export const pesquisarMercado = (p: { endereco?: string; bairro?: string; centroide: { lon: number; lat: number }; tipos?: string[] }) =>
   api<PesquisaMercado>('mercado', { ...p, raioKm: 10 });

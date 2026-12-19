@@ -114,9 +114,22 @@ export function centroide(p: Ponto[]): Ponto {
 }
 
 /** Testada e profundidade média a partir da aresta de frente. */
-export function dimensoesLote(p: Ponto[], frente: number) {
-  const a = p[frente], b = p[(frente + 1) % p.length];
-  const testada = dist(a, b);
+/**
+ * Arestas que formam a testada: a aresta principal mais as vizinhas quase alinhadas com ela
+ * (lotes unidos ou divisas com pequenas quebras costumam ter a frente em vários segmentos).
+ */
+export function arestasFrente(p: Ponto[], frente: number, tolGraus = 15): number[] {
+  const n = p.length;
+  const dir = (i: number) => { const a = p[i], b = p[(i + 1) % n]; return Math.atan2(b.y - a.y, b.x - a.x); };
+  const alinhada = (i: number) => { let d = Math.abs(dir(i) - dir(frente)) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; return d <= (tolGraus * Math.PI) / 180; };
+  const r = [frente];
+  for (let k = 1; k < n - 2; k++) { const i = (frente + k) % n; if (!alinhada(i)) break; r.push(i); }
+  for (let k = 1; k < n - 2 - (r.length - 1); k++) { const i = (frente - k + n) % n; if (!alinhada(i)) break; r.unshift(i); }
+  return r;
+}
+
+export function dimensoesLote(p: Ponto[], frente: number, frentes: number[] = [frente]) {
+  const testada = frentes.reduce((t, i) => t + dist(p[i], p[(i + 1) % p.length]), 0);
   const profundidade = testada > 0 ? areaAbs(p) / testada : 0;
   return { testada, profundidade };
 }

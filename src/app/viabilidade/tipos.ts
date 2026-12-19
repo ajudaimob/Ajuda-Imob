@@ -111,6 +111,9 @@ export interface DadosConsultaAmbiental {
 }
 
 export interface DadosGeoportal {
+  /** Quando o estudo une lotes vizinhos (remembramento): todas as inscrições e a área de cada uma. */
+  inscricoes?: string[];
+  lotesUnidos?: { inscricao: string; area: number }[];
   encontrado: boolean;
   inscricao?: string;
   endereco?: string;
@@ -217,7 +220,7 @@ export interface ResultadoEstudo {
   cenarios: Cenario[];
   recomendado: string;           // id do cenário
   criterioRecomendacao: 'lucro' | 'aproveitamento';
-  lote: { poligono: Ponto[]; frenteIndice: number; testada: number; profundidade: number };
+  lote: { poligono: Ponto[]; frenteIndice: number; frentes?: number[]; testada: number; profundidade: number };
   entorno?: { lotes: Ponto[][]; edificacoes: { poligono: Ponto[]; altura: number }[] };
 }
 
@@ -255,6 +258,13 @@ export interface OpcoesEstudo {
   cenarios?: string[];           // tipos de obra a incluir (ids); vazio/ausente = todos
 }
 
+export interface DocumentosLote {
+  inscricao: string;
+  consulta?: DadosConsultaViabilidade;
+  ambiental?: DadosConsultaAmbiental;
+  matricula?: DadosMatricula;
+}
+
 export interface EstudoViabilidade {
   id?: string;
   numero?: number;
@@ -268,6 +278,8 @@ export interface EstudoViabilidade {
   ambiental?: DadosConsultaAmbiental;
   matricula?: DadosMatricula;
   geoportal?: DadosGeoportal;
+  /** Remembramento: documentos de cada lote escolhido no mapa (consulta/ambiental/matrícula acima ficam com a soma). */
+  lotes?: DocumentosLote[];
   premissas: PremissasEstudo;
   opcoes?: OpcoesEstudo;
   resultado?: ResultadoEstudo;

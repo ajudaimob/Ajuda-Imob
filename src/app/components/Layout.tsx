@@ -1,6 +1,6 @@
 import { Outlet, Link, useNavigate } from "react-router";
 import { Button } from "./ui/button";
-import { Building2, Home, Plus, LogOut, User, FileText, Landmark } from "lucide-react";
+import { Building2, Home, Plus, LogOut, User, FileText, Landmark, Map as MapIcon } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,6 +49,12 @@ export function Layout() {
                   <Button variant="ghost" className="gap-2">
                     <Landmark className="w-4 h-4" />
                     Viabilidade
+                  </Button>
+                </Link>
+                <Link to="/dashboard/mapa-viabilidade">
+                  <Button variant="ghost" className="gap-2">
+                    <MapIcon className="w-4 h-4" />
+                    Mapa
                   </Button>
                 </Link>
                 <Link to="/dashboard/contratos">

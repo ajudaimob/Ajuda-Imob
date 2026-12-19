@@ -1,19 +1,22 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Badge } from '../components/ui/badge';
 import { Switch } from '../components/ui/switch';
-import { CheckCircle2, CircleDashed, FileText, Loader2, Sparkles, Upload, XCircle, AlertTriangle } from 'lucide-react';
+import { CheckCircle2, CircleDashed, FileText, Loader2, Sparkles, Upload, XCircle, AlertTriangle, Map as MapaIcone } from 'lucide-react';
 import { PREMISSAS_PADRAO } from '../viabilidade/legislacao';
-import { processarEstudo } from '../viabilidade/estudo';
+import { combinarLotes, processarEstudo } from '../viabilidade/estudo';
 import { consolidarPesquisa } from '../viabilidade/mercado';
 import { ANUNCIOS_EXEMPLO, EXEMPLO_INGLESES } from '../viabilidade/exemplo';
 import * as svc from '../viabilidade/servico';
 import { SeletorTipos } from '../viabilidade/SeletorTipos';
-import type { EstudoViabilidade } from '../viabilidade/tipos';
+import type { DocumentosLote, EstudoViabilidade } from '../viabilidade/tipos';
+
+type LoteEscolhido = { inscricao: string; endereco?: string; bairro?: string; area?: number };
+const UNICO = '__unico';
 
 type Estado = 'pendente' | 'rodando' | 'ok' | 'aviso' | 'erro';
 const ETAPAS = [
@@ -34,10 +37,23 @@ const DOCS: { tipo: svc.TipoDocumento; titulo: string; ajuda: string }[] = [
 
 export function NovaViabilidade() {
   const navigate = useNavigate();
+  const local = useLocation();
+  const [lotes, setLotes] = useState<LoteEscolhido[]>(() => {
+    const doEstado = (local.state as any)?.lotes as LoteEscolhido[] | undefined;
+    if (doEstado?.length) return doEstado;
+    try { return JSON.parse(sessionStorage.getItem('viabilidade-lotes') || '[]'); } catch { return []; }
+  });
   const [nome, setNome] = useState('');
   const [solicitante, setSolicitante] = useState('');
   const [inscricao, setInscricao] = useState('');
-  const [arquivos, setArquivos] = useState<Partial<Record<svc.TipoDocumento, File>>>({});
+  const [arquivos, setArquivos] = useState<Record<string, Partial<Record<svc.TipoDocumento, File>>>>({});
+  const chaves = lotes.length ? lotes.map((l) => l.inscricao) : [UNICO];
+  useEffect(() => {
+    if (!lotes.length) return;
+    if (!nome) setNome(lotes.length > 1 ? `Remembramento ${lotes[0].endereco || lotes[0].inscricao} (${lotes.length} lotes)` : `Terreno ${lotes[0].endereco || lotes[0].inscricao}${lotes[0].bairro ? ` – ${lotes[0].bairro}` : ''}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const tirarLotes = () => { sessionStorage.removeItem('viabilidade-lotes'); setLotes([]); setArquivos({}); };
   const [estados, setEstados] = useState<Record<string, { e: Estado; msg?: string }>>({});
   const [rodando, setRodando] = useState(false);
   const [incluirAnuncios, setIncluirAnuncios] = useState(true);
@@ -58,16 +74,19 @@ export function NovaViabilidade() {
     navigate('/dashboard/viabilidade/exemplo');
   };
 
-  const faltando = DOCS.filter((d) => !arquivos[d.tipo]);
-  const escolher = (tipo: svc.TipoDocumento, f?: File) => {
+  const totalDocs = chaves.length * DOCS.length;
+  const faltandoPorLote = chaves.map((k) => ({ k, docs: DOCS.filter((d) => !arquivos[k]?.[d.tipo]) }));
+  const faltandoN = faltandoPorLote.reduce((t, x) => t + x.docs.length, 0);
+  const descFaltando = faltandoPorLote.filter((x) => x.docs.length).map((x) => (x.k === UNICO ? '' : `lote ${x.k}: `) + x.docs.map((d) => d.titulo.toLowerCase()).join(', '));
+  const escolher = (chave: string, tipo: svc.TipoDocumento, f?: File) => {
     if (!f) return;
     if (f.type !== 'application/pdf' && !f.name.toLowerCase().endsWith('.pdf')) return alert('Envie o documento em PDF.');
-    setArquivos((a) => ({ ...a, [tipo]: f }));
+    setArquivos((a) => ({ ...a, [chave]: { ...a[chave], [tipo]: f } }));
   };
 
   const executar = async () => {
     if (!nome || !solicitante) return alert('Informe o nome do estudo e o solicitante.');
-    if (faltando.length) return alert(`O estudo só roda com os três documentos. Falta enviar: ${faltando.map((d) => d.titulo).join(', ')}.`);
+    if (faltandoN) return alert(`O estudo só roda com matrícula, consulta de viabilidade e consulta ambiental${chaves.length > 1 ? ' de cada lote' : ''}. Falta enviar: ${descFaltando.join(' · ')}.`);
     setRodando(true); setEstados({});
     const pasta = `${Date.now()}`;
     let estudo: EstudoViabilidade = {
@@ -79,22 +98,30 @@ export function NovaViabilidade() {
     };
     try {
       marcar('upload', 'rodando');
-      const enviados = await Promise.all(DOCS.map((d) => svc.enviarDocumento(arquivos[d.tipo]!, d.tipo, pasta).then((r) => ({ tipo: d.tipo, url: r.url }))));
+      const enviados = await Promise.all(chaves.map((k, i) => Promise.all(DOCS.map((d) =>
+        svc.enviarDocumento(arquivos[k]![d.tipo]!, d.tipo, chaves.length > 1 ? `${pasta}/lote-${i + 1}` : pasta).then((r) => ({ tipo: d.tipo, url: r.url }))))));
       marcar('upload', 'ok');
 
       marcar('extrair', 'rodando');
-      const ext = await svc.extrairDocumentos(enviados);
-      estudo = { ...estudo, consulta: ext.consulta, ambiental: ext.ambiental, matricula: ext.matricula };
-      if (ext.erros?.length) throw new Error(`O estudo não pode rodar: ${ext.erros.join(' ')}`);
-      marcar('extrair', 'ok');
+      const exts = await Promise.all(enviados.map((env) => svc.extrairDocumentos(env)));
+      const erros = exts.flatMap((x, i) => (x.erros || []).map((er) => (chaves.length > 1 ? `Lote ${chaves[i]}: ` : '') + er));
+      if (erros.length) throw new Error(`O estudo não pode rodar: ${erros.join(' ')}`);
+      const docsLotes: DocumentosLote[] = exts.map((x, i) => ({ inscricao: chaves[i] === UNICO ? (x.consulta?.inscricaoImobiliaria || inscricao) : chaves[i], consulta: x.consulta, ambiental: x.ambiental, matricula: x.matricula }));
+      estudo = { ...estudo, ...combinarLotes(docsLotes), lotes: docsLotes.length > 1 ? docsLotes : undefined };
+      marcar('extrair', 'ok', docsLotes.length > 1 ? `${docsLotes.length} lotes lidos (${docsLotes.length * 3} documentos)` : undefined);
 
       marcar('geoportal', 'rodando');
-      const insc = estudo.consulta?.inscricaoImobiliaria || inscricao;
+      const insc = lotes.length ? lotes.map((l) => l.inscricao) : (estudo.consulta?.inscricaoImobiliaria || inscricao);
       try {
-        const geo = await svc.consultarGeoportal(insc);
+        const geo = await svc.consultarGeoportal(Array.isArray(insc) && insc.length === 1 ? insc[0] : insc);
+        if (lotes.length > 1 && !geo.encontrado) throw new Error(geo.avisos?.join(' ') || 'Lotes não encontrados no Geoportal.');
         estudo.geoportal = geo;
         marcar('geoportal', geo.encontrado ? (geo.avisos?.length ? 'aviso' : 'ok') : 'aviso', geo.avisos?.join(' '));
-      } catch (e: any) { marcar('geoportal', 'aviso', `${e.message}. O estudo segue só com os documentos.`); }
+      } catch (e: any) {
+        // com vários lotes o polígono unido é indispensável; com um lote o estudo segue pelos documentos
+        if (lotes.length > 1) throw e;
+        marcar('geoportal', 'aviso', `${e.message}. O estudo segue só com os documentos.`);
+      }
 
       if (!incluirAnuncios) marcar('mercado', 'ok', 'Não incluída neste estudo');
       else try {
@@ -119,6 +146,7 @@ export function NovaViabilidade() {
       marcar('salvar', 'rodando');
       const salvo = await svc.salvarNovo(estudo);
       marcar('salvar', 'ok', salvo.codigo);
+      sessionStorage.removeItem('viabilidade-lotes');
       navigate(`/dashboard/viabilidade/${salvo.id}`);
     } catch (e: any) {
       marcar(etapaAtual.id || 'salvar', 'erro', e.message);
@@ -136,7 +164,10 @@ export function NovaViabilidade() {
           <h1 className="text-3xl font-bold text-gray-900">Novo estudo de viabilidade</h1>
           <p className="text-gray-500 mt-1">Florianópolis · envie os 3 documentos e o sistema faz o estudo completo, com volumetria, outorga e pesquisa de mercado.</p>
         </div>
+        <div className="flex flex-col items-end gap-2">
+          <Button variant="outline" className="gap-2" onClick={() => navigate('/dashboard/mapa-viabilidade')}><MapaIcone className="w-4 h-4" />Escolher no mapa</Button>
         {perfil && <Badge variant={perfil.tipoAcesso === 'profissional' ? 'default' : 'secondary'}>{perfil.tipoAcesso === 'profissional' ? 'Acesso profissional' : 'Acesso padrão'}</Badge>}
+        </div>
       </div>
 
       <Card>
@@ -144,20 +175,44 @@ export function NovaViabilidade() {
         <CardContent className="grid sm:grid-cols-2 gap-4">
           <div className="space-y-2"><Label>Nome do estudo</Label><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Terreno Rua Luiz Elias Daux – Ingleses" /></div>
           <div className="space-y-2"><Label>Solicitante</Label><Input value={solicitante} onChange={(e) => setSolicitante(e.target.value)} placeholder="Nome de quem pediu o estudo" /></div>
-          <div className="space-y-2 sm:col-span-2"><Label>Inscrição imobiliária (opcional)</Label><Input value={inscricao} onChange={(e) => setInscricao(e.target.value)} placeholder="Lida da consulta automaticamente; preencha se quiser conferir" /></div>
+          {!lotes.length && <div className="space-y-2 sm:col-span-2"><Label>Inscrição imobiliária (opcional)</Label><Input value={inscricao} onChange={(e) => setInscricao(e.target.value)} placeholder="Lida da consulta automaticamente; preencha se quiser conferir" /></div>}
         </CardContent>
       </Card>
 
+      {lotes.length > 0 && (
+        <Card>
+          <CardHeader className="flex-row items-start justify-between gap-3">
+            <div><CardTitle>{lotes.length === 1 ? 'Terreno escolhido no mapa' : `Remembramento: ${lotes.length} lotes vizinhos`}</CardTitle>
+              <CardDescription>{lotes.length > 1 ? 'Os lotes serão estudados como um terreno só (polígono unido no Geoportal, áreas somadas). A unificação das matrículas é necessária antes de aprovar o projeto.' : 'Localizado no cadastro da Prefeitura.'}</CardDescription></div>
+            <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => navigate('/dashboard/mapa-viabilidade')}>Alterar no mapa</Button><Button size="sm" variant="ghost" onClick={tirarLotes}>Não usar o mapa</Button></div>
+          </CardHeader>
+          <CardContent className="text-sm text-gray-600">Área total pelo cadastro: <b>{lotes.reduce((t, l) => t + (l.area || 0), 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} m²</b></CardContent>
+        </Card>
+      )}
+
       <Card>
-        <CardHeader><CardTitle>Documentos obrigatórios ({3 - faltando.length} de 3)</CardTitle><CardDescription>Sem a matrícula, a consulta de viabilidade e a consulta ambiental o estudo não roda. Os três devem ser PDFs do mesmo imóvel; o sistema confere se cada arquivo é o documento certo e se as inscrições batem.</CardDescription></CardHeader>
-        <CardContent className="grid sm:grid-cols-3 gap-4">
-          {DOCS.map((d) => (
-            <label key={d.tipo} className={`border-2 border-dashed rounded-xl p-4 cursor-pointer transition hover:border-purple-400 ${arquivos[d.tipo] ? 'border-green-400 bg-green-50' : 'border-gray-200'}`}>
-              <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => escolher(d.tipo, e.target.files?.[0])} />
-              <div className="flex items-center gap-2 font-medium">{arquivos[d.tipo] ? <FileText className="w-5 h-5 text-green-600" /> : <Upload className="w-5 h-5 text-gray-400" />}{d.titulo}<span className="ml-auto text-[10px] font-semibold uppercase tracking-wide text-red-600">{arquivos[d.tipo] ? '' : 'Obrigatório'}</span></div>
-              <p className="text-xs text-gray-500 mt-2">{arquivos[d.tipo]?.name || d.ajuda}</p>
-            </label>
-          ))}
+        <CardHeader><CardTitle>Documentos obrigatórios ({totalDocs - faltandoN} de {totalDocs})</CardTitle><CardDescription>Sem a matrícula, a consulta de viabilidade e a consulta ambiental{chaves.length > 1 ? ' de cada lote' : ''} o estudo não roda. Envie em PDF; o sistema confere se cada arquivo é o documento certo e se é do lote correto.</CardDescription></CardHeader>
+        <CardContent className="space-y-5">
+          {chaves.map((k, i) => {
+            const l = lotes.find((x) => x.inscricao === k);
+            return (
+              <div key={k}>
+                {l && <p className="text-sm font-medium mb-2 flex items-center gap-2">{chaves.length > 1 && <span className="w-5 h-5 rounded-full bg-purple-600 text-white text-[11px] flex items-center justify-center">{i + 1}</span>}{l.endereco || 'Lote'} <span className="text-gray-500 font-normal">· inscrição {l.inscricao}{l.area ? ` · ${l.area.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} m²` : ''}</span></p>}
+                <div className="grid sm:grid-cols-3 gap-4">
+                  {DOCS.map((d) => {
+                    const f = arquivos[k]?.[d.tipo];
+                    return (
+                      <label key={d.tipo} className={`border-2 border-dashed rounded-xl p-4 cursor-pointer transition hover:border-purple-400 ${f ? 'border-green-400 bg-green-50' : 'border-gray-200'}`}>
+                        <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => escolher(k, d.tipo, e.target.files?.[0])} />
+                        <div className="flex items-center gap-2 font-medium">{f ? <FileText className="w-5 h-5 text-green-600" /> : <Upload className="w-5 h-5 text-gray-400" />}{d.titulo}<span className="ml-auto text-[10px] font-semibold uppercase tracking-wide text-red-600">{f ? '' : 'Obrigatório'}</span></div>
+                        <p className="text-xs text-gray-500 mt-2">{f?.name || d.ajuda}</p>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </CardContent>
       </Card>
 
@@ -200,13 +255,13 @@ export function NovaViabilidade() {
       )}
 
       <div className="flex flex-wrap gap-3">
-        <Button size="lg" onClick={executar} disabled={rodando || faltando.length > 0 || !nome || !solicitante} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">
+        <Button size="lg" onClick={executar} disabled={rodando || faltandoN > 0 || !nome || !solicitante} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">
           {rodando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} Fazer estudo completo
         </Button>
         <Button size="lg" variant="outline" onClick={abrirExemplo} disabled={rodando}>Ver estudo de exemplo (Ingleses)</Button>
       </div>
-      {!rodando && (faltando.length > 0 || !nome || !solicitante) && (
-        <p className="text-sm text-red-600">Para liberar o estudo: {[!nome && 'nome do estudo', !solicitante && 'solicitante', ...faltando.map((d) => d.titulo.toLowerCase())].filter(Boolean).join(' · ')}.</p>
+      {!rodando && (faltandoN > 0 || !nome || !solicitante) && (
+        <p className="text-sm text-red-600">Para liberar o estudo: {[!nome && 'nome do estudo', !solicitante && 'solicitante', ...descFaltando].filter(Boolean).join(' · ')}.</p>
       )}
     </div>
   );

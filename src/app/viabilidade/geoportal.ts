@@ -97,27 +97,44 @@ const INCENTIVOS: { camada: string; chave: keyof IncentivosMapa }[] = [
   { camada: 'Geoportal:gvw_inctv_aeis', chave: 'aeis' }, { camada: 'Geoportal:gvw_instr_oodc', chave: 'oodc' },
 ];
 
-export async function consultarGeoportal(inscricaoBruta: string): Promise<DadosGeoportal> {
-  const dig = inscricaoBruta.replace(/\D/g, '');
-  if (dig.length < 11) return { encontrado: false, avisos: ['Inscrição imobiliária incompleta.'] };
-  const insc = `${dig.slice(0, 2)}.${dig.slice(2, 4)}.${dig.slice(4, 7)}.${dig.slice(7, 11)}`;
-  const lotes = await wfsPorFiltro('Geoportal:gvw_territoriais_visualizacao_geo', `inscricao_territorial LIKE '${insc}%'`);
-  if (!lotes.length) return { encontrado: false, inscricao: insc, avisos: [`Inscrição ${insc} não encontrada no cadastro territorial do Geoportal.`] };
-  const loteF = lotes[0] as GeoJSON.Feature<GeoJSON.MultiPolygon | GeoJSON.Polygon>;
+const formatarInscricao = (bruta: string) => { const dig = bruta.replace(/\D/g, ''); return dig.length < 11 ? null : `${dig.slice(0, 2)}.${dig.slice(2, 4)}.${dig.slice(4, 7)}.${dig.slice(7, 11)}`; };
+
+/**
+ * Consulta um lote, ou vários lotes vizinhos tratados como um terreno só (remembramento).
+ * Com mais de um lote, o polígono é a união; se os lotes não se tocarem o estudo não roda.
+ */
+export async function consultarGeoportal(inscricoesBrutas: string | string[]): Promise<DadosGeoportal> {
+  const lista = (Array.isArray(inscricoesBrutas) ? inscricoesBrutas : [inscricoesBrutas]).map(formatarInscricao);
+  if (!lista.length || lista.some((x) => !x)) return { encontrado: false, avisos: ['Inscrição imobiliária incompleta.'] };
+  const inscs = [...new Set(lista as string[])];
+  const insc = inscs[0];
+  const achados = await Promise.all(inscs.map((i) => wfsPorFiltro('Geoportal:gvw_territoriais_visualizacao_geo', `inscricao_territorial LIKE '${i}%'`)));
+  const faltam = inscs.filter((_, k) => !achados[k].length);
+  if (faltam.length) return { encontrado: false, inscricao: insc, avisos: [`Inscrição ${faltam.join(', ')} não encontrada no cadastro territorial do Geoportal.`] };
+  const lotes = achados.map((a) => a[0]);
+  let loteF = lotes[0] as GeoJSON.Feature<GeoJSON.MultiPolygon | GeoJSON.Polygon>;
+  if (lotes.length > 1) {
+    // pequena tolerância (5 cm) para vértices que não coincidem exatamente na divisa
+    const u = turf.union(turf.featureCollection(lotes.map((l) => turf.buffer(turf.feature(l.geometry as any), 0.00005, { units: 'kilometers' })!) as any));
+    const partes = u ? (u.geometry.type === 'MultiPolygon' ? u.geometry.coordinates.length : 1) : 0;
+    if (!u || partes > 1) return { encontrado: false, inscricao: insc, inscricoes: inscs, avisos: ['Os lotes escolhidos não são vizinhos (não fazem divisa entre si). Para estudar como um terreno só, escolha lotes que se encostam.'] };
+    loteF = { ...lotes[0], geometry: u.geometry } as any;
+  }
   const lote = turf.feature(loteF.geometry) as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>;
-  const areaLote = turf.area(lote);
+  const areaLote = lotes.length > 1 ? lotes.reduce((t, l) => t + turf.area(l as any), 0) : turf.area(lote);
   const bbox = turf.bbox(turf.buffer(lote, 0.03, { units: 'kilometers' })!);
   const centro = turf.centroid(lote).geometry.coordinates;
   const anel = (loteF.geometry.type === 'MultiPolygon' ? loteF.geometry.coordinates[0][0] : loteF.geometry.coordinates[0]).map(([lon, lat]) => ({ lon, lat }));
   if (anel.length > 1 && anel[0].lon === anel[anel.length - 1].lon && anel[0].lat === anel[anel.length - 1].lat) anel.pop();
   const avisos: string[] = [];
+  if (inscs.length > 1) avisos.push(`Terreno formado por ${inscs.length} lotes (${inscs.join(', ')}), estudado como remembramento: a unificação das matrículas é necessária antes da aprovação do projeto.`);
 
   const bboxEntorno = turf.bbox(turf.buffer(lote, 0.09, { units: 'kilometers' })!);
   const [zonasF, viasF, adiF, pgv, pgurb, bairro, lotesViz, edifViz, ...resto] = await Promise.all([
     wfsPorBBox('Geoportal:gvw_zonas', bbox),
     wfsPorBBox('Geoportal:gvw_vias', bbox),
     wfsPorBBox('Geoportal:adi', turf.bbox(turf.buffer(lote, 0.3, { units: 'kilometers' })!), 30),
-    wfsPorFiltro('Geoportal:lotes_pgv_2023', `inscricao = '${insc}'`).catch(() => []),
+    wfsPorFiltro('Geoportal:lotes_pgv_2023', `inscricao = '${insc}'`).catch(() => [] as Feat[]),
     infoPonto('Geoportal:pgurb_decret_25888_23_geoportal', centro[0], centro[1], 15),
     infoPonto('Geoportal:gvw_bairros', centro[0], centro[1], 2),
     wfsPorBBox('Geoportal:gvw_territoriais_visualizacao_geo', bboxEntorno, 400),
@@ -209,13 +226,14 @@ export async function consultarGeoportal(inscricaoBruta: string): Promise<DadosG
     return r.slice(0, -1);
   };
   const entorno = {
-    lotes: lotesViz.filter((f) => /Polygon/.test(f.geometry?.type) && !String(f.properties.inscricao_territorial || '').startsWith(insc)).map(anelDe),
+    lotes: lotesViz.filter((f) => /Polygon/.test(f.geometry?.type) && !inscs.some((i) => String(f.properties.inscricao_territorial || '').startsWith(i))).map(anelDe),
     edificacoes: edifViz.filter((f) => /Polygon/.test(f.geometry?.type)).map((f) => ({ anel: anelDe(f), pavimentos: n(f.properties.nu_pv_edif) || undefined })),
   };
 
   const b = bairro[0];
   return {
-    encontrado: true, inscricao: insc, endereco: `${lotes[0].properties.nome_logradouro || ''}, ${String(lotes[0].properties.numero_porta || 'S/N').trim()}`,
+    encontrado: true, inscricao: insc, inscricoes: inscs.length > 1 ? inscs : undefined,
+    lotesUnidos: inscs.length > 1 ? lotes.map((l, k) => ({ inscricao: inscs[k], area: Math.round(turf.area(l as any) * 100) / 100 })) : undefined, endereco: `${lotes[0].properties.nome_logradouro || ''}, ${String(lotes[0].properties.numero_porta || 'S/N').trim()}`,
     bairro: lotes[0].properties.bairro, plusCode: lotes[0].properties.plus_code, poligono: anel, centroide: { lon: centro[0], lat: centro[1] },
     areaPoligono: Math.round(areaLote * 100) / 100, frentePonto, zonas, via, incentivos, restricoes, areaRestritaTotal: Math.round(areaRestritaTotal * 100) / 100, entorno,
     pgUrbResidencial: pgurb[0]?.pgurb_res_05, pgUrbNaoResidencial: pgurb[0]?.pgurb_nao_res_05,

@@ -9,6 +9,7 @@ import { Contracts } from "./pages/Contracts";
 import { NewContract } from "./pages/NewContract";
 import { ContractView } from "./pages/ContractView";
 import { Viabilidades } from "./pages/Viabilidades";
+import { MapaViabilidade } from "./pages/MapaViabilidade";
 import { NovaViabilidade } from "./pages/NovaViabilidade";
 import { ViabilidadeEstudo } from "./pages/ViabilidadeEstudo";
 import { Layout } from "./components/Layout";
@@ -43,6 +44,7 @@ export const router = createBrowserRouter([
       { path: "contrato/:id", Component: ContractView },
       { path: "viabilidades", Component: Viabilidades },
       { path: "nova-viabilidade", Component: NovaViabilidade },
+      { path: "mapa-viabilidade", Component: MapaViabilidade },
       { path: "viabilidade/:id", Component: ViabilidadeEstudo },
     ],
   },

@@ -7,7 +7,7 @@ import {
   adequacaoUso, afastamentoLateral, calcularOutorga, familiaZona, LOCAIS_SUBSOLO_CONDICIONADO,
   pavimentosAdicionaisMaximos, permiteEmbasamento80, taxaOcupacaoPavimento, ZONAS_USO_MISTO,
 } from './legislacao';
-import { areaAbs, arestaMaisProxima, dimensoesLote, escalarParaArea, loteRetangular, projetarLocal, projetarPonto, recuarPoligono, simplificar } from './geometria';
+import { areaAbs, arestaMaisProxima, arestasFrente, dimensoesLote, escalarParaArea, loteRetangular, projetarLocal, projetarPonto, recuarPoligono, simplificar } from './geometria';
 import type {
   Adequacao, Cenario, EstudoViabilidade, IncentivosMapa, LonLat, ParametrosZona, PavimentoCenario, Ponto, PremissasEstudo, ResultadoEstudo,
 } from './tipos';
@@ -65,6 +65,7 @@ interface Contexto {
   zona: ParametrosZona;
   lote: Ponto[];
   frente: number;
+  frentes: number[];
   areaRef: number;
   areaUtil: number;
   recuoFrontal: number;
@@ -76,7 +77,7 @@ interface Contexto {
 interface Pavimento { uso: 'garagem' | 'comercial' | 'residencial' | 'galpao' | 'casa'; altura: number }
 
 function montarNiveis(ctx: Contexto, pavs: Pavimento[], opts: { npAntesIncentivo: number; multTO: number; embasamento80: boolean; limiteComputavel: number; extraTO?: number; maxPiso?: number }) {
-  const { zona, lote, frente, areaUtil, recuoFrontal, p } = ctx;
+  const { zona, lote, frentes, areaUtil, recuoFrontal, p } = ctx;
   const niveis: PavimentoCenario[] = [];
   let cota = 0;
   let computavel = 0;
@@ -88,7 +89,7 @@ function montarNiveis(ctx: Contexto, pavs: Pavimento[], opts: { npAntesIncentivo
     const embasa = opts.embasamento80 && k <= 2 && pv.uso !== 'residencial';
     const lat = embasa ? 0 : afastamentoLateral(topo);
     afastMax = Math.max(afastMax, lat);
-    const recuos = lote.map((_, i) => (i === frente ? recuoFrontal : lat));
+    const recuos = lote.map((_, i) => (frentes.includes(i) ? recuoFrontal : lat));
     let poly = recuarPoligono(lote, recuos);
     let to = embasa ? 0.8 : taxaOcupacaoPavimento(zona.taxaOcupacao, opts.npAntesIncentivo, k) * opts.multTO;
     to += (opts.extraTO || 0) + p.usarSustentabilidade + (p.usarArtePublica ? 0.02 : 0);
@@ -278,7 +279,8 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
     // sem indicação de frente: assume a aresta mais ao sul (heurística), o profissional pode corrigir
     frente = arestaMaisProxima(lote, { x: 0, y: -1e6 });
   }
-  const dims = dimensoesLote(lote, frente);
+  const frentes = arestasFrente(lote, frente);
+  const dims = dimensoesLote(lote, frente, frentes);
 
   const via = e.consulta?.via || e.geoportal?.via;
   let recuoFrontal = 4;
@@ -288,7 +290,7 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
   const subsoloCondicionado = !!e.consulta?.subsoloCondicionado || LOCAIS_SUBSOLO_CONDICIONADO.some((b) => bairro.includes(b));
 
   const ctx: Contexto = {
-    e, p, zona, lote, frente, areaRef, areaUtil, recuoFrontal,
+    e, p, zona, lote, frente, frentes, areaRef, areaUtil, recuoFrontal,
     pgUrbRes: e.consulta?.pgvResidencial ?? e.geoportal?.pgUrbResidencial ?? 0,
     pgUrbNaoRes: e.consulta?.pgvNaoResidencial ?? e.geoportal?.pgUrbNaoResidencial ?? 0,
     subsoloCondicionado,
@@ -440,6 +442,6 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
   return {
     areaReferencia: r2(areaRef), areaUtil: r2(areaUtil), divergenciasArea: divergencias, alertasDocumentos: alertas, zonaPrincipal: zona,
     incentivosAplicaveis, pavimentosMaximosIncentivados: pavMaxIncentivado, cenarios: cen, recomendado, criterioRecomendacao: comValores ? 'lucro' : 'aproveitamento',
-    lote: { poligono: lote, frenteIndice: frente, testada: r2(dims.testada), profundidade: r2(dims.profundidade) }, entorno,
+    lote: { poligono: lote, frenteIndice: frente, frentes, testada: r2(dims.testada), profundidade: r2(dims.profundidade) }, entorno,
   };
 }

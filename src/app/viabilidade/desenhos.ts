@@ -128,7 +128,7 @@ export function desenhoImplantacao(res: ResultadoEstudo, cen: Cenario, W = 1600,
   // lote
   caminho(lote); ctx.fillStyle = '#f3f8ee'; ctx.fill();
   // faixa de recuo hachurada
-  const edif = recuarPoligono(lote, lote.map((_, i) => (i === f ? cen.afastamentoFrontal : afastamentoLateral(3))));
+  const edif = recuarPoligono(lote, lote.map((_, i) => ((res.lote.frentes ?? [f]).includes(i) ? cen.afastamentoFrontal : afastamentoLateral(3))));
   if (edif.length) {
     ctx.save(); caminho(lote); ctx.clip();
     ctx.fillStyle = padraoHachura(ctx, '#9cc2e8', 12, 1); ctx.fill();
