@@ -324,8 +324,18 @@ export function Landing() {
               Descubra o que dá para construir <span className="text-amber-300">antes</span> de comprar o terreno
             </h2>
             <p className="text-lg text-purple-100/90">
-              Plano Diretor, incentivos, outorga, volumetria 3D e orçamento da obra em um só estudo. Comece com um teste grátis e pague só pelos estudos que fizer, com PIX.
+              Estudo completo de viabilidade para saber o <b className="text-white">real valor do terreno</b>: Plano Diretor, incentivos, outorga, volumetria 3D e orçamento da obra em um só estudo. Comece com um teste grátis e pague só pelos estudos que fizer, com PIX.
             </p>
+          </div>
+
+          <div className="mb-14 rounded-2xl border border-amber-300/30 bg-gradient-to-r from-amber-400/15 via-white/5 to-transparent backdrop-blur-md p-6 md:p-8 text-white">
+            <p className="text-amber-300 text-sm font-semibold uppercase tracking-wider mb-2">Para corretores de imóveis</p>
+            <h3 className="text-2xl md:text-3xl font-bold mb-5">Você, corretor: faça o estudo <span className="text-amber-300">antes</span> de anunciar o terreno</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 text-purple-100/90">
+              <div className="flex gap-3"><CheckCircle className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" /><p><b className="text-white">Preço certo:</b> saiba quanto dá para construir e quanto o terreno realmente vale.</p></div>
+              <div className="flex gap-3"><TrendingUp className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" /><p><b className="text-white">Argumento de venda:</b> mostre ao comprador a área construível, a volumetria 3D e o potencial de lucro.</p></div>
+              <div className="flex gap-3"><Shield className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" /><p><b className="text-white">Captação mais forte:</b> chegue no proprietário com um estudo em PDF e ganhe a confiança dele.</p></div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
