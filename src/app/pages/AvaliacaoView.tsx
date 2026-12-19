@@ -11,7 +11,8 @@ import { useAcesso } from '../acesso/acesso';
 import { calcularAvaliacao, selecionarAmostras } from '../avaliacao/calculo';
 import * as av from '../avaliacao/servico';
 import { numeroDocumento, pdfAvaliacaoBlob, SIGLA_MODELO } from '../avaliacao/pdfAvaliacao';
-import type { Amostra, Avaliacao } from '../avaliacao/tipos';
+import type { Amostra, Aparencia, Avaliacao } from '../avaliacao/tipos';
+import { APARENCIA_PADRAO, SeletorAparencia } from '../avaliacao/SeletorAparencia';
 
 const R$ = (n?: number) => (n ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const pct = (n?: number) => `${((n ?? 0) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
@@ -57,6 +58,7 @@ export function AvaliacaoView() {
     const x = { ...a, valorAvaliador: limpo ? Number(limpo) : undefined };
     setA(x); setMudou(true); if (teste) av.guardarTeste(x);
   };
+  const mudarAparencia = (ap: Aparencia) => { const x = { ...a, aparencia: ap }; setA(x); setMudou(true); if (teste) av.guardarTeste(x); };
   const mudarJust = (j: string) => { const x = { ...a, justificativaAvaliador: j }; setA(x); setMudou(true); if (teste) av.guardarTeste(x); };
 
   const alterar = (amostras: Amostra[]) => {
@@ -128,6 +130,11 @@ export function AvaliacaoView() {
             <Textarea rows={3} disabled={!podeEditar} value={a.justificativaAvaliador || ''} onChange={(e) => mudarJust(e.target.value)} placeholder="Ex.: unidade de canto com vista definitiva para o mar e reforma recente, acima da média dos comparáveis." />
           </div>
         </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Aparência do PDF</CardTitle><CardDescription>Modelo e cores do documento que você vai entregar.</CardDescription></CardHeader>
+        <CardContent><SeletorAparencia compacto valor={a.aparencia || a.marca?.aparencia || APARENCIA_PADRAO} onChange={podeEditar ? mudarAparencia : () => null} /></CardContent>
       </Card>
 
       {r.avisos.length > 0 && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">{r.avisos.map((x, i) => <p key={i}>{x}</p>)}</div>}

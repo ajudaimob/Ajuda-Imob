@@ -13,7 +13,8 @@ import { useAcesso } from '../acesso/acesso';
 import { minhaMarca, prepararImagem, salvarMinhaMarca, type MarcaUsuario } from '../viabilidade/marca';
 import { calcularAvaliacao } from '../avaliacao/calculo';
 import * as av from '../avaliacao/servico';
-import { CONSERVACAO, DIFERENCIAIS, FINALIDADES, PADRAO, PROFISSOES, TIPOS_IMOVEL, type Avaliacao, type CaracteristicasImovel, type TipoImovel } from '../avaliacao/tipos';
+import { APARENCIA_PADRAO, SeletorAparencia } from '../avaliacao/SeletorAparencia';
+import { CONSERVACAO, DIFERENCIAIS, FINALIDADES, PADRAO, PROFISSOES, TIPOS_IMOVEL, type Aparencia, type Avaliacao, type CaracteristicasImovel, type TipoImovel } from '../avaliacao/tipos';
 
 type LoteAvaliacao = { inscricao: string; endereco?: string; bairro?: string; area?: number; aneis?: [number, number][][]; ponto?: { lon: number; lat: number } | null };
 type Etapa = { id: string; nome: string; estado: 'pendente' | 'rodando' | 'ok' | 'erro'; detalhe?: string };
@@ -69,6 +70,8 @@ export function NovaAvaliacao() {
       else if (marca.registro && (marca.profissao || 'corretor') === 'corretor') { setTipoRegistro('CRECI'); setCnai(marca.registro.replace(/^\s*CRECI[\s/:-]*/i, '')); }
     }
   }, [marca]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [aparencia, setAparencia] = useState<Aparencia>(APARENCIA_PADRAO);
+  useEffect(() => { if (marca?.aparencia) setAparencia(marca.aparencia); }, [marca]);
   const profissao = avl.profissao || 'corretor';
   const prof = PROFISSOES.find((p) => p.id === profissao)!;
   const campoAvl = (k: keyof MarcaUsuario, v: string) => setAvl((x) => ({ ...x, [k]: v }));
@@ -155,7 +158,8 @@ export function NovaAvaliacao() {
       },
       localizacao: lote.ponto, aneisLote: lote.aneis, matricula, fotos, valorPretendido: numero(pretendido),
       dataVistoria, amostras: [], raioKm: 10, responsavel: { profissao, cnai: profissao === 'corretor' ? cnai.trim() || undefined : undefined, tipoRegistro, art: profissao !== 'corretor' ? art.trim() || undefined : undefined }, observacoes: observacoes.trim() || undefined,
-      marca: { ...avl, profissao, cnai: profissao === 'corretor' && tipoRegistro === 'CNAI' ? cnai.trim() || avl.cnai : avl.cnai },
+      aparencia,
+      marca: { ...avl, profissao, aparencia, cnai: profissao === 'corretor' && tipoRegistro === 'CNAI' ? cnai.trim() || avl.cnai : avl.cnai },
     };
     // os dados do avaliador ficam guardados para as próximas avaliações
     salvarMinhaMarca({ ...(marca || {}), ...a.marca }).then(() => setMarca(a.marca!)).catch(() => null);
@@ -366,6 +370,12 @@ export function NovaAvaliacao() {
           <div className="space-y-1.5"><Label>Observações para o parecer (opcional)</Label><Textarea rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} /></div>
           <p className="text-xs text-gray-500">Depois da pesquisa, você vê os anúncios e o valor indicado pela amostra e informa o <b>valor final da sua avaliação</b>, que é o que vai no documento.</p>
         </CardContent>
+      </Card>
+
+      {/* 7. aparência */}
+      <Card>
+        <CardHeader><CardTitle>7. Aparência do documento</CardTitle><CardDescription>Escolha o modelo e as cores do PDF. Fica guardado para as próximas avaliações, e dá para trocar depois na tela da avaliação.</CardDescription></CardHeader>
+        <CardContent><SeletorAparencia valor={aparencia} onChange={setAparencia} /></CardContent>
       </Card>
 
       {erro && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{erro}</div>}

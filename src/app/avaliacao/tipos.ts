@@ -86,6 +86,10 @@ export interface ResultadoAvaliacao {
 }
 
 export type ModeloDocumento = 'ptam' | 'laudo';
+/** Aparência do PDF: modelo visual e paleta de cores escolhidos pelo avaliador. */
+export type ModeloVisual = 'classico' | 'moderno' | 'executivo';
+export type Paleta = 'marinho' | 'verde' | 'grafite';
+export interface Aparencia { modelo: ModeloVisual; paleta: Paleta }
 export type Profissao = 'corretor' | 'engenheiro' | 'arquiteto';
 export const PROFISSOES: { id: Profissao; nome: string; registro: string; documento: string; modelo: ModeloDocumento }[] = [
   { id: 'corretor', nome: 'Corretor de imóveis', registro: 'CRECI', documento: 'PTAM', modelo: 'ptam' },
@@ -119,6 +123,7 @@ export interface Avaliacao {
   responsavel: { profissao?: Profissao; cnai?: string; tipoRegistro?: 'CNAI' | 'CRECI'; art?: string };
   marca?: MarcaUsuario;
   observacoes?: string;
+  aparencia?: Aparencia;
   modoTeste?: boolean;
 }
 

@@ -9,17 +9,34 @@ import { haversineKm } from '../viabilidade/geometria';
 import type { LonLat } from '../viabilidade/tipos';
 import { ARBITRIO, FATOR_OFERTA, calcularAvaliacao, selecionarAmostras } from './calculo';
 import { porExtenso } from './extenso';
-import { PROFISSOES, TIPOS_IMOVEL, valorFinal, type Avaliacao } from './tipos';
+import { PROFISSOES, TIPOS_IMOVEL, valorFinal, type Avaliacao, type ModeloVisual, type Paleta } from './tipos';
 
 type RGB = [number, number, number];
-const TINTA: RGB = [33, 36, 44];
-const TEXTO: RGB = [52, 55, 64];
-const NAVY: RGB = [23, 37, 64];
-const OURO: RGB = [160, 126, 66];
-const OURO_CLARO: RGB = [214, 194, 152];
-const CINZA: RGB = [116, 118, 126];
-const LINHA: RGB = [222, 217, 206];
-const CREME: RGB = [250, 247, 240];
+let TINTA: RGB = [33, 36, 44];
+let TEXTO: RGB = [52, 55, 64];
+let NAVY: RGB = [23, 37, 64];        // cor principal da paleta
+let OURO: RGB = [160, 126, 66];      // cor de destaque
+let OURO_CLARO: RGB = [214, 194, 152];
+let CINZA: RGB = [116, 118, 126];
+let LINHA: RGB = [222, 217, 206];
+let CREME: RGB = [250, 247, 240];    // fundo claro
+const hex = (c: RGB) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+
+export const MODELOS_VISUAIS: { id: ModeloVisual; nome: string; descricao: string }[] = [
+  { id: 'classico', nome: 'Clássico', descricao: 'Capa com moldura, tudo centralizado e letra serifada' },
+  { id: 'moderno', nome: 'Moderno', descricao: 'Foto grande na capa, faixas de cor e letra sem serifa' },
+  { id: 'executivo', nome: 'Executivo', descricao: 'Faixa lateral com a sua marca e títulos com barra' },
+];
+export const PALETAS: { id: Paleta; nome: string; principal: RGB; destaque: RGB; claro: RGB; destaqueClaro: RGB; linha: RGB }[] = [
+  { id: 'marinho', nome: 'Azul-marinho e dourado', principal: [23, 37, 64], destaque: [160, 126, 66], claro: [250, 247, 240], destaqueClaro: [214, 194, 152], linha: [222, 217, 206] },
+  { id: 'verde', nome: 'Verde-musgo e cobre', principal: [27, 64, 50], destaque: [170, 104, 60], claro: [246, 248, 243], destaqueClaro: [222, 184, 156], linha: [214, 222, 212] },
+  { id: 'grafite', nome: 'Grafite e bordô', principal: [40, 42, 48], destaque: [128, 32, 52], claro: [248, 246, 246], destaqueClaro: [214, 168, 176], linha: [224, 218, 220] },
+];
+function aplicarPaleta(id?: Paleta) {
+  const p = PALETAS.find((x) => x.id === id) || PALETAS[0];
+  NAVY = p.principal; OURO = p.destaque; CREME = p.claro; OURO_CLARO = p.destaqueClaro; LINHA = p.linha;
+  TINTA = [33, 36, 44]; TEXTO = [52, 55, 64]; CINZA = [116, 118, 126];
+}
 const M = 20, LARG = 210, ALT = 297, UTIL = LARG - 2 * M;
 const R$ = (n?: number) => (n ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const num = (n?: number, d = 0) => (n ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -37,6 +54,7 @@ export const numeroDocumento = (codigo?: string) => {
 };
 
 let SERIF = 'times';
+let SANS = 'helvetica';
 let unicode = false;
 const t = (s: unknown) => (unicode ? String(s ?? '').replace(/[\u{10000}-\u{10FFFF}]/gu, '') : String(s ?? '')
   .replace(/[–—]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/[^\x00-\xff]/g, ''));
@@ -48,12 +66,14 @@ async function carregarFontes(doc: jsPDF) {
       let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
       return btoa(s);
     };
-    const [reg, bold, ital] = await Promise.all(['Regular', 'Bold', 'Italic'].map((p) => b64(`/fonts/CrimsonText-${p}.ttf`)));
+    const [reg, bold, ital, sreg, sbold] = await Promise.all([...['Regular', 'Bold', 'Italic'].map((p) => b64(`/fonts/CrimsonText-${p}.ttf`)), b64('/fonts/LiberationSans-Regular.ttf'), b64('/fonts/LiberationSans-Bold.ttf')]);
     doc.addFileToVFS('CrimsonText-Regular.ttf', reg); doc.addFont('CrimsonText-Regular.ttf', 'crimson', 'normal');
     doc.addFileToVFS('CrimsonText-Bold.ttf', bold); doc.addFont('CrimsonText-Bold.ttf', 'crimson', 'bold');
     doc.addFileToVFS('CrimsonText-Italic.ttf', ital); doc.addFont('CrimsonText-Italic.ttf', 'crimson', 'italic');
-    SERIF = 'crimson'; unicode = true;
-  } catch { SERIF = 'times'; unicode = false; }
+    doc.addFileToVFS('LiberationSans-Regular.ttf', sreg); doc.addFont('LiberationSans-Regular.ttf', 'liberation', 'normal');
+    doc.addFileToVFS('LiberationSans-Bold.ttf', sbold); doc.addFont('LiberationSans-Bold.ttf', 'liberation', 'bold');
+    SERIF = 'crimson'; SANS = 'liberation'; unicode = true;
+  } catch { SERIF = 'times'; SANS = 'helvetica'; unicode = false; }
 }
 
 async function cobrir(url: string, w: number, h: number): Promise<string> {
@@ -81,9 +101,9 @@ async function mapaLocalizacao(a: Avaliacao, raio = 170): Promise<string | null>
   const px = (lon: number, lat: number): [number, number] => [lado / 2 + ((lon - a.localizacao.lon) * mx * lado) / (2 * raio), lado / 2 - ((lat - a.localizacao.lat) * my * lado) / (2 * raio)];
   for (const anel of a.aneisLote || []) {
     g.beginPath(); anel.forEach(([lo, la], i) => { const [x, y] = px(lo, la); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath();
-    g.fillStyle = 'rgba(214,194,152,0.22)'; g.fill(); g.lineWidth = lado / 280; g.strokeStyle = '#e6c98d'; g.stroke();
+    g.fillStyle = 'rgba(255,240,200,0.2)'; g.fill(); g.lineWidth = lado / 280; g.strokeStyle = '#f2d58f'; g.stroke();
   }
-  pino(g, lado / 2, lado / 2, lado / 36, '#172540');
+  pino(g, lado / 2, lado / 2, lado / 36, hex(NAVY));
   return c.toDataURL('image/jpeg', 0.88);
 }
 
@@ -102,13 +122,16 @@ async function mapaAmostras(a: Avaliacao, usadas: { n: number; pos: LonLat }[]):
     let [x, y] = px(u.pos);
     const k = `${Math.round(x / 8)},${Math.round(y / 8)}`, q = vistos.get(k) || 0; vistos.set(k, q + 1);
     if (q) { const ang = q * 2.4, rr = (lado / 60) * Math.sqrt(q); x += Math.cos(ang) * rr; y += Math.sin(ang) * rr; }
-    pino(g, x, y, lado / 50, '#a07e42', String(u.n));
+    pino(g, x, y, lado / 50, hex(OURO), String(u.n));
   }
-  pino(g, lado / 2, lado / 2, lado / 38, '#172540');
+  pino(g, lado / 2, lado / 2, lado / 38, hex(NAVY));
   return c.toDataURL('image/jpeg', 0.88);
 }
 
 export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolean }): Promise<jsPDF> {
+  const ap = a.aparencia || a.marca?.aparencia;
+  aplicarPaleta(ap?.paleta as Paleta | undefined);
+  const visual: ModeloVisual = (ap?.modelo as ModeloVisual) || 'classico';
   const r = a.resultado || calcularAvaliacao(a);
   const im = a.imovel;
   const vf = valorFinal(a);
@@ -131,19 +154,31 @@ export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolea
   let y = M, secao = 0;
   const secoes: { n: number; titulo: string; pagina: number }[] = [];
 
-  const fonte = (tam: number, peso: 'normal' | 'bold' | 'italic' = 'normal', cor: RGB = TEXTO) => { doc.setFont(SERIF, peso); doc.setFontSize(tam); doc.setTextColor(...cor); };
+  // família do texto corrido e dos títulos conforme o modelo visual
+  const CORPO = visual === 'moderno' ? SANS : SERIF;
+  const TIT = visual === 'classico' ? SERIF : visual === 'moderno' ? SANS : SERIF;
+  const escala = CORPO === SANS ? 0.9 : 1;   // a sem serifa é mais larga
+  const usar = (fam: string, tam: number, peso: 'normal' | 'bold' | 'italic', cor: RGB) => {
+    const p = fam === SANS && peso === 'italic' ? 'normal' : peso;
+    doc.setFont(fam, p); doc.setFontSize(fam === SANS ? tam * 0.9 : tam); doc.setTextColor(...cor);
+  };
+  const fonte = (tam: number, peso: 'normal' | 'bold' | 'italic' = 'normal', cor: RGB = TEXTO) => usar(CORPO, tam, peso, cor);
+  const fonteTit = (tam: number, peso: 'normal' | 'bold' | 'italic' = 'bold', cor: RGB = NAVY) => usar(TIT, tam, peso, cor);
+  void escala;
   const versal = (s: string, x: number, yy: number, tam: number, cor: RGB, opts: { align?: 'left' | 'center' | 'right'; espaco?: number; peso?: 'normal' | 'bold' } = {}) => {
-    fonte(tam, opts.peso || 'bold', cor);
+    fonteTit(tam, opts.peso || 'bold', cor);
     doc.text(t(s.toUpperCase()), x, yy, { align: opts.align || 'left', charSpace: opts.espaco ?? 0.6 } as any);
   };
   const filete = (yy: number, x0 = M, x1 = LARG - M, cor: RGB = LINHA, larg = 0.25) => { doc.setDrawColor(...cor); doc.setLineWidth(larg); doc.line(x0, yy, x1, yy); };
   const filetesDuplos = (yy: number, x0 = M, x1 = LARG - M) => { filete(yy, x0, x1, OURO, 0.5); filete(yy + 1.1, x0, x1, OURO, 0.15); };
 
   const cabecalho = () => {
+    if (visual === 'moderno') { doc.setFillColor(...NAVY); doc.rect(0, 0, LARG, 3, 'F'); doc.setFillColor(...OURO); doc.rect(0, 3, LARG * 0.28, 0.9, 'F'); }
+    if (visual === 'executivo') { doc.setFillColor(...NAVY); doc.rect(0, 0, 7, ALT, 'F'); doc.setFillColor(...OURO); doc.rect(7, 0, 0.8, ALT, 'F'); }
     if (marca?.logo) imagemNaCaixa(doc, marca.logo, M, 7, 34, 9);
     else if (marca?.empresa || assinante) versal(marca?.empresa || assinante, M, 12.5, 7.5, NAVY);
     fonte(8.5, 'italic', CINZA); doc.text(t(`${NOME_MODELO[a.modelo]} · nº ${nDoc}`), LARG - M, 12.5, { align: 'right' });
-    filete(17.5, M, LARG - M, OURO, 0.35);
+    filete(17.5, M, LARG - M, visual === 'classico' ? OURO : LINHA, visual === 'classico' ? 0.35 : 0.3);
     y = 29;
   };
   const novaPagina = () => { doc.addPage(); cabecalho(); };
@@ -152,10 +187,24 @@ export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolea
     if (novaPag) novaPagina(); else { espaco(32); if (y > 32) y += 4; }
     secao++;
     secoes.push({ n: secao, titulo: s, pagina: doc.getNumberOfPages() });
-    fonte(15, 'bold', OURO); doc.text(`${secao}.`, M, y);
-    versal(s, M + 9, y, 12.5, NAVY, { espaco: 0.5 });
-    y += 3; filete(y, M, LARG - M, LINHA, 0.3);
-    y += 7.5;
+    if (visual === 'moderno') {
+      doc.setFillColor(...NAVY); doc.rect(M, y - 6, 9, 9, 'F');
+      fonteTit(10.5, 'bold', [255, 255, 255]); doc.text(String(secao), M + 4.5, y, { align: 'center' });
+      versal(s, M + 13, y, 12, NAVY, { espaco: 0.15 });
+      y += 4; doc.setFillColor(...OURO); doc.rect(M + 13, y - 1.2, 18, 0.9, 'F');
+      y += 7;
+    } else if (visual === 'executivo') {
+      doc.setFillColor(...OURO); doc.rect(M, y - 6, 1.6, 8.5, 'F');
+      fonteTit(14, 'bold', NAVY); doc.text(`${secao}`, M + 5, y);
+      fonteTit(14, 'bold', NAVY); doc.text(t(s), M + 13, y);
+      y += 3.2; filete(y, M + 5, LARG - M, LINHA, 0.3);
+      y += 7.5;
+    } else {
+      fonte(15, 'bold', OURO); doc.text(`${secao}.`, M, y);
+      versal(s, M + 9, y, 12.5, NAVY, { espaco: 0.5 });
+      y += 3; filete(y, M, LARG - M, LINHA, 0.3);
+      y += 7.5;
+    }
   };
   const paragrafo = (s: string, tam = 10.6, cor: RGB = TEXTO, estilo: 'normal' | 'italic' = 'normal') => {
     fonte(tam, estilo, cor);
@@ -197,18 +246,19 @@ export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolea
     const xTxt = (k: number) => (al[k] === 'r' ? xCol(k) + L[k] - 1.2 : al[k] === 'c' ? xCol(k) + L[k] / 2 : xCol(k) + 1.2);
     const alg = (k: number) => (al[k] === 'r' ? 'right' : al[k] === 'c' ? 'center' : 'left') as 'right' | 'center' | 'left';
     const cabTab = () => {
-      fonte(6.6, 'bold', NAVY);
+      fonte(6.6, 'bold', visual === 'moderno' ? [255, 255, 255] : NAVY);
       const partes = cab.map((h, k) => doc.splitTextToSize(t(h.toUpperCase()), L[k] - 1.5) as string[]);
       const hc = Math.max(...partes.map((p) => p.length));
+      if (visual !== 'classico') { doc.setFillColor(...(visual === 'moderno' ? NAVY : CREME)); doc.rect(M, y - 4, UTIL, (hc - 1) * 2.8 + 6, 'F'); fonte(6.6, 'bold', visual === 'moderno' ? [255, 255, 255] : NAVY); }
       partes.forEach((p, k) => doc.text(p, xTxt(k), y, { align: alg(k) }));
-      y += (hc - 1) * 2.8 + 2; filete(y, M, LARG - M, OURO, 0.45); y += 4.4;
+      y += (hc - 1) * 2.8 + 2; filete(y, M, LARG - M, OURO, visual === 'moderno' ? 0.8 : 0.45); y += 4.4;
     };
     const estimada = linhas.length * (tam * 0.4 + 2.8) + 14;
     espaco(estimada <= 150 ? estimada : 16); cabTab();
     linhas.forEach((cel, i) => {
       const ultima = opts.total && i === linhas.length - 1;
       const apagada = opts.apagadas?.includes(i);
-      doc.setFont(SERIF, 'normal'); doc.setFontSize(tam);
+      fonte(tam);
       const partes = cel.map((s, k) => doc.splitTextToSize(t(s), L[k] - 2.2) as string[]);
       const h = Math.max(...partes.map((q) => q.length)) * tam * 0.4 + 2.6;
       if (y + h > ALT - 22) { novaPagina(); cabTab(); }
@@ -236,11 +286,13 @@ export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolea
   const caixaValor = (rotulo: string, valor: number, sub?: string) => {
     espaco(42);
     const h = 33;
-    doc.setFillColor(...CREME); doc.rect(M, y, UTIL, h, 'F');
-    filetesDuplos(y); filete(y + h - 1.1, M, LARG - M, OURO, 0.15); filete(y + h, M, LARG - M, OURO, 0.5);
-    versal(rotulo, LARG / 2, y + 8, 7.6, OURO, { align: 'center', espaco: 1 });
-    fonte(25, 'bold', NAVY); doc.text(t(R$(valor)), LARG / 2, y + 19, { align: 'center' });
-    fonte(10.5, 'italic', TEXTO); doc.text(doc.splitTextToSize(t(`(${porExtenso(valor)})`), UTIL - 20) as string[], LARG / 2, y + 25.5, { align: 'center' });
+    const escuro = visual === 'moderno';
+    if (escuro) { doc.setFillColor(...NAVY); doc.rect(M, y, UTIL, h, 'F'); doc.setFillColor(...OURO); doc.rect(M, y + h - 1.2, UTIL, 1.2, 'F'); }
+    else if (visual === 'executivo') { doc.setFillColor(...CREME); doc.rect(M, y, UTIL, h, 'F'); doc.setFillColor(...OURO); doc.rect(M, y, 2, h, 'F'); }
+    else { doc.setFillColor(...CREME); doc.rect(M, y, UTIL, h, 'F'); filetesDuplos(y); filete(y + h - 1.1, M, LARG - M, OURO, 0.15); filete(y + h, M, LARG - M, OURO, 0.5); }
+    versal(rotulo, LARG / 2, y + 8, 7.6, escuro ? OURO_CLARO : OURO, { align: 'center', espaco: 1 });
+    fonteTit(25, 'bold', escuro ? [255, 255, 255] : NAVY); doc.text(t(R$(valor)), LARG / 2, y + 19, { align: 'center' });
+    fonte(10.5, 'italic', escuro ? [225, 228, 236] : TEXTO); doc.text(doc.splitTextToSize(t(`(${porExtenso(valor)})`), UTIL - 20) as string[], LARG / 2, y + 25.5, { align: 'center' });
     y += h + 6;
     if (sub) { fonte(9.4, 'italic', CINZA); doc.text(t(sub), LARG / 2, y - 1.5, { align: 'center' }); y += 4; }
   };
@@ -254,43 +306,97 @@ export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolea
   };
 
   // ======================= CAPA =======================
-  doc.setDrawColor(...OURO); doc.setLineWidth(0.5); doc.rect(10, 10, LARG - 20, ALT - 20);
-  doc.setLineWidth(0.15); doc.rect(11.6, 11.6, LARG - 23.2, ALT - 23.2);
-  let yc = 24;
-  if (marca?.logo) { imagemNaCaixa(doc, marca.logo, LARG / 2, yc, 70, 24, 'centro'); yc += 30; }
-  else if (marca?.empresa || assinante) { versal(marca?.empresa || assinante, LARG / 2, yc + 10, 13, NAVY, { align: 'center', espaco: 1.2 }); yc += 18; }
-  filetesDuplos(yc, 50, LARG - 50); yc += 13;
-  const titCapa = a.modelo === 'ptam' ? ['Parecer Técnico de', 'Avaliação Mercadológica'] : ['Laudo de Avaliação', 'de Imóvel Urbano'];
-  versal(titCapa[0], LARG / 2, yc, 17, NAVY, { align: 'center', espaco: 1.1 }); yc += 8.5;
-  versal(titCapa[1], LARG / 2, yc, 17, NAVY, { align: 'center', espaco: 1.1 }); yc += 8;
-  fonte(11.5, 'italic', OURO); doc.text(t(`${sigla} nº ${nDoc}`), LARG / 2, yc, { align: 'center' }); yc += 8;
-  const fotoCapa = a.fotos[0]?.url || imgLocal;
-  const wF = 128, hF = 78;
-  if (fotoCapa) {
-    const img = await cobrir(fotoCapa, 1500, Math.round((1500 * hF) / wF));
-    doc.addImage(img, 'JPEG', (LARG - wF) / 2, yc, wF, hF, undefined, 'FAST');
-    doc.setDrawColor(...OURO_CLARO); doc.setLineWidth(0.35); doc.rect((LARG - wF) / 2 - 1.6, yc - 1.6, wF + 3.2, hF + 3.2);
-    yc += hF + 11;
-  } else yc += 6;
-  fonte(15, 'bold', TINTA);
-  const linhasImovel = (doc.splitTextToSize(t(`${nomeTipo} – ${[im.endereco, im.complemento].filter(Boolean).join(', ')}`), UTIL - 10) as string[]).slice(0, 2);
-  doc.text(linhasImovel, LARG / 2, yc, { align: 'center' }); yc += linhasImovel.length * 6.2;
-  fonte(11, 'italic', CINZA); doc.text(t(`${im.bairro ? `${im.bairro} · ` : ''}${im.cidade}/SC · ${num(im.area, 2)} m² de ${rotArea.toLowerCase()}`), LARG / 2, yc, { align: 'center' }); yc += 9;
-  const colCapa = [M + 8, LARG / 2 + 4];
-  const itemCapa = (k: string, v: string, x: number, yy: number) => { versal(k, x, yy, 6.6, CINZA, { espaco: 0.6 }); fonte(10.6, 'normal', TINTA); doc.text((doc.splitTextToSize(t(v), UTIL / 2 - 12) as string[]).slice(0, 2), x, yy + 5); };
-  itemCapa('Solicitante', a.solicitante.nome, colCapa[0], yc); itemCapa('Finalidade', a.finalidade, colCapa[1], yc); yc += 13;
-  itemCapa('Matrícula', a.matricula?.numero ? `nº ${a.matricula.numero}${a.matricula.cartorio ? ` – ${a.matricula.cartorio}` : ''}` : '-', colCapa[0], yc); itemCapa('Data de referência', dataBR(a.dataPesquisa || a.criadoEm), colCapa[1], yc); yc += 16;
-  const hv = 27, yv = Math.min(yc, ALT - 72);
-  doc.setFillColor(...CREME); doc.rect(M + 8, yv, UTIL - 16, hv, 'F');
-  filetesDuplos(yv, M + 8, LARG - M - 8); filete(yv + hv - 1.1, M + 8, LARG - M - 8, OURO, 0.15); filete(yv + hv, M + 8, LARG - M - 8, OURO, 0.5);
-  versal('Valor de mercado', LARG / 2, yv + 7.5, 7.4, OURO, { align: 'center', espaco: 1 });
-  fonte(22, 'bold', NAVY); doc.text(t(R$(vf)), LARG / 2, yv + 17, { align: 'center' });
-  fonte(9.6, 'italic', TEXTO); doc.text(doc.splitTextToSize(t(`(${porExtenso(vf)})`), UTIL - 30) as string[], LARG / 2, yv + 22.5, { align: 'center' });
-  const yAss = ALT - 34;
-  filete(yAss - 6, 70, LARG - 70, OURO, 0.3);
-  fonte(11.5, 'bold', TINTA); doc.text(t(assinante || rotuloAvaliador), LARG / 2, yAss, { align: 'center' });
-  fonte(9.4, 'normal', CINZA); doc.text(t([rotuloAvaliador, marca?.registro, marca?.empresa].filter(Boolean).join(' · ')), LARG / 2, yAss + 5, { align: 'center' });
-  fonte(9.4, 'italic', CINZA); doc.text(t(`${im.cidade}/SC, ${dataExtenso()}`), LARG / 2, yAss + 10.5, { align: 'center' });
+
+  const fotoCapaX = a.fotos[0]?.url || imgLocal;
+  const titCapaX = a.modelo === 'ptam' ? ['Parecer Técnico de', 'Avaliação Mercadológica'] : ['Laudo de Avaliação', 'de Imóvel Urbano'];
+  const enderecoCapa = `${nomeTipo} – ${[im.endereco, im.complemento].filter(Boolean).join(', ')}`;
+  const localCapa = `${im.bairro ? `${im.bairro} · ` : ''}${im.cidade}/SC · ${num(im.area, 2)} m² de ${rotArea.toLowerCase()}`;
+  const matCapa = a.matricula?.numero ? `nº ${a.matricula.numero}` : '-';
+  if (visual === 'moderno') {
+    const hFoto = 148;
+    if (fotoCapaX) doc.addImage(await cobrir(fotoCapaX, 1600, Math.round((1600 * hFoto) / LARG)), 'JPEG', 0, 0, LARG, hFoto, undefined, 'FAST');
+    else { doc.setFillColor(...CREME); doc.rect(0, 0, LARG, hFoto, 'F'); }
+    doc.setFillColor(...NAVY); doc.rect(0, hFoto, LARG, ALT - hFoto, 'F');
+    doc.setFillColor(...OURO); doc.rect(0, hFoto, LARG, 1.6, 'F');
+    if (marca?.logo) { doc.setFillColor(255, 255, 255); doc.roundedRect(M - 4, 12, 62, 24, 2, 2, 'F'); imagemNaCaixa(doc, marca.logo, M - 4 + 31, 15, 54, 18, 'centro'); }
+    else if (marca?.empresa || assinante) { doc.setFillColor(255, 255, 255); doc.roundedRect(M - 4, 12, 70, 14, 2, 2, 'F'); versal(marca?.empresa || assinante, M, 21, 9, NAVY, { espaco: 0.4 }); }
+    let ym = hFoto + 18;
+    versal(`${sigla} nº ${nDoc}`, M, ym, 8.5, OURO_CLARO, { espaco: 1 }); ym += 9;
+    fonteTit(24, 'bold', [255, 255, 255]); doc.text(t(titCapaX[0]), M, ym); ym += 10; doc.text(t(titCapaX[1]), M, ym); ym += 10;
+    fonte(12.5, 'bold', [255, 255, 255]); const le = (doc.splitTextToSize(t(enderecoCapa), UTIL) as string[]).slice(0, 2); doc.text(le, M, ym); ym += le.length * 5.6;
+    fonte(10.5, 'normal', [200, 206, 220]); doc.text(t(localCapa), M, ym); ym += 11;
+    const itemM = (k: string, v: string, x: number) => { versal(k, x, ym, 6.6, OURO_CLARO, { espaco: 0.5 }); fonte(10.2, 'normal', [255, 255, 255]); doc.text((doc.splitTextToSize(t(v), 40) as string[]).slice(0, 2), x, ym + 5); };
+    itemM('Solicitante', a.solicitante.nome, M); itemM('Finalidade', a.finalidade, M + 43); itemM('Matrícula', matCapa, M + 86); itemM('Referência', dataBR(a.dataPesquisa || a.criadoEm), M + 129); ym += 17;
+    doc.setDrawColor(...OURO); doc.setLineWidth(0.5); doc.rect(M, ym, UTIL, 24);
+    versal('Valor de mercado', M + 6, ym + 8, 7.2, OURO_CLARO, { espaco: 1 });
+    fonteTit(21, 'bold', [255, 255, 255]); doc.text(t(R$(vf)), M + 6, ym + 18);
+    fonte(9.4, 'italic', [210, 214, 226]); doc.text(doc.splitTextToSize(t(`(${porExtenso(vf)})`), 88) as string[], LARG - M - 6, ym + 11, { align: 'right' });
+    const yAm = ALT - 16;
+    fonte(10.5, 'bold', [255, 255, 255]); doc.text(t(assinante || rotuloAvaliador), M, yAm);
+    fonte(9, 'normal', [200, 206, 220]); doc.text(t([rotuloAvaliador, marca?.registro].filter(Boolean).join(' · ')), M, yAm + 4.6);
+    doc.text(t(`${im.cidade}/SC, ${dataExtenso()}`), LARG - M, yAm + 4.6, { align: 'right' });
+  } else if (visual === 'executivo') {
+    const SB = 64;
+    doc.setFillColor(...NAVY); doc.rect(0, 0, SB, ALT, 'F'); doc.setFillColor(...OURO); doc.rect(SB, 0, 1.2, ALT, 'F');
+    if (marca?.logo) { doc.setFillColor(255, 255, 255); doc.rect(8, 18, SB - 16, 30, 'F'); imagemNaCaixa(doc, marca.logo, SB / 2, 21, SB - 22, 24, 'centro'); }
+    else if (marca?.empresa || assinante) { fonteTit(12, 'bold', [255, 255, 255]); doc.text(doc.splitTextToSize(t(marca?.empresa || assinante), SB - 16) as string[], 8, 30); }
+    let ys2 = 70;
+    const itemE = (k: string, v: string) => { versal(k, 9, ys2, 6.6, OURO_CLARO, { espaco: 0.6 }); fonte(10.2, 'normal', [255, 255, 255]); const l = (doc.splitTextToSize(t(v), SB - 18) as string[]).slice(0, 3); doc.text(l, 9, ys2 + 5); ys2 += 9 + l.length * 4.4; };
+    itemE('Documento', `${sigla} nº ${nDoc}`); itemE('Data de referência', dataBR(a.dataPesquisa || a.criadoEm)); itemE('Solicitante', a.solicitante.nome); itemE('Finalidade', a.finalidade); itemE('Matrícula', a.matricula?.numero ? `nº ${a.matricula.numero}${a.matricula.cartorio ? ` – ${a.matricula.cartorio}` : ''}` : '-');
+    fonteTit(11, 'bold', [255, 255, 255]); doc.text(doc.splitTextToSize(t(assinante || rotuloAvaliador), SB - 18) as string[], 9, ALT - 40);
+    fonte(9, 'normal', [205, 210, 222]); doc.text(doc.splitTextToSize(t([rotuloAvaliador, marca?.registro, marca?.empresa].filter(Boolean).join(' · ')), SB - 18) as string[], 9, ALT - 33);
+    const X = SB + 12, W2 = LARG - X - 16;
+    let ye = 40;
+    fonteTit(24, 'bold', NAVY); doc.text(t(titCapaX[0]), X, ye); ye += 10.5; doc.text(t(titCapaX[1]), X, ye); ye += 6;
+    doc.setFillColor(...OURO); doc.rect(X, ye, 26, 1.4, 'F'); ye += 12;
+    if (fotoCapaX) { const hF2 = 84; doc.addImage(await cobrir(fotoCapaX, 1400, Math.round((1400 * hF2) / W2)), 'JPEG', X, ye, W2, hF2, undefined, 'FAST'); ye += hF2 + 11; }
+    fonteTit(14.5, 'bold', TINTA); const le2 = (doc.splitTextToSize(t(enderecoCapa), W2) as string[]).slice(0, 2); doc.text(le2, X, ye); ye += le2.length * 6;
+    fonte(11, 'italic', CINZA); doc.text(doc.splitTextToSize(t(localCapa), W2) as string[], X, ye); ye += 14;
+    doc.setFillColor(...CREME); doc.rect(X, ye, W2, 32, 'F'); doc.setFillColor(...OURO); doc.rect(X, ye, 2, 32, 'F');
+    versal('Valor de mercado', X + 8, ye + 9, 7.4, OURO, { espaco: 1 });
+    fonteTit(23, 'bold', NAVY); doc.text(t(R$(vf)), X + 8, ye + 20);
+    fonte(9.8, 'italic', TEXTO); doc.text(doc.splitTextToSize(t(`(${porExtenso(vf)})`), W2 - 14) as string[], X + 8, ye + 26.5);
+    fonte(9.6, 'italic', CINZA); doc.text(t(`${im.cidade}/SC, ${dataExtenso()}`), LARG - 16, ALT - 18, { align: 'right' });
+  } else {
+    doc.setDrawColor(...OURO); doc.setLineWidth(0.5); doc.rect(10, 10, LARG - 20, ALT - 20);
+    doc.setLineWidth(0.15); doc.rect(11.6, 11.6, LARG - 23.2, ALT - 23.2);
+    let yc = 24;
+    if (marca?.logo) { imagemNaCaixa(doc, marca.logo, LARG / 2, yc, 70, 24, 'centro'); yc += 30; }
+    else if (marca?.empresa || assinante) { versal(marca?.empresa || assinante, LARG / 2, yc + 10, 13, NAVY, { align: 'center', espaco: 1.2 }); yc += 18; }
+    filetesDuplos(yc, 50, LARG - 50); yc += 13;
+    const titCapa = a.modelo === 'ptam' ? ['Parecer Técnico de', 'Avaliação Mercadológica'] : ['Laudo de Avaliação', 'de Imóvel Urbano'];
+    versal(titCapa[0], LARG / 2, yc, 17, NAVY, { align: 'center', espaco: 1.1 }); yc += 8.5;
+    versal(titCapa[1], LARG / 2, yc, 17, NAVY, { align: 'center', espaco: 1.1 }); yc += 8;
+    fonte(11.5, 'italic', OURO); doc.text(t(`${sigla} nº ${nDoc}`), LARG / 2, yc, { align: 'center' }); yc += 8;
+    const fotoCapa = a.fotos[0]?.url || imgLocal;
+    const wF = 128, hF = 78;
+    if (fotoCapa) {
+      const img = await cobrir(fotoCapa, 1500, Math.round((1500 * hF) / wF));
+      doc.addImage(img, 'JPEG', (LARG - wF) / 2, yc, wF, hF, undefined, 'FAST');
+      doc.setDrawColor(...OURO_CLARO); doc.setLineWidth(0.35); doc.rect((LARG - wF) / 2 - 1.6, yc - 1.6, wF + 3.2, hF + 3.2);
+      yc += hF + 11;
+    } else yc += 6;
+    fonte(15, 'bold', TINTA);
+    const linhasImovel = (doc.splitTextToSize(t(`${nomeTipo} – ${[im.endereco, im.complemento].filter(Boolean).join(', ')}`), UTIL - 10) as string[]).slice(0, 2);
+    doc.text(linhasImovel, LARG / 2, yc, { align: 'center' }); yc += linhasImovel.length * 6.2;
+    fonte(11, 'italic', CINZA); doc.text(t(`${im.bairro ? `${im.bairro} · ` : ''}${im.cidade}/SC · ${num(im.area, 2)} m² de ${rotArea.toLowerCase()}`), LARG / 2, yc, { align: 'center' }); yc += 9;
+    const colCapa = [M + 8, LARG / 2 + 4];
+    const itemCapa = (k: string, v: string, x: number, yy: number) => { versal(k, x, yy, 6.6, CINZA, { espaco: 0.6 }); fonte(10.6, 'normal', TINTA); doc.text((doc.splitTextToSize(t(v), UTIL / 2 - 12) as string[]).slice(0, 2), x, yy + 5); };
+    itemCapa('Solicitante', a.solicitante.nome, colCapa[0], yc); itemCapa('Finalidade', a.finalidade, colCapa[1], yc); yc += 13;
+    itemCapa('Matrícula', a.matricula?.numero ? `nº ${a.matricula.numero}${a.matricula.cartorio ? ` – ${a.matricula.cartorio}` : ''}` : '-', colCapa[0], yc); itemCapa('Data de referência', dataBR(a.dataPesquisa || a.criadoEm), colCapa[1], yc); yc += 16;
+    const hv = 27, yv = Math.min(yc, ALT - 72);
+    doc.setFillColor(...CREME); doc.rect(M + 8, yv, UTIL - 16, hv, 'F');
+    filetesDuplos(yv, M + 8, LARG - M - 8); filete(yv + hv - 1.1, M + 8, LARG - M - 8, OURO, 0.15); filete(yv + hv, M + 8, LARG - M - 8, OURO, 0.5);
+    versal('Valor de mercado', LARG / 2, yv + 7.5, 7.4, OURO, { align: 'center', espaco: 1 });
+    fonte(22, 'bold', NAVY); doc.text(t(R$(vf)), LARG / 2, yv + 17, { align: 'center' });
+    fonte(9.6, 'italic', TEXTO); doc.text(doc.splitTextToSize(t(`(${porExtenso(vf)})`), UTIL - 30) as string[], LARG / 2, yv + 22.5, { align: 'center' });
+    const yAss = ALT - 34;
+    filete(yAss - 6, 70, LARG - 70, OURO, 0.3);
+    fonte(11.5, 'bold', TINTA); doc.text(t(assinante || rotuloAvaliador), LARG / 2, yAss, { align: 'center' });
+    fonte(9.4, 'normal', CINZA); doc.text(t([rotuloAvaliador, marca?.registro, marca?.empresa].filter(Boolean).join(' · ')), LARG / 2, yAss + 5, { align: 'center' });
+    fonte(9.4, 'italic', CINZA); doc.text(t(`${im.cidade}/SC, ${dataExtenso()}`), LARG / 2, yAss + 10.5, { align: 'center' });
+
+  }
 
   // ======================= QUADRO-RESUMO =======================
   novaPagina();
