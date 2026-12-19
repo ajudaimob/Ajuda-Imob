@@ -1,4 +1,9 @@
 {
-  "cleanUrls": true
+  "cleanUrls": true,
+  "functions": {
+    "api/viabilidade/geoportal.ts": { "maxDuration": 60 },
+    "api/viabilidade/extrair.ts": { "maxDuration": 120 },
+    "api/viabilidade/mercado.ts": { "maxDuration": 300 },
+    "api/viabilidade/parecer.ts": { "maxDuration": 120 }
+  }
 }
-
