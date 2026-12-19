@@ -535,6 +535,11 @@ create policy "criar estudos" on public.viabilidades for insert with check (auth
 alter table public.viabilidades add column if not exists resumo jsonb;
 drop policy if exists "admin ve todos os estudos" on public.viabilidades;
 create policy "admin ve todos os estudos" on public.viabilidades for select to authenticated using (public.eh_admin());
+-- Excluir estudo: só o master (os usuários não apagam, nem os próprios)
+drop policy if exists "apagar proprios estudos" on public.viabilidades;
+drop policy if exists "so master apaga estudos" on public.viabilidades;
+create policy "so master apaga estudos" on public.viabilidades for delete to authenticated using (public.eh_admin());
+grant delete on public.viabilidades to authenticated;
 
 create or replace function public.admin_painel() returns jsonb language plpgsql security definer set search_path = public as $$
 declare r jsonb;

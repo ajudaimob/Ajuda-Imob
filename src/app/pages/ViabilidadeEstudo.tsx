@@ -11,7 +11,7 @@ import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Switch } from '../components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { AlertTriangle, Box, Download, Loader2, MapPin, RefreshCw, Save, Sparkles } from 'lucide-react';
+import { AlertTriangle, Box, Download, Loader2, MapPin, RefreshCw, Save, Sparkles, Trash2 } from 'lucide-react';
 import { opcoesDe, processarEstudo } from '../viabilidade/estudo';
 import { VERSAO_REGRAS } from '../viabilidade/motor';
 import { desenhoCorte, desenhoImplantacao } from '../viabilidade/desenhos';
@@ -43,6 +43,8 @@ export function ViabilidadeEstudo() {
   const [erro, setErro] = useState('');
   const [sel, setSel] = useState<string>('');
   const [avisoRegras, setAvisoRegras] = useState(false);
+  const navegar = useNavigate();
+  const { acesso: acessoMaster } = useAcesso();
   const [gerando, setGerando] = useState(false);
   const [ocupado, setOcupado] = useState('');
   const [modoPro, setModoPro] = useState(false);
@@ -150,6 +152,12 @@ export function ViabilidadeEstudo() {
             <div className="inline-flex rounded-lg border bg-white p-0.5 text-sm">
               {(['simplificado', 'completo'] as const).map((n) => <button key={n} onClick={() => setNivelPDF(n)} className={`px-3 py-1.5 rounded-md ${nivelPDF === n ? 'bg-purple-600 text-white' : 'text-gray-600'}`}>{n === 'simplificado' ? 'Simplificado' : 'Completo'}</button>)}
             </div>
+          )}
+          {acessoMaster?.is_admin && id !== 'exemplo' && id !== 'teste' && (
+            <Button variant="outline" className="gap-2 text-red-600 border-red-200 hover:bg-red-50" onClick={async () => {
+              if (!window.confirm(`Excluir o estudo ${estudo.codigo} – ${estudo.nomeEstudo}? Esta ação não pode ser desfeita.`)) return;
+              try { await svc.excluir(id!); navegar('/dashboard/viabilidades'); } catch (e: any) { alert(e.message); }
+            }}><Trash2 className="w-4 h-4" />Excluir</Button>
           )}
           {!modoTeste && <Button onClick={baixarPDF} disabled={gerando} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">{gerando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}Baixar PDF</Button>}
         </div>

@@ -115,6 +115,13 @@ export async function atualizar(estudoComFlag: EstudoViabilidade) {
   return estudo;
 }
 
+/** Exclui um estudo (só o master consegue: regra no banco). */
+export async function excluir(id: string) {
+  const { data, error } = await supabase.from('viabilidades').delete().eq('id', id).select('id');
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error('Só o master pode excluir estudos.');
+}
+
 export async function listar(): Promise<LinhaViabilidade[]> {
   const { data, error } = await supabase.from('viabilidades').select('id, numero, codigo, nome_estudo, solicitante, perfil, inscricao, endereco, status, created_at, dados').order('numero', { ascending: false }).limit(100);
   if (error) throw new Error(error.message);

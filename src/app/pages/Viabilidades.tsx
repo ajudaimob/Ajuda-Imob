@@ -4,7 +4,7 @@ import { Card, CardContent } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
-import { Building2, Loader2, Plus, Search } from 'lucide-react';
+import { Building2, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import * as svc from '../viabilidade/servico';
 import { useAcesso } from '../acesso/acesso';
 
@@ -30,6 +30,11 @@ export function Viabilidades() {
     ...(acesso?.is_admin ? [{ id: 'todos' as Escopo, rotulo: 'Todos (master)' }] : []),
   ];
   const mostrarAutor = escopo !== 'meus';
+  const master = !!acesso?.is_admin;
+  const excluir = async (l: svc.LinhaVisivel) => {
+    if (!window.confirm(`Excluir o estudo ${l.codigo} – ${l.nome_estudo}? Esta ação não pode ser desfeita.`)) return;
+    try { await svc.excluir(l.id); setLinhas((x) => (x || []).filter((y) => y.id !== l.id)); } catch (e: any) { alert(e.message); }
+  };
   const lista = useMemo(() => (linhas || []).filter((l) => !busca || `${l.codigo} ${l.nome_estudo} ${l.endereco} ${l.autor_nome} ${l.autor_email} ${l.empresa_nome} ${l.equipe_nome} ${l.resumo?.bairro}`.toLowerCase().includes(busca.toLowerCase())), [linhas, busca]);
 
   return (
@@ -54,7 +59,7 @@ export function Viabilidades() {
             : (
               <table className="w-full text-sm">
                 <thead><tr className="text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50">
-                  <th className="px-4 py-3">Nº</th><th className="px-4">Estudo</th>{mostrarAutor && <th className="px-4">Quem fez</th>}<th className="px-4">Zona</th><th className="px-4">Cenário recomendado</th><th className="px-4 text-right">Outorga</th><th className="px-4 text-right">VGV</th><th className="px-4">Data</th>
+                  <th className="px-4 py-3">Nº</th><th className="px-4">Estudo</th>{mostrarAutor && <th className="px-4">Quem fez</th>}<th className="px-4">Zona</th><th className="px-4">Cenário recomendado</th><th className="px-4 text-right">Outorga</th><th className="px-4 text-right">VGV</th><th className="px-4">Data</th>{master && <th className="px-2" />}
                 </tr></thead>
                 <tbody>
                   {lista.map((l) => (
@@ -67,6 +72,7 @@ export function Viabilidades() {
                       <td className="px-4 text-right whitespace-nowrap">{R$(l.resumo?.outorga)}</td>
                       <td className="px-4 text-right whitespace-nowrap">{R$(l.resumo?.vgv)}</td>
                       <td className="px-4 text-gray-500 whitespace-nowrap">{new Date(l.created_at).toLocaleDateString('pt-BR')}</td>
+                      {master && <td className="px-2"><button onClick={() => excluir(l)} title="Excluir estudo" className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Trash2 className="w-4 h-4" /></button></td>}
                     </tr>
                   ))}
                 </tbody>
