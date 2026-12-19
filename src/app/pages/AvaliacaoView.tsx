@@ -10,7 +10,7 @@ import { Textarea } from '../components/ui/textarea';
 import { useAcesso } from '../acesso/acesso';
 import { calcularAvaliacao, selecionarAmostras } from '../avaliacao/calculo';
 import * as av from '../avaliacao/servico';
-import { pdfAvaliacaoBlob, SIGLA_MODELO } from '../avaliacao/pdfAvaliacao';
+import { numeroDocumento, pdfAvaliacaoBlob, SIGLA_MODELO } from '../avaliacao/pdfAvaliacao';
 import type { Amostra, Avaliacao } from '../avaliacao/tipos';
 
 const R$ = (n?: number) => (n ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
@@ -79,7 +79,7 @@ export function AvaliacaoView() {
       if (mudou && podeEditar && !teste) { await av.atualizarAvaliacao(a); setMudou(false); }
       const blob = await pdfAvaliacaoBlob(a);
       const url = URL.createObjectURL(blob);
-      const el = document.createElement('a'); el.href = url; el.download = `${a.codigo || 'AVA'} - ${SIGLA_MODELO[a.modelo]} ${av.tituloAvaliacao(a)}.pdf`.replace(/[\\/:*?"<>|]/g, ' '); el.click();
+      const el = document.createElement('a'); el.href = url; el.download = `${a.modelo === 'ptam' ? 'PTAM' : 'Laudo'} ${numeroDocumento(a.codigo).replace('/', '-')} - ${av.tituloAvaliacao(a)}.pdf`.replace(/[\\/:*?"<>|]/g, ' '); el.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (e: any) { setErro(`Falha ao gerar o PDF: ${e.message}`); } finally { setOcupado(''); }
   };
