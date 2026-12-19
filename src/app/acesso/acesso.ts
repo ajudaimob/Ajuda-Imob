@@ -20,6 +20,9 @@ export interface Acesso {
   equipe_id?: string | null;
   equipe_nome?: string | null;
   papel?: 'membro' | 'gestor_equipe' | 'gestor_empresa';
+  isento?: boolean;
+  teste_disponivel?: boolean;
+  teste_ref?: string | null;
   /** true quando o banco ainda não tem o script ACESSO_SUPABASE.sql (o sistema funciona como antes) */
   legado?: boolean;
 }

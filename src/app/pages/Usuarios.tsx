@@ -14,6 +14,7 @@ interface Linha {
   tipo_solicitado: string; profissao?: string; registro_profissional?: string; is_admin: boolean; aprovado_em?: string;
   motivo_recusa?: string; acesso_ate?: string; creditos_estudos: number; ultimo_login?: string;
   empresa_id?: string | null; empresa_nome?: string | null; equipe_id?: string | null; equipe_nome?: string | null; papel: string; codigo_empresa_cadastro?: string | null;
+  isento_cobranca?: boolean; isento_efetivo?: boolean; teste_usado?: boolean;
 }
 interface Empresa { id: string; nome: string; codigo_convite: string; ativa: boolean }
 interface Equipe { id: string; empresa_id: string; nome: string }
@@ -139,6 +140,9 @@ export function Usuarios() {
   const [busca, setBusca] = useState('');
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [pixAtivo, setPixAtivo] = useState<boolean | null>(null);
+  const [autoAprovar, setAutoAprovar] = useState<boolean | null>(null);
+  const [dominios, setDominios] = useState('');
+  const [dominiosSalvos, setDominiosSalvos] = useState('');
 
   const carregar = async () => {
     setCarregando(true); setErro('');
@@ -148,6 +152,11 @@ export function Usuarios() {
       supabase.from('equipes').select('id, empresa_id, nome').order('nome'),
       supabase.from('configuracoes').select('valor').eq('chave', 'cobranca_pix_ativa').maybeSingle(),
     ]);
+    const { data: cfgs } = await supabase.from('configuracoes').select('chave, valor').in('chave', ['aprovacao_automatica', 'dominios_isentos']);
+    const mapa = Object.fromEntries(((cfgs as { chave: string; valor: unknown }[]) || []).map((c) => [c.chave, c.valor]));
+    setAutoAprovar(mapa.aprovacao_automatica === undefined ? null : mapa.aprovacao_automatica === true || mapa.aprovacao_automatica === 'true');
+    const doms = Array.isArray(mapa.dominios_isentos) ? (mapa.dominios_isentos as string[]).join(', ') : '';
+    setDominios(doms); setDominiosSalvos(doms);
     if (error) setErro(error.message); else setLinhas(d as Linha[]);
     setEmpresas((emps as Empresa[]) || []); setEquipes((eqs as Equipe[]) || []);
     setPixAtivo(cfg ? cfg.valor === true || cfg.valor === 'true' : null);
@@ -165,8 +174,21 @@ export function Usuarios() {
     carregar();
   };
 
+  const salvarConfig = async (chave: string, valor: unknown) => {
+    const { error } = await supabase.from('configuracoes').upsert({ chave, valor, atualizado_em: new Date().toISOString() });
+    if (error) alert(error.message);
+    return !error;
+  };
+  const isentar = async (l: Linha, v: boolean) => { const { error } = await supabase.rpc('admin_definir_isencao', { alvo: l.id, isento: v }); if (error) alert(error.message); else carregar(); };
+  const darCreditos = async (l: Linha) => {
+    const q = window.prompt(`Quantos créditos de estudo dar para ${l.nome || l.email}? (use número negativo para tirar)`, '1');
+    if (!q || !Number(q)) return;
+    const { error } = await supabase.rpc('admin_ajustar_creditos', { alvo: l.id, quantidade: Math.trunc(Number(q)) });
+    if (error) alert(error.message); else carregar();
+  };
+
   const alternarPix = async (v: boolean) => {
-    if (v && !window.confirm('Ligar a cobrança via PIX? A partir daí, contas sem pagamento em dia não conseguem fazer novos estudos.')) return;
+    if (v && !window.confirm('Ligar a cobrança? Contas criadas a partir de agora pagam por estudo (com 1 estudo teste grátis). Quem já tem conta e os domínios isentos continuam sem pagar.')) return;
     const { error } = await supabase.from('configuracoes').update({ valor: v, atualizado_em: new Date().toISOString() }).eq('chave', 'cobranca_pix_ativa');
     if (error) return alert(error.message);
     setPixAtivo(v);
@@ -191,6 +213,19 @@ export function Usuarios() {
           <Button variant="outline" className="gap-2" onClick={carregar}><RefreshCw className="w-4 h-4" />Atualizar</Button>
         </div>
       </div>
+
+      {(autoAprovar !== null || dominiosSalvos) && (
+        <Card>
+          <CardContent className="p-4 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+            {autoAprovar !== null && <label className="flex items-center gap-2"><Switch checked={autoAprovar} onCheckedChange={async (v) => { if (await salvarConfig('aprovacao_automatica', v)) setAutoAprovar(v); }} />Aprovar cadastros comuns na hora <span className="text-xs text-gray-500">(profissional continua esperando você)</span></label>}
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[320px]">
+              <span className="whitespace-nowrap">Domínios que não pagam:</span>
+              <Input className="h-8 flex-1 min-w-[220px]" value={dominios} onChange={(e) => setDominios(e.target.value)} placeholder="scimoveis.com.br, construtorasc.com.br" />
+              {dominios !== dominiosSalvos && <Button size="sm" className="h-8" onClick={async () => { const lista = dominios.split(/[\s,;]+/).map((d) => d.trim().replace(/^@/, '').toLowerCase()).filter(Boolean); if (await salvarConfig('dominios_isentos', lista)) { setDominios(lista.join(', ')); setDominiosSalvos(lista.join(', ')); carregar(); } }}>Salvar</Button>}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="inline-flex rounded-lg border bg-white p-1">
         <button onClick={() => setAba('pessoas')} className={`px-4 py-1.5 rounded-md text-sm flex items-center gap-2 ${aba === 'pessoas' ? 'bg-gray-900 text-white' : 'text-gray-600'}`}><User className="w-4 h-4" />Pessoas{nPend ? <span className="bg-amber-400 text-gray-900 rounded-full text-xs px-1.5">{nPend}</span> : null}</button>
@@ -244,7 +279,17 @@ export function Usuarios() {
                         </>}
                       </div>
                     </div>
-                    <div className="border-t pt-3"><Vinculo l={l} empresas={empresas} equipes={equipes} onSalvo={carregar} /></div>
+                    <div className="border-t pt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+                      <Vinculo l={l} empresas={empresas} equipes={equipes} onSalvo={carregar} />
+                      {pixAtivo !== null && (
+                        <div className="flex flex-wrap items-center gap-3 text-sm ml-auto">
+                          <label className="flex items-center gap-2"><Switch checked={!!l.isento_cobranca} onCheckedChange={(v) => isentar(l, v)} />Não paga</label>
+                          {l.isento_efetivo && !l.isento_cobranca && <span className="text-xs text-green-700">isento ({l.is_admin ? 'master' : 'domínio ou conta antiga'})</span>}
+                          {!l.isento_efetivo && <span className="text-xs text-gray-600">{l.creditos_estudos} crédito(s){l.teste_usado ? ' · já usou o teste' : ' · teste disponível'}</span>}
+                          <Button size="sm" variant="ghost" className="h-7 text-purple-700" onClick={() => darCreditos(l)}>Dar créditos</Button>
+                        </div>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
               ))}

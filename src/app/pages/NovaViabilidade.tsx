@@ -9,6 +9,7 @@ import { Switch } from '../components/ui/switch';
 import { CheckCircle2, CircleDashed, FileText, Loader2, Sparkles, Upload, XCircle, AlertTriangle, Map as MapaIcone } from 'lucide-react';
 import { PREMISSAS_PADRAO } from '../viabilidade/legislacao';
 import { combinarLotes, processarEstudo } from '../viabilidade/estudo';
+import { useAcesso } from '../acesso/acesso';
 import { consolidarPesquisa } from '../viabilidade/mercado';
 import { ANUNCIOS_EXEMPLO, EXEMPLO_INGLESES } from '../viabilidade/exemplo';
 import * as svc from '../viabilidade/servico';
@@ -38,6 +39,9 @@ const DOCS: { tipo: svc.TipoDocumento; titulo: string; ajuda: string }[] = [
 export function NovaViabilidade() {
   const navigate = useNavigate();
   const local = useLocation();
+  const { acesso } = useAcesso();
+  const cobra = !!acesso?.cobranca_pix_ativa && !acesso.isento && !acesso.is_admin;
+  const semCredito = cobra && !acesso!.pagamento_em_dia && !acesso!.teste_disponivel;
   const [lotes, setLotes] = useState<LoteEscolhido[]>(() => {
     const doEstado = (local.state as any)?.lotes as LoteEscolhido[] | undefined;
     if (doEstado?.length) return doEstado;
@@ -108,6 +112,7 @@ export function NovaViabilidade() {
       if (erros.length) throw new Error(`O estudo não pode rodar: ${erros.join(' ')}`);
       const docsLotes: DocumentosLote[] = exts.map((x, i) => ({ inscricao: chaves[i] === UNICO ? (x.consulta?.inscricaoImobiliaria || inscricao) : chaves[i], consulta: x.consulta, ambiental: x.ambiental, matricula: x.matricula }));
       estudo = { ...estudo, ...combinarLotes(docsLotes), lotes: docsLotes.length > 1 ? docsLotes : undefined };
+      const ehTeste = exts.some((x) => x.teste);
       marcar('extrair', 'ok', docsLotes.length > 1 ? `${docsLotes.length} lotes lidos (${docsLotes.length * 3} documentos)` : undefined);
 
       marcar('geoportal', 'rodando');
@@ -143,8 +148,16 @@ export function NovaViabilidade() {
         marcar('parecer', p.origem === 'ia' ? 'ok' : 'aviso', p.aviso);
       } catch (e: any) { marcar('parecer', 'aviso', `Usado o parecer automático (${e.message}).`); }
 
+      if (ehTeste) {
+        // estudo teste grátis: mostra o resultado, mas só salva (e gera PDF) depois de pagar
+        svc.guardarEstudoTeste({ ...estudo, codigo: 'ESTUDO TESTE', modoTeste: true } as EstudoViabilidade);
+        marcar('salvar', 'ok', 'Estudo teste pronto para visualizar');
+        sessionStorage.removeItem('viabilidade-lotes');
+        navigate('/dashboard/viabilidade/teste');
+        return;
+      }
       marcar('salvar', 'rodando');
-      const salvo = await svc.salvarNovo(estudo);
+      const salvo = await svc.salvarNovo(estudo, pasta);
       marcar('salvar', 'ok', salvo.codigo);
       sessionStorage.removeItem('viabilidade-lotes');
       navigate(`/dashboard/viabilidade/${salvo.id}`);
@@ -169,6 +182,17 @@ export function NovaViabilidade() {
         {perfil && <Badge variant={perfil.tipoAcesso === 'profissional' ? 'default' : 'secondary'}>{perfil.tipoAcesso === 'profissional' ? 'Acesso profissional' : 'Acesso padrão'}</Badge>}
         </div>
       </div>
+
+      {cobra && (
+        <div className={`rounded-xl border p-4 flex flex-wrap items-center gap-3 text-sm ${semCredito ? 'border-red-200 bg-red-50' : acesso!.teste_disponivel && !acesso!.pagamento_em_dia ? 'border-green-200 bg-green-50' : 'border-purple-200 bg-purple-50'}`}>
+          <p className="flex-1 min-w-[260px]">
+            {semCredito ? <><b>Você não tem créditos de estudo.</b> Compre um estudo avulso (R$ 80) ou um pacote para continuar.</>
+              : acesso!.teste_disponivel && !acesso!.pagamento_em_dia ? <><b>Seu primeiro estudo é um teste grátis.</b> Você vê o resultado completo na tela; para salvar, baixar o PDF e pedir o orçamento, paga o estudo avulso ou um pacote.</>
+              : <>Você tem <b>{acesso!.creditos_estudos} crédito(s)</b>. Este estudo usa 1 crédito.</>}
+          </p>
+          <Button size="sm" variant={semCredito ? 'default' : 'outline'} onClick={() => navigate('/dashboard/meu-plano')}>{semCredito ? 'Comprar créditos' : 'Ver planos'}</Button>
+        </div>
+      )}
 
       <Card>
         <CardHeader><CardTitle>Dados do estudo</CardTitle><CardDescription>Aparecem na capa do PDF. Todo estudo recebe um número sequencial (VIA-ano-nº).</CardDescription></CardHeader>
@@ -255,7 +279,7 @@ export function NovaViabilidade() {
       )}
 
       <div className="flex flex-wrap gap-3">
-        <Button size="lg" onClick={executar} disabled={rodando || faltandoN > 0 || !nome || !solicitante} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">
+        <Button size="lg" onClick={executar} disabled={rodando || faltandoN > 0 || !nome || !solicitante || semCredito} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">
           {rodando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} Fazer estudo completo
         </Button>
         <Button size="lg" variant="outline" onClick={abrirExemplo} disabled={rodando}>Ver estudo de exemplo (Ingleses)</Button>

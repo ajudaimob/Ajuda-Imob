@@ -43,7 +43,7 @@ export async function enviarDocumento(arquivo: File, tipo: TipoDocumento, pasta:
 }
 
 export const extrairDocumentos = (arquivos: { tipo: TipoDocumento; url: string }[], ref?: string) =>
-  api<{ consulta?: DadosConsultaViabilidade; ambiental?: DadosConsultaAmbiental; matricula?: DadosMatricula; erros: string[] }>('extrair', { arquivos, ref });
+  api<{ consulta?: DadosConsultaViabilidade; ambiental?: DadosConsultaAmbiental; matricula?: DadosMatricula; erros: string[]; teste?: boolean }>('extrair', { arquivos, ref });
 
 export const consultarGeoportal = (inscricao: string | string[]) =>
   api<DadosGeoportal>('geoportal', Array.isArray(inscricao) ? { inscricoes: inscricao } : { inscricao });
@@ -83,15 +83,15 @@ export function resumoEstudo(e: EstudoViabilidade): ResumoEstudo {
 }
 
 /** Cria o registro e recebe o número sequencial do sistema (coluna identity no Postgres). */
-export async function salvarNovo(estudo: EstudoViabilidade): Promise<EstudoViabilidade> {
+export async function salvarNovo(estudo: EstudoViabilidade, consumoRef?: string): Promise<EstudoViabilidade> {
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) throw new Error('Faça login.');
   const { data, error } = await supabase.from('viabilidades').insert({
     user_id: u.user.id, nome_estudo: estudo.nomeEstudo, solicitante: estudo.solicitante, perfil: estudo.perfil,
     inscricao: estudo.consulta?.inscricaoImobiliaria || estudo.geoportal?.inscricao || null,
-    endereco: estudo.consulta?.endereco || estudo.geoportal?.endereco || null, status: 'concluido', dados: estudo, resumo: resumoEstudo(estudo),
+    endereco: estudo.consulta?.endereco || estudo.geoportal?.endereco || null, status: 'concluido', dados: estudo, resumo: resumoEstudo(estudo), ...(consumoRef ? { consumo_ref: consumoRef } : {}),
   }).select('id, numero, codigo').single();
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(/row-level security|policy/i.test(error.message) ? 'Para salvar este estudo é preciso ter crédito. Compre um estudo avulso ou um pacote em "Meu plano".' : error.message);
   const final = { ...estudo, id: data.id, numero: data.numero, codigo: data.codigo || codigoEstudo(data.numero) };
   await supabase.from('viabilidades').update({ dados: final }).eq('id', data.id);
   return final;
@@ -122,6 +122,21 @@ export async function listarResumo(limite = 50): Promise<LinhaResumo[]> {
     .eq('user_id', u.user?.id || '').order('numero', { ascending: false }).limit(limite);
   if (error) throw new Error(error.message);
   return (data || []) as LinhaResumo[];
+}
+
+// ---- estudo teste (antes de pagar): fica só neste navegador até ser liberado com um crédito
+const CHAVE_TESTE = 'viabilidade-teste';
+export function guardarEstudoTeste(e: EstudoViabilidade) { try { localStorage.setItem(CHAVE_TESTE, JSON.stringify(e)); } catch { /* sem armazenamento */ } }
+export function lerEstudoTeste(): EstudoViabilidade | null { try { return JSON.parse(localStorage.getItem(CHAVE_TESTE) || 'null'); } catch { return null; } }
+export function apagarEstudoTeste() { try { localStorage.removeItem(CHAVE_TESTE); } catch { /* nada */ } }
+/** Usa 1 crédito e salva o estudo teste de verdade (com número). */
+export async function liberarEstudoTeste(e: EstudoViabilidade): Promise<EstudoViabilidade> {
+  const { data: ref, error } = await supabase.rpc('usar_credito_estudo');
+  if (error) throw new Error(error.message);
+  const { modoTeste: _m, ...limpo } = e as EstudoViabilidade & { modoTeste?: boolean };
+  const salvo = await salvarNovo(limpo as EstudoViabilidade, String(ref));
+  apagarEstudoTeste();
+  return salvo;
 }
 
 export async function obter(id: string): Promise<(EstudoViabilidade & { somenteLeitura?: boolean }) | null> {

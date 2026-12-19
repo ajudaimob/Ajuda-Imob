@@ -64,8 +64,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (cors(req, res)) return;
   const u = await usuarioAutenticado(req);
   if (!u) return res.status(401).json({ error: 'Faça login (ou aguarde a aprovação do seu cadastro).' });
-  const semPagamento = await verificarPagamento(u, String(req.body?.ref || req.body?.arquivos?.[0]?.url?.split('?')[0]?.split('/').slice(-2, -1)[0] || 'sem-ref'));
-  if (semPagamento) return res.status(402).json({ error: semPagamento });
+  const pagamento = await verificarPagamento(u, String(req.body?.ref || req.body?.arquivos?.[0]?.url?.split('?')[0]?.split('/').slice(-2, -1)[0] || 'sem-ref'));
+  if (pagamento.erro) return res.status(402).json({ error: pagamento.erro });
   try {
     const arquivos: { tipo: 'consulta' | 'ambiental' | 'matricula'; url: string }[] = req.body?.arquivos || [];
     // Os três documentos são obrigatórios: sem eles o estudo não roda.
@@ -87,6 +87,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
     // Documento ilegível ou de outro tipo também bloqueia o estudo.
     if (saida.erros.length) return res.status(422).json({ error: `O estudo não pode rodar: ${saida.erros.join(' ')} Envie o documento correto e tente de novo.` });
+    if (pagamento.teste) saida.teste = true;   // estudo teste: o app mostra, mas não salva até pagar
     res.status(200).json(saida);
   } catch (e: any) {
     res.status(500).json({ error: e?.message || String(e) });

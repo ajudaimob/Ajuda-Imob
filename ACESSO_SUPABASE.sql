@@ -53,6 +53,9 @@ alter table public.profiles add column if not exists creditos_estudos int not nu
 alter table public.profiles add column if not exists empresa_id uuid references public.empresas on delete set null;
 alter table public.profiles add column if not exists equipe_id uuid references public.equipes on delete set null;
 alter table public.profiles add column if not exists papel text not null default 'membro';
+alter table public.profiles add column if not exists isento_cobranca boolean not null default false;  -- não paga (decidido pelo master)
+alter table public.profiles add column if not exists teste_usado boolean not null default false;      -- já fez o estudo teste grátis
+alter table public.profiles add column if not exists teste_ref text;                                    -- identificação do estudo teste
 
 do $$ begin
   alter table public.profiles add constraint profiles_status_acesso_chk check (status_acesso in ('pendente', 'aprovado', 'recusado', 'suspenso'));
@@ -84,6 +87,21 @@ begin
 end $$;
 
 insert into public.configuracoes (chave, valor) values ('cobranca_pix_ativa', 'false') on conflict (chave) do nothing;
+-- e-mails destes domínios não pagam (equipes próprias)
+insert into public.configuracoes (chave, valor) values ('dominios_isentos', '["scimoveis.com.br", "construtorasc.com.br"]') on conflict (chave) do nothing;
+-- cadastro comum liberado na hora (para fazer o estudo teste); acesso profissional continua esperando o master
+insert into public.configuracoes (chave, valor) values ('aprovacao_automatica', 'true') on conflict (chave) do nothing;
+
+-- quando a cobrança é ligada pela primeira vez, grava a data: quem se cadastrou antes continua sem pagar
+create or replace function public.marcar_inicio_cobranca() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.chave = 'cobranca_pix_ativa' and new.valor::text = 'true' then
+    insert into public.configuracoes (chave, valor) values ('cobranca_inicio', to_jsonb(now())) on conflict (chave) do nothing;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_inicio_cobranca on public.configuracoes;
+create trigger trg_inicio_cobranca after insert or update on public.configuracoes for each row execute function public.marcar_inicio_cobranca();
 
 -- 2) Ninguém muda o próprio status, tipo, admin ou cobrança pelo app: só admin (pelas funções abaixo) ou o servidor
 create or replace function public.bloquear_auto_promocao() returns trigger language plpgsql as $$
@@ -103,6 +121,9 @@ begin
   new.empresa_id := old.empresa_id;
   new.equipe_id := old.equipe_id;
   new.papel := old.papel;
+  new.isento_cobranca := old.isento_cobranca;
+  new.teste_usado := old.teste_usado;
+  new.teste_ref := old.teste_ref;
   return new;
 end $$;
 drop trigger if exists trg_bloquear_auto_promocao on public.profiles;
@@ -119,6 +140,15 @@ create policy "perfil_ler_proprio" on public.profiles for select to authenticate
 drop policy if exists "perfil_editar_proprio" on public.profiles;
 create policy "perfil_editar_proprio" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
 
+-- Quem não paga: master, isento marcado pelo master, e-mail de domínio isento e contas criadas antes de ligar a cobrança
+create or replace function public.eh_isento(uid uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select p.is_admin or p.isento_cobranca
+      or lower(split_part(u.email, '@', 2)) in (select lower(jsonb_array_elements_text(valor)) from public.configuracoes where chave = 'dominios_isentos')
+      or u.created_at < coalesce((select (valor #>> '{}')::timestamptz from public.configuracoes where chave = 'cobranca_inicio'), 'infinity'::timestamptz)
+    from auth.users u left join public.profiles p on p.id = u.id where u.id = uid), false);
+$$;
+
 -- 3) Situação de quem está logado (cria o perfil "pendente" no primeiro login, com os dados do cadastro)
 create or replace function public.meu_acesso() returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -127,6 +157,8 @@ declare
   md jsonb;
   corte timestamptz;
   pix boolean;
+  auto boolean;
+  isento boolean;
   emp uuid;
   emp_nome text;
   eq_nome text;
@@ -138,17 +170,19 @@ begin
   if p.id is null then
     select (valor->>'contas_antigas_ate')::timestamptz into corte from public.configuracoes where chave = 'migracao_acesso_v1';
     select id into emp from public.empresas where ativa and codigo_convite = upper(trim(coalesce(md->>'codigo_empresa', '')));
+    select coalesce((valor)::text::boolean, false) into auto from public.configuracoes where chave = 'aprovacao_automatica';
     perform set_config('app.admin_alterando', 'sim', true);
     insert into public.profiles (id, empresa_id, nome, email, telefone, tipo_solicitado, profissao, registro_profissional, status_acesso, aprovado_em)
     values (u.id, emp, md->>'nome', u.email, md->>'telefone',
             case when md->>'tipo_solicitado' = 'profissional' then 'profissional' else 'comum' end,
             md->>'profissao', md->>'registro_profissional',
-            case when corte is not null and u.created_at <= corte then 'aprovado' else 'pendente' end,
-            case when corte is not null and u.created_at <= corte then now() end)
+            case when (corte is not null and u.created_at <= corte) or coalesce(auto, false) then 'aprovado' else 'pendente' end,
+            case when (corte is not null and u.created_at <= corte) or coalesce(auto, false) then now() end)
     on conflict (id) do nothing;
     select * into p from public.profiles where id = u.id;
   end if;
   select coalesce((valor)::text::boolean, false) into pix from public.configuracoes where chave = 'cobranca_pix_ativa';
+  isento := public.eh_isento(u.id);
   select e.nome into emp_nome from public.empresas e where e.id = p.empresa_id;
   select q.nome into eq_nome from public.equipes q where q.id = p.equipe_id;
   return jsonb_build_object(
@@ -156,7 +190,8 @@ begin
     'logado', true, 'status', p.status_acesso, 'tipo_acesso', p.tipo_acesso, 'tipo_solicitado', p.tipo_solicitado,
     'is_admin', p.is_admin, 'nome', coalesce(p.nome, md->>'nome'), 'motivo_recusa', p.motivo_recusa,
     'cobranca_pix_ativa', coalesce(pix, false), 'plano_id', p.plano_id, 'acesso_ate', p.acesso_ate, 'creditos_estudos', p.creditos_estudos,
-    'pagamento_em_dia', (not coalesce(pix, false)) or p.is_admin or (p.acesso_ate is not null and p.acesso_ate > now()) or p.creditos_estudos > 0
+    'isento', isento, 'teste_disponivel', coalesce(pix, false) and not isento and not p.teste_usado, 'teste_ref', p.teste_ref,
+    'pagamento_em_dia', (not coalesce(pix, false)) or isento or (p.acesso_ate is not null and p.acesso_ate > now()) or p.creditos_estudos > 0
   );
 end $$;
 grant execute on function public.meu_acesso() to authenticated;
@@ -167,7 +202,8 @@ create or replace function public.admin_listar_usuarios() returns table (
   id uuid, email text, nome text, telefone text, criado_em timestamptz, status_acesso text, tipo_acesso text,
   tipo_solicitado text, profissao text, registro_profissional text, is_admin boolean, aprovado_em timestamptz,
   motivo_recusa text, acesso_ate timestamptz, creditos_estudos int, ultimo_login timestamptz,
-  empresa_id uuid, empresa_nome text, equipe_id uuid, equipe_nome text, papel text, codigo_empresa_cadastro text
+  empresa_id uuid, empresa_nome text, equipe_id uuid, equipe_nome text, papel text, codigo_empresa_cadastro text,
+  isento_cobranca boolean, isento_efetivo boolean, teste_usado boolean
 ) language plpgsql security definer set search_path = public as $$
 begin
   if not public.eh_admin() then raise exception 'Apenas administradores.'; end if;
@@ -177,7 +213,8 @@ begin
            coalesce(p.tipo_solicitado, case when u.raw_user_meta_data->>'tipo_solicitado' = 'profissional' then 'profissional' else 'comum' end),
            coalesce(p.profissao, u.raw_user_meta_data->>'profissao'), coalesce(p.registro_profissional, u.raw_user_meta_data->>'registro_profissional'),
            coalesce(p.is_admin, false), p.aprovado_em, p.motivo_recusa, p.acesso_ate, coalesce(p.creditos_estudos, 0), u.last_sign_in_at,
-           p.empresa_id, e.nome, p.equipe_id, q.nome, coalesce(p.papel, 'membro'), u.raw_user_meta_data->>'codigo_empresa'
+           p.empresa_id, e.nome, p.equipe_id, q.nome, coalesce(p.papel, 'membro'), u.raw_user_meta_data->>'codigo_empresa',
+           coalesce(p.isento_cobranca, false), public.eh_isento(u.id), coalesce(p.teste_usado, false)
     from auth.users u left join public.profiles p on p.id = u.id
     left join public.empresas e on e.id = p.empresa_id left join public.equipes q on q.id = p.equipe_id
     order by (coalesce(p.status_acesso, 'pendente') = 'pendente') desc, u.created_at desc;
@@ -209,6 +246,29 @@ begin
   where id = alvo;
 end $$;
 grant execute on function public.admin_definir_acesso(uuid, text, text, text, text) to authenticated;
+
+create or replace function public.admin_definir_isencao(alvo uuid, isento boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.eh_admin() then raise exception 'Apenas administradores.'; end if;
+  perform set_config('app.admin_alterando', 'sim', true);
+  insert into public.profiles (id) values (alvo) on conflict (id) do nothing;
+  update public.profiles set isento_cobranca = isento where id = alvo;
+end $$;
+grant execute on function public.admin_definir_isencao(uuid, boolean) to authenticated;
+
+-- cortesia: o master soma (ou tira) créditos de estudo de uma pessoa
+create or replace function public.admin_ajustar_creditos(alvo uuid, quantidade int) returns int
+language plpgsql security definer set search_path = public as $$
+declare r int;
+begin
+  if not public.eh_admin() then raise exception 'Apenas administradores.'; end if;
+  perform set_config('app.admin_alterando', 'sim', true);
+  insert into public.profiles (id) values (alvo) on conflict (id) do nothing;
+  update public.profiles set creditos_estudos = greatest(0, creditos_estudos + quantidade) where id = alvo returning creditos_estudos into r;
+  return r;
+end $$;
+grant execute on function public.admin_ajustar_creditos(uuid, int) to authenticated;
 
 -- 4b) Empresas, equipes e vínculos (só o administrador master)
 alter table public.empresas enable row level security;
@@ -350,10 +410,12 @@ create table if not exists public.planos (
   ordem int not null default 0
 );
 insert into public.planos (id, nome, descricao, publico, valor_centavos, dias_acesso, creditos_estudos, ordem) values
-  ('estudo-avulso', 'Estudo avulso', '1 estudo de viabilidade completo', 'todos', 9900, 0, 1, 1),
-  ('mensal-comum', 'Mensal', 'Estudos ilimitados por 30 dias', 'comum', 29900, 30, 0, 2),
-  ('mensal-profissional', 'Mensal profissional', 'Estudos ilimitados por 30 dias, com ajustes e parecer do profissional', 'profissional', 49900, 30, 0, 3)
-on conflict (id) do nothing;   -- valores de exemplo: ajuste antes de ligar a cobrança
+  ('estudo-avulso', 'Estudo avulso', '1 estudo de viabilidade completo, com PDF e orçamento', 'todos', 8000, 0, 1, 1),
+  ('pacote-5', 'Pacote 5 estudos', '5 estudos completos (R$ 50 por estudo)', 'todos', 25000, 0, 5, 2),
+  ('pacote-10', 'Pacote 10 estudos', '10 estudos completos (R$ 39,99 por estudo)', 'todos', 39990, 0, 10, 3)
+on conflict (id) do update set nome = excluded.nome, descricao = excluded.descricao, publico = excluded.publico,
+  valor_centavos = excluded.valor_centavos, dias_acesso = excluded.dias_acesso, creditos_estudos = excluded.creditos_estudos, ordem = excluded.ordem, ativo = true;
+update public.planos set ativo = false where id in ('mensal-comum', 'mensal-profissional');
 
 create table if not exists public.cobrancas (
   id uuid default gen_random_uuid() primary key,
@@ -434,8 +496,38 @@ grant execute on function public.consumir_credito_estudo(uuid, text) to service_
 -- Permissões das tabelas (o RLS acima decide quais linhas cada um vê)
 grant select, update on public.profiles to authenticated;
 grant select on public.planos, public.cobrancas, public.consumos_estudo to authenticated;
-grant select, update on public.configuracoes to authenticated;
+grant select, insert, update on public.configuracoes to authenticated;
 grant all on public.profiles, public.planos, public.cobrancas, public.configuracoes, public.consumos_estudo to service_role;
+
+-- O próprio usuário usa 1 crédito para liberar o estudo teste (ou outro estudo); devolve a referência para salvar
+create or replace function public.usar_credito_estudo() returns text language plpgsql security definer set search_path = public as $$
+declare ref text := 'liberar-' || gen_random_uuid()::text; p public.profiles%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Faça login.'; end if;
+  select * into p from public.profiles where id = auth.uid();
+  if public.eh_isento(auth.uid()) or (p.acesso_ate is not null and p.acesso_ate > now())
+     or not coalesce((select (valor)::text::boolean from public.configuracoes where chave = 'cobranca_pix_ativa'), false) then
+    return ref; -- não precisa de crédito
+  end if;
+  insert into public.consumos_estudo (user_id, ref) values (auth.uid(), ref);
+  perform set_config('app.admin_alterando', 'sim', true);
+  update public.profiles set creditos_estudos = creditos_estudos - 1 where id = auth.uid() and creditos_estudos > 0;
+  if not found then raise exception 'Sem créditos. Compre um estudo avulso ou um pacote.'; end if;
+  return ref;
+end $$;
+grant execute on function public.usar_credito_estudo() to authenticated;
+
+-- Com a cobrança ligada, só salva estudo quem é isento, tem assinatura ou usou um crédito para aquele estudo
+alter table public.viabilidades add column if not exists consumo_ref text;
+create unique index if not exists viabilidades_consumo_unico on public.viabilidades (user_id, consumo_ref) where consumo_ref is not null;
+create or replace function public.pode_salvar_estudo(referencia text) returns boolean language sql stable security definer set search_path = public as $$
+  select not coalesce((select (valor)::text::boolean from public.configuracoes where chave = 'cobranca_pix_ativa'), false)
+    or public.eh_isento(auth.uid())
+    or exists (select 1 from public.profiles where id = auth.uid() and acesso_ate > now())
+    or (referencia is not null and exists (select 1 from public.consumos_estudo where user_id = auth.uid() and ref = referencia));
+$$;
+drop policy if exists "criar estudos" on public.viabilidades;
+create policy "criar estudos" on public.viabilidades for insert with check (auth.uid() = user_id and public.pode_salvar_estudo(consumo_ref));
 
 -- 6) Painéis: resumo leve de cada estudo e visão geral do administrador
 alter table public.viabilidades add column if not exists resumo jsonb;

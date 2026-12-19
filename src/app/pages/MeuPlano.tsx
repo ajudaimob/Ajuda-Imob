@@ -1,10 +1,12 @@
 // Situação do acesso e pagamento via PIX (fica informativo enquanto a cobrança estiver desligada).
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import * as svc from '../viabilidade/servico';
 import { supabase } from '../../lib/supabase';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
-import { CheckCircle2, Copy, HardHat, Loader2, QrCode, User } from 'lucide-react';
+import { CheckCircle2, Copy, HardHat, Loader2, QrCode, Unlock, User } from 'lucide-react';
 import { formatarReais, recarregarAcesso, useAcesso } from '../acesso/acesso';
 
 interface Plano { id: string; nome: string; descricao?: string; publico: string; valor_centavos: number; dias_acesso: number; creditos_estudos: number }
@@ -18,6 +20,17 @@ export function MeuPlano() {
   const [erro, setErro] = useState('');
   const [copiado, setCopiado] = useState(false);
   const timer = useRef<number>();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const sugerido = params.get('plano');
+  const temTeste = !!svc.lerEstudoTeste();
+  const [liberando, setLiberando] = useState(false);
+  const liberarTeste = async () => {
+    const e = svc.lerEstudoTeste(); if (!e) return;
+    setLiberando(true);
+    try { const salvo = await svc.liberarEstudoTeste(e); recarregarAcesso(); navigate(`/dashboard/viabilidade/${salvo.id}`); }
+    catch (er: any) { setErro(er.message); } finally { setLiberando(false); }
+  };
 
   useEffect(() => {
     supabase.from('planos').select('*').eq('ativo', true).order('ordem').then(({ data }) => setPlanos((data as Plano[]) || []));
@@ -60,21 +73,32 @@ export function MeuPlano() {
             <p className="text-sm text-gray-500">
               {!acesso.cobranca_pix_ativa ? 'Período de validação: o acesso está liberado sem cobrança.'
                 : acesso.is_admin ? 'Administrador: acesso sem cobrança.'
+                : acesso.isento ? 'Sua conta não paga pelos estudos.'
                 : ate && ate > new Date() ? `Assinatura em dia até ${ate.toLocaleDateString('pt-BR')}.`
-                : acesso.creditos_estudos > 0 ? `${acesso.creditos_estudos} estudo(s) avulso(s) disponível(is).` : 'Sem pagamento em dia: escolha um plano abaixo para fazer novos estudos.'}
+                : acesso.creditos_estudos > 0 ? `Você tem ${acesso.creditos_estudos} crédito(s): cada estudo novo usa 1.` : acesso.teste_disponivel ? 'Você ainda tem o estudo teste grátis. Depois dele, compre créditos abaixo.' : 'Sem créditos: compre um estudo avulso ou um pacote para fazer novos estudos.'}
             </p>
           </div>
-          <Badge variant={acesso.pagamento_em_dia ? 'default' : 'destructive'}>{acesso.pagamento_em_dia ? 'Liberado' : 'Pagamento pendente'}</Badge>
+          <Badge variant={acesso.pagamento_em_dia ? 'default' : acesso.teste_disponivel ? 'secondary' : 'destructive'}>{acesso.pagamento_em_dia ? (acesso.creditos_estudos && !acesso.isento ? `${acesso.creditos_estudos} crédito(s)` : 'Liberado') : acesso.teste_disponivel ? 'Teste grátis disponível' : 'Sem créditos'}</Badge>
         </CardContent>
       </Card>
 
+      {temTeste && acesso.pagamento_em_dia && (
+        <Card className="border-2 border-green-300 bg-green-50">
+          <CardContent className="p-5 flex flex-wrap items-center gap-4">
+            <p className="flex-1 min-w-[240px] text-sm"><b>Crédito disponível.</b> Libere o seu estudo teste para salvar com número, baixar o PDF e pedir o orçamento da obra.</p>
+            <Button onClick={liberarTeste} disabled={liberando} className="gap-2">{liberando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Unlock className="w-4 h-4" />}Liberar o estudo teste</Button>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
-        <CardHeader><CardTitle>Planos</CardTitle><CardDescription>{acesso.cobranca_pix_ativa ? 'Pague com PIX: o acesso é liberado assim que o pagamento é confirmado.' : 'A cobrança via PIX será ativada em breve. Os valores abaixo são de referência.'}</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Planos</CardTitle><CardDescription>{acesso.cobranca_pix_ativa ? 'Pague com PIX: os créditos entram assim que o pagamento é confirmado. Cada estudo usa 1 crédito; quando acabar, é só comprar de novo.' : 'A cobrança via PIX será ativada em breve. Os valores abaixo são de referência.'}</CardDescription></CardHeader>
         <CardContent className="grid sm:grid-cols-3 gap-4">
           {meus.map((p) => (
-            <div key={p.id} className="rounded-xl border p-4 flex flex-col gap-2">
+            <div key={p.id} className={`rounded-xl border p-4 flex flex-col gap-2 ${sugerido === p.id ? 'border-purple-600 ring-2 ring-purple-200' : ''}`}>
               <p className="font-semibold">{p.nome}</p>
-              <p className="text-2xl font-bold">{formatarReais(p.valor_centavos)}<span className="text-sm font-normal text-gray-500">{p.dias_acesso ? ` / ${p.dias_acesso} dias` : ''}</span></p>
+              <p className="text-2xl font-bold">{formatarReais(p.valor_centavos)}<span className="text-sm font-normal text-gray-500">{p.dias_acesso ? ` / ${p.dias_acesso} dias` : p.creditos_estudos > 1 ? ` · ${formatarReais(Math.round(p.valor_centavos / p.creditos_estudos))} por estudo` : ''}</span></p>
+              {p.creditos_estudos > 0 && <p className="text-xs font-semibold text-purple-700">{p.creditos_estudos} crédito{p.creditos_estudos > 1 ? 's' : ''} de estudo</p>}
               <p className="text-sm text-gray-500 flex-1">{p.descricao}</p>
               <Button disabled={!acesso.cobranca_pix_ativa || !!gerando} onClick={() => pagar(p)} className="gap-2">{gerando === p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <QrCode className="w-4 h-4" />}Pagar com PIX</Button>
             </div>

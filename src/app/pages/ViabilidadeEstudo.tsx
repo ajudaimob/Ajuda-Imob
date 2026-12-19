@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
+import { useAcesso, recarregarAcesso } from '../acesso/acesso';
+import { Lock, Unlock } from 'lucide-react';
 import { Calculator } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -50,6 +52,7 @@ export function ViabilidadeEstudo() {
       try {
         let e: EstudoViabilidade | null;
         if (id === 'exemplo') { e = JSON.parse(sessionStorage.getItem('viabilidade-exemplo') || 'null'); setPodePro(true); }
+        else if (id === 'teste') { e = svc.lerEstudoTeste(); if (!e) throw new Error('Nenhum estudo teste neste navegador. Faça um novo estudo.'); }
         else { e = await svc.obter(id!); const p = await svc.perfilUsuario(); setPodePro(p?.tipoAcesso === 'profissional'); setModoPro(p?.tipoAcesso === 'profissional'); }
         if (!e) throw new Error('Estudo não encontrado.');
         setEstudo(e); setSel(e.resultado?.recomendado || '');
@@ -98,7 +101,8 @@ export function ViabilidadeEstudo() {
     try { const m = await svc.pesquisarMercado({ endereco: estudo.consulta?.endereco, bairro: estudo.geoportal?.bairro, centroide: c }); setEstudo(processarEstudo({ ...estudo, mercado: m }, false)); }
     catch (e: any) { alert(`Pesquisa não concluída: ${e.message}`); } finally { setOcupado(''); }
   };
-  const somenteLeitura = !!(estudo as any)?.somenteLeitura;
+  const modoTeste = id === 'teste';
+  const somenteLeitura = !!(estudo as any)?.somenteLeitura || modoTeste;
   const salvar = async () => { if (id === 'exemplo' || somenteLeitura) return; setOcupado('salvar'); try { await svc.atualizar(estudo); } finally { setOcupado(''); } };
   const novoParecer = async () => {
     setOcupado('parecer');
@@ -118,7 +122,7 @@ export function ViabilidadeEstudo() {
   const alertas = [...r.alertasDocumentos, ...r.divergenciasArea, ...(estudo.geoportal?.avisos || [])];
   return (
     <div className="space-y-6">
-      {somenteLeitura && <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-800">Estudo de outra pessoa da sua equipe ou empresa: você pode consultar e baixar o PDF, mas as alterações não são salvas.</div>}
+      {somenteLeitura && !modoTeste && <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-800">Estudo de outra pessoa da sua equipe ou empresa: você pode consultar e baixar o PDF, mas as alterações não são salvas.</div>}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-purple-700">{estudo.codigo}</p>
@@ -127,10 +131,11 @@ export function ViabilidadeEstudo() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {podePro && <label className="flex items-center gap-2 text-sm"><Switch checked={modoPro} onCheckedChange={setModoPro} />Modo profissional</label>}
-          <Link to={`/dashboard/viabilidade/${id}/orcamento`}><Button variant="outline" className="gap-2 border-amber-300 text-amber-800 hover:bg-amber-50"><Calculator className="w-4 h-4" />Orçamento da obra{estudo.orcamentos?.length ? ` (${estudo.orcamentos.length})` : ''}</Button></Link>
-          <Button onClick={baixarPDF} disabled={gerando} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">{gerando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}Baixar PDF</Button>
+          {!modoTeste && <Link to={`/dashboard/viabilidade/${id}/orcamento`}><Button variant="outline" className="gap-2 border-amber-300 text-amber-800 hover:bg-amber-50"><Calculator className="w-4 h-4" />Orçamento da obra{estudo.orcamentos?.length ? ` (${estudo.orcamentos.length})` : ''}</Button></Link>}
+          {!modoTeste && <Button onClick={baixarPDF} disabled={gerando} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">{gerando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}Baixar PDF</Button>}
         </div>
       </div>
+      {modoTeste && <BannerTeste estudo={estudo} />}
 
       {alertas.length > 0 && (
         <Card className="border-amber-300 bg-amber-50"><CardContent className="pt-6 space-y-2">
@@ -262,5 +267,41 @@ export function ViabilidadeEstudo() {
         </CardContent></Card></TabsContent>}
       </Tabs>
     </div>
+  );
+}
+
+/** Estudo teste: mostra o resultado e oferece o pagamento (avulso ou pacotes) para salvar e liberar o PDF. */
+function BannerTeste({ estudo }: { estudo: EstudoViabilidade }) {
+  const navigate = useNavigate();
+  const { acesso } = useAcesso();
+  const [liberando, setLiberando] = useState(false);
+  const temCredito = !!acesso?.pagamento_em_dia;
+  const liberar = async () => {
+    setLiberando(true);
+    try { const salvo = await svc.liberarEstudoTeste(estudo); recarregarAcesso(); navigate(`/dashboard/viabilidade/${salvo.id}`); }
+    catch (e: any) { alert(e.message); } finally { setLiberando(false); }
+  };
+  const PLANOS: [string, string, string][] = [['estudo-avulso', 'Estudo avulso', 'R$ 80'], ['pacote-5', 'Pacote 5 estudos', 'R$ 250'], ['pacote-10', 'Pacote 10 estudos', 'R$ 399,90']];
+  return (
+    <Card className="border-2 border-amber-300 bg-gradient-to-r from-amber-50 to-white">
+      <CardContent className="p-5 flex flex-wrap items-center gap-4">
+        <div className="w-11 h-11 rounded-full bg-amber-100 flex items-center justify-center">{temCredito ? <Unlock className="w-5 h-5 text-amber-700" /> : <Lock className="w-5 h-5 text-amber-700" />}</div>
+        <div className="flex-1 min-w-[260px]">
+          <p className="font-semibold text-gray-900">Este é o seu estudo teste</p>
+          <p className="text-sm text-gray-600">{temCredito ? 'Você já tem crédito: libere o estudo para salvar com número, baixar o PDF e pedir o orçamento da obra.' : 'Você pode ver tudo aqui. Para salvar com número, baixar o PDF e pedir o orçamento da obra, escolha uma opção e pague com PIX.'}</p>
+        </div>
+        {temCredito ? (
+          <Button onClick={liberar} disabled={liberando} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">{liberando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Unlock className="w-4 h-4" />}Liberar este estudo (usa 1 crédito)</Button>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {PLANOS.map(([pid, nome, preco], i) => (
+              <Button key={pid} variant={i === 0 ? 'default' : 'outline'} onClick={() => navigate(`/dashboard/meu-plano?plano=${pid}&voltar=teste`)} className="flex-col h-auto py-1.5 px-4">
+                <span className="text-sm font-semibold">{preco}</span><span className="text-[11px] opacity-80">{nome}</span>
+              </Button>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
