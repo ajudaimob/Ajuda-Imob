@@ -42,6 +42,9 @@ const TITULOS: Record<string, string> = {
   matricula: 'Certidão de matrícula do Registro de Imóveis',
 };
 
+const OBRIGATORIOS = ['matricula', 'consulta', 'ambiental'] as const;
+const NOMES: Record<string, string> = { matricula: 'matrícula do imóvel', consulta: 'consulta de viabilidade (PMF)', ambiental: 'consulta ambiental (Floram)' };
+
 async function extrairDocumento(tipo: string, url: string) {
   const msg = await claude().messages.create({
     model: MODELO,
@@ -62,7 +65,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!(await usuarioAutenticado(req))) return res.status(401).json({ error: 'Faça login.' });
   try {
     const arquivos: { tipo: 'consulta' | 'ambiental' | 'matricula'; url: string }[] = req.body?.arquivos || [];
-    if (!arquivos.length) return res.status(400).json({ error: 'Nenhum documento enviado.' });
+    // Os três documentos são obrigatórios: sem eles o estudo não roda.
+    const faltando = OBRIGATORIOS.filter((t) => !arquivos.some((a) => a.tipo === t && a.url));
+    if (faltando.length || arquivos.length !== OBRIGATORIOS.length) {
+      return res.status(400).json({ error: `Documentos obrigatórios faltando: ${faltando.map((t) => NOMES[t]).join(', ') || 'envie exatamente um arquivo de cada tipo'}. O estudo só roda com matrícula, consulta de viabilidade e consulta ambiental.` });
+    }
     const base = process.env.VITE_SUPABASE_URL || '';
     if (arquivos.some((a) => !base || !a.url.startsWith(`${base}/storage/v1/object/sign/`))) return res.status(400).json({ error: 'Os documentos devem vir do armazenamento do Ajuda Imob.' });
     const resultados = await Promise.allSettled(arquivos.map((a) => extrairDocumento(a.tipo, a.url)));
@@ -70,11 +77,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     resultados.forEach((r, i) => {
       const tipo = arquivos[i].tipo;
       if (r.status === 'fulfilled') {
-        if (r.value?.tipoConfirmado === false) saida.erros.push(`O arquivo enviado como "${tipo}" não parece ser ${TITULOS[tipo]}.`);
+        if (r.value?.tipoConfirmado === false) saida.erros.push(`O arquivo enviado como ${NOMES[tipo]} não parece ser ${TITULOS[tipo]}.`);
         delete r.value?.tipoConfirmado;
         saida[tipo] = r.value;
-      } else saida.erros.push(`Não foi possível ler "${tipo}": ${r.reason?.message || r.reason}`);
+      } else saida.erros.push(`Não foi possível ler a ${NOMES[tipo]}: ${r.reason?.message || r.reason}.`);
     });
+    // Documento ilegível ou de outro tipo também bloqueia o estudo.
+    if (saida.erros.length) return res.status(422).json({ error: `O estudo não pode rodar: ${saida.erros.join(' ')} Envie o documento correto e tente de novo.` });
     res.status(200).json(saida);
   } catch (e: any) {
     res.status(500).json({ error: e?.message || String(e) });

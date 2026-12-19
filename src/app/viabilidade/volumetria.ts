@@ -3,6 +3,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { centroide, recuarPoligono } from './geometria';
 import type { Cenario, PavimentoCenario, Ponto, ResultadoEstudo } from './tipos';
 
@@ -57,25 +61,6 @@ function texturaFachada(uso: string): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   cacheTex.set(uso, t);
-  return t;
-}
-
-function texturaCeu(): THREE.CanvasTexture {
-  const c = document.createElement('canvas'); c.width = 16; c.height = 512;
-  const g = c.getContext('2d')!;
-  const gr = g.createLinearGradient(0, 0, 0, 512);
-  gr.addColorStop(0, '#9cc3e6'); gr.addColorStop(0.55, '#dbe8f3'); gr.addColorStop(1, '#f4f1ea');
-  g.fillStyle = gr; g.fillRect(0, 0, 16, 512);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-function texturaGrama(): THREE.CanvasTexture {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#a9c98d'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2500; i++) { g.fillStyle = Math.random() > 0.5 ? 'rgba(90,130,60,0.18)' : 'rgba(210,230,170,0.18)'; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.15, 0.15); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
@@ -164,7 +149,7 @@ function malhaPilares(p: Ponto[], vao = 5.5): Ponto[] {
 }
 
 const MAT_CONCRETO = () => new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.85 });
-const MAT_PILAR = () => new THREE.MeshStandardMaterial({ color: 0xd9d6cf, roughness: 0.8 });
+const MAT_PILAR = () => new THREE.MeshStandardMaterial({ color: 0xb9b5ad, roughness: 0.8 });
 
 function pavimentoEstrutural(n: PavimentoCenario, comNucleo: boolean): THREE.Group {
   const grupo = new THREE.Group();
@@ -173,7 +158,7 @@ function pavimentoEstrutural(n: PavimentoCenario, comNucleo: boolean): THREE.Gro
   const laje = new THREE.Mesh(extrudar(n.poligono, esp, n.cotaBase), MAT_CONCRETO());
   laje.castShadow = true; laje.receiveShadow = true;
   grupo.add(laje);
-  grupo.add(new THREE.LineSegments(new THREE.EdgesGeometry(laje.geometry, 20), new THREE.LineBasicMaterial({ color: 0x8c8a85 })));
+  grupo.add(new THREE.LineSegments(new THREE.EdgesGeometry(laje.geometry, 20), new THREE.LineBasicMaterial({ color: 0x55534f })));
   // pilares
   const hP = n.altura - esp;
   const geoP = new THREE.BoxGeometry(0.4, hP, 0.4);
@@ -185,13 +170,13 @@ function pavimentoEstrutural(n: PavimentoCenario, comNucleo: boolean): THREE.Gro
   }
   // envelope translúcido com a cor do uso
   const env = extrudar(n.poligono, hP, n.cotaBase + esp);
-  const vidro = new THREE.Mesh(env, new THREE.MeshStandardMaterial({ color: CORES_USO[n.uso] ?? 0x9ca3af, transparent: true, opacity: n.uso === 'garagem' ? 0.06 : 0.16, roughness: 0.2, depthWrite: false, side: THREE.DoubleSide }));
+  const vidro = new THREE.Mesh(env, new THREE.MeshStandardMaterial({ color: CORES_USO[n.uso] ?? 0x9ca3af, transparent: true, opacity: n.uso === 'garagem' ? 0.10 : 0.32, roughness: 0.2, depthWrite: false, side: THREE.DoubleSide }));
   grupo.add(vidro);
   grupo.add(new THREE.LineSegments(new THREE.EdgesGeometry(env, 20), new THREE.LineBasicMaterial({ color: CORES_USO[n.uso] ?? 0x9ca3af, transparent: true, opacity: 0.85 })));
   // núcleo de circulação vertical (escada + elevador)
   if (comNucleo) {
     const c = centroide(n.poligono);
-    const nucleo = new THREE.Mesh(new THREE.BoxGeometry(4.2, hP, 6.2), new THREE.MeshStandardMaterial({ color: 0xc9c5bd, roughness: 0.9 }));
+    const nucleo = new THREE.Mesh(new THREE.BoxGeometry(4.2, hP, 6.2), new THREE.MeshStandardMaterial({ color: 0x9d998f, roughness: 0.9 }));
     nucleo.position.set(c.x, n.cotaBase + esp + hP / 2, -c.y);
     nucleo.castShadow = true;
     grupo.add(nucleo);
@@ -232,40 +217,25 @@ function telhado(p: Ponto[], cota: number): THREE.Mesh {
   return m;
 }
 
-function arvore(x: number, z: number, h: number, semente: number) {
-  const g = new THREE.Group();
-  const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, h * 0.45, 8), new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 1 }));
-  tronco.position.set(x, h * 0.22, z); tronco.castShadow = true;
-  g.add(tronco);
-  const verdes = [0x4f8a3c, 0x5c9a46, 0x437a34];
-  for (let i = 0; i < 3; i++) {
-    const r = h * (0.26 - i * 0.03);
-    const copa = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), new THREE.MeshStandardMaterial({ color: verdes[(i + semente) % 3], roughness: 0.95, flatShading: true }));
-    copa.position.set(x + Math.sin(semente + i * 2.1) * r * 0.35, h * (0.58 + i * 0.12), z + Math.cos(semente + i * 1.7) * r * 0.35);
-    copa.castShadow = true;
-    g.add(copa);
-  }
-  return g;
-}
-
-function carro(x: number, z: number, ang: number, cor: number) {
-  const g = new THREE.Group();
-  const corpo = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.75, 1.8), new THREE.MeshStandardMaterial({ color: cor, roughness: 0.35, metalness: 0.4 }));
-  corpo.position.y = 0.55; corpo.castShadow = true;
-  const cabine = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 1.6), new THREE.MeshStandardMaterial({ color: 0x223040, roughness: 0.2, metalness: 0.6 }));
-  cabine.position.set(-0.2, 1.2, 0); cabine.castShadow = true;
-  g.add(corpo, cabine);
-  g.position.set(x, 0, z); g.rotation.y = ang;
-  return g;
-}
-
-// ---------------------------------------------------------------- cena
 export type EstiloVolumetria = 'estrutural' | 'fachada';
 
-export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltura?: boolean; estilo?: EstiloVolumetria } = {}) {
+/** Árvore abstrata de maquete (copa branca), padrão de diagramas de arquitetura. */
+function arvoreMaquete(x: number, z: number, h: number) {
+  const g = new THREE.Group();
+  const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, h * 0.5, 6), new THREE.MeshStandardMaterial({ color: 0xbfbcb5, roughness: 1 }));
+  tronco.position.set(x, h * 0.25, z); tronco.castShadow = true;
+  const copa = new THREE.Mesh(new THREE.SphereGeometry(h * 0.3, 20, 14), new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.9 }));
+  copa.position.set(x, h * 0.66, z); copa.castShadow = true; copa.receiveShadow = true;
+  g.add(tronco, copa);
+  return g;
+}
+
+function ccw(p: Ponto[]) { let ar = 0; p.forEach((q, i) => { const r = p[(i + 1) % p.length]; ar += q.x * r.y - r.x * q.y; }); return ar < 0 ? p.slice().reverse() : p; }
+
+export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltura?: boolean; estilo?: EstiloVolumetria; envelope?: boolean } = {}) {
   const estrutural = (opts.estilo ?? 'estrutural') === 'estrutural';
   const cena = new THREE.Scene();
-  cena.background = texturaCeu();
+  cena.background = new THREE.Color(0xf6f6f4);
 
   const lote = res.lote.poligono;
   const f = res.lote.frenteIndice;
@@ -276,78 +246,84 @@ export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltu
   const c = centroide(lote);
   const raio = Math.max(...lote.map((q) => Math.hypot(q.x - c.x, q.y - c.y)));
   const alturaMax = cen.niveis.reduce((m, n) => Math.max(m, n.cotaBase + n.altura), 0);
+  const hEnvelope = cen.pavimentos > 0 ? res.zonaPrincipal.alturaFachada + Math.max(0, cen.pavimentos - res.zonaPrincipal.pavimentos) * 3.6 : 0;
 
-  // luz
-  cena.add(new THREE.HemisphereLight(0xffffff, 0xc9c2b4, 0.55));
-  const sol = new THREE.DirectionalLight(0xfff3e0, 2.4);
-  const dirSol = new THREE.Vector3(fora.x * 0.6 + ux * 0.8, 1.15, -(fora.y * 0.6 + uy * 0.8)).normalize();
-  sol.position.set(c.x + dirSol.x * 120, dirSol.y * 120, -c.y + dirSol.z * 120);
+  // luz suave de estúdio + sol para sombras
+  cena.add(new THREE.HemisphereLight(0xffffff, 0xcfccc4, 0.55));
+  const sol = new THREE.DirectionalLight(0xfffaf0, 2.3);
+  const dirSol = new THREE.Vector3(fora.x * 0.5 + ux * 0.9, 1.25, -(fora.y * 0.5 + uy * 0.9)).normalize();
+  sol.position.set(c.x + dirSol.x * 140, dirSol.y * 140, -c.y + dirSol.z * 140);
   sol.target.position.set(c.x, 0, -c.y);
   sol.castShadow = true;
-  const s = Math.max(raio, alturaMax) * 1.8 + 20;
-  Object.assign(sol.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 400 });
-  sol.shadow.mapSize.set(2048, 2048);
-  sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.04; sol.shadow.radius = 4;
+  const s = Math.max(raio, alturaMax, hEnvelope) * 2 + 30;
+  Object.assign(sol.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 500 });
+  sol.shadow.mapSize.set(4096, 4096);
+  sol.shadow.bias = -0.0003; sol.shadow.normalBias = 0.03; sol.shadow.radius = 6;
   cena.add(sol, sol.target);
 
-  // chão do entorno
-  const chao = new THREE.Mesh(new THREE.CircleGeometry(raio * 6 + 80, 64), new THREE.MeshStandardMaterial({ color: 0xe9e6df, roughness: 1 }));
+  // base de maquete
+  const chao = new THREE.Mesh(new THREE.CircleGeometry(raio * 7 + 120, 72), new THREE.MeshStandardMaterial({ color: 0xefeeea, roughness: 1 }));
   chao.rotateX(-Math.PI / 2); chao.position.set(c.x, -0.05, -c.y); chao.receiveShadow = true;
   cena.add(chao);
-  cena.fog = new THREE.Fog(0xf4f1ea, raio * 4 + 60, raio * 7 + 140);
+  cena.fog = new THREE.Fog(0xf6f6f4, raio * 4 + 70, raio * 7 + 150);
 
-  // via, calçada, meio-fio e faixa central
-  const L = Math.max(len * 6, raio * 8, 120);
+  // via em tom neutro, calçadas elevadas, faixa central tracejada
+  const L = Math.max(len * 7, raio * 9, 140);
   const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  const faixa = (d0: number, d1: number, l = L): Ponto[] => {
-    const p = [
-      { x: mid.x - ux * l / 2 + fora.x * d0, y: mid.y - uy * l / 2 + fora.y * d0 }, { x: mid.x + ux * l / 2 + fora.x * d0, y: mid.y + uy * l / 2 + fora.y * d0 },
-      { x: mid.x + ux * l / 2 + fora.x * d1, y: mid.y + uy * l / 2 + fora.y * d1 }, { x: mid.x - ux * l / 2 + fora.x * d1, y: mid.y - uy * l / 2 + fora.y * d1 },
-    ];
-    let ar = 0; p.forEach((q, i) => { const r = p[(i + 1) % 4]; ar += q.x * r.y - r.x * q.y; });
-    return ar < 0 ? p.reverse() : p;
-  };
-  const calc = new THREE.MeshStandardMaterial({ color: 0xd7d2c8, roughness: 0.95 });
-  cena.add(plano(faixa(0, 3), 0.12, calc));
-  cena.add(plano(faixa(14.6, 17.6), 0.12, calc));
-  cena.add(plano(faixa(3, 14.6), 0.02, new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 0.9 })));
-  for (let k = -8; k <= 8; k++) {
+  const faixa = (d0: number, d1: number, l = L): Ponto[] => ccw([
+    { x: mid.x - ux * l / 2 + fora.x * d0, y: mid.y - uy * l / 2 + fora.y * d0 }, { x: mid.x + ux * l / 2 + fora.x * d0, y: mid.y + uy * l / 2 + fora.y * d0 },
+    { x: mid.x + ux * l / 2 + fora.x * d1, y: mid.y + uy * l / 2 + fora.y * d1 }, { x: mid.x - ux * l / 2 + fora.x * d1, y: mid.y - uy * l / 2 + fora.y * d1 },
+  ]);
+  const calcada = new THREE.MeshStandardMaterial({ color: 0xfbfbf9, roughness: 1 });
+  for (const [d0, d1] of [[0, 3], [14.6, 17.6]] as const) {
+    const m = new THREE.Mesh(extrudar(faixa(d0, d1), 0.15, 0), calcada); m.receiveShadow = true; cena.add(m);
+  }
+  cena.add(plano(faixa(3, 14.6), 0.01, new THREE.MeshStandardMaterial({ color: 0xc4c4c0, roughness: 1 })));
+  for (let k = -10; k <= 10; k++) {
     const p0 = { x: mid.x + ux * k * 6, y: mid.y + uy * k * 6 };
-    const tr: Ponto[] = [
-      { x: p0.x + fora.x * 8.7, y: p0.y + fora.y * 8.7 }, { x: p0.x + ux * 3 + fora.x * 8.7, y: p0.y + uy * 3 + fora.y * 8.7 },
-      { x: p0.x + ux * 3 + fora.x * 8.9, y: p0.y + uy * 3 + fora.y * 8.9 }, { x: p0.x + fora.x * 8.9, y: p0.y + fora.y * 8.9 },
-    ];
-    let ar = 0; tr.forEach((q, i) => { const r = tr[(i + 1) % 4]; ar += q.x * r.y - r.x * q.y; });
-    cena.add(plano(ar < 0 ? tr.reverse() : tr, 0.03, new THREE.MeshBasicMaterial({ color: 0xf2f2f2 })));
+    cena.add(plano(ccw([
+      { x: p0.x + fora.x * 8.72, y: p0.y + fora.y * 8.72 }, { x: p0.x + ux * 3 + fora.x * 8.72, y: p0.y + uy * 3 + fora.y * 8.72 },
+      { x: p0.x + ux * 3 + fora.x * 8.88, y: p0.y + uy * 3 + fora.y * 8.88 }, { x: p0.x + fora.x * 8.88, y: p0.y + fora.y * 8.88 },
+    ]), 0.02, new THREE.MeshBasicMaterial({ color: 0xffffff })));
   }
 
-  // entorno real (Geoportal): divisas dos lotes vizinhos e edificações do cadastro como volumes de maquete
+  // entorno real (Geoportal) em branco
   if (res.entorno) {
-    const matLoteViz = new THREE.MeshStandardMaterial({ color: 0xe2e6da, roughness: 1 });
+    const matLoteViz = new THREE.MeshStandardMaterial({ color: 0xf3f2ee, roughness: 1 });
     for (const lv of res.entorno.lotes) {
       if (lv.length < 3) continue;
-      let ar = 0; lv.forEach((q, i) => { const r = lv[(i + 1) % lv.length]; ar += q.x * r.y - r.x * q.y; });
-      const pts = ar < 0 ? lv.slice().reverse() : lv;
+      const pts = ccw(lv);
       cena.add(plano(pts, 0.015, matLoteViz));
-      cena.add(linhaPoligono(pts, 0.03, 0xb7bdae));
+      cena.add(linhaPoligono(pts, 0.03, 0xc9c7c0));
     }
-    const matMaquete = new THREE.MeshStandardMaterial({ color: 0xfafaf7, roughness: 0.85 });
+    const matMaquete = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
     for (const ed of res.entorno.edificacoes) {
       if (ed.poligono.length < 3) continue;
-      let ar = 0; ed.poligono.forEach((q, i) => { const r = ed.poligono[(i + 1) % ed.poligono.length]; ar += q.x * r.y - r.x * q.y; });
-      const pts = ar < 0 ? ed.poligono.slice().reverse() : ed.poligono;
-      const m = new THREE.Mesh(extrudar(pts, ed.altura, 0), matMaquete);
+      const m = new THREE.Mesh(extrudar(ccw(ed.poligono), ed.altura, 0), matMaquete);
       m.castShadow = true; m.receiveShadow = true;
       cena.add(m);
-      cena.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 25), new THREE.LineBasicMaterial({ color: 0xb9b9b2 })));
+      cena.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 25), new THREE.LineBasicMaterial({ color: 0xa8a6a0 })));
     }
   }
 
-  // lote (grama), contorno, área edificável
-  cena.add(plano(lote, 0.06, new THREE.MeshStandardMaterial({ map: texturaGrama(), roughness: 1 })));
-  cena.add(linhaPoligono(lote, 0.1, 0x2e6b2a));
+  // lote: base levemente elevada, verde-acinzentado discreto, divisa marcada
+  const base = new THREE.Mesh(extrudar(lote, 0.12, 0), new THREE.MeshStandardMaterial({ color: 0xe4ead9, roughness: 1 }));
+  base.receiveShadow = true; cena.add(base);
+  cena.add(linhaPoligono(lote, 0.14, 0x3f6b35));
   const edif = recuarPoligono(lote, lote.map((_, i) => (i === f ? cen.afastamentoFrontal || 4 : 1.5)));
-  if (edif.length) cena.add(linhaPoligono(edif, 0.11, 0x2563eb, true));
+  if (edif.length) cena.add(linhaPoligono(edif, 0.15, 0x2563eb, true));
+
+  // envelope legal máximo (recuos + altura com incentivos)
+  if (opts.envelope !== false && hEnvelope > 0 && cen.pavimentos >= 2) {
+    const latSup = Math.max(3, hEnvelope / 7);
+    const env = recuarPoligono(lote, lote.map((_, i) => (i === f ? cen.afastamentoFrontal || 4 : latSup)));
+    if (env.length) {
+      const g = extrudar(env, hEnvelope, 0.12);
+      cena.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide })));
+      const ar = new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), new THREE.LineDashedMaterial({ color: 0x2563eb, dashSize: 0.8, gapSize: 0.5, transparent: true, opacity: 0.7 }));
+      ar.computeLineDistances(); cena.add(ar);
+    }
+  }
 
   // edificação
   const ultimo = cen.niveis[cen.niveis.length - 1];
@@ -355,44 +331,25 @@ export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltu
     const comNucleo = cen.pavimentos >= 3 && cen.tipologia !== 'galpao';
     for (const n of cen.niveis) cena.add(pavimentoEstrutural(n, comNucleo));
     if (ultimo) {
-      // laje de cobertura
       const cob = new THREE.Mesh(extrudar(ultimo.poligono, 0.25, ultimo.cotaBase + ultimo.altura - 0.01), MAT_CONCRETO());
-      cob.castShadow = true; cena.add(cob);
-      cena.add(new THREE.LineSegments(new THREE.EdgesGeometry(cob.geometry, 20), new THREE.LineBasicMaterial({ color: 0x8c8a85 })));
+      cob.castShadow = true; cob.receiveShadow = true; cena.add(cob);
+      cena.add(new THREE.LineSegments(new THREE.EdgesGeometry(cob.geometry, 20), new THREE.LineBasicMaterial({ color: 0x55534f })));
       if (ultimo.uso === 'casa' || ultimo.uso === 'galpao') cena.add(telhadoEstrutural(ultimo.poligono, ultimo.cotaBase + ultimo.altura + 0.24));
     }
   } else for (const n of cen.niveis) cena.add(pavimento(n));
   if (!estrutural && ultimo && (ultimo.uso === 'casa')) cena.add(telhado(ultimo.poligono, ultimo.cotaBase + ultimo.altura));
-  else if (!estrutural && ultimo && ultimo.uso === 'residencial' && cen.pavimentos >= 3) {
-    // platibanda e casa de máquinas
-    const cm = recuarPoligono(ultimo.poligono, ultimo.poligono.map(() => 0.5));
-    if (cm.length) {
-      const k = 0.18, cc = centroide(cm);
-      const peq = cm.map((q) => ({ x: cc.x + (q.x - cc.x) * k, y: cc.y + (q.y - cc.y) * k * 2.2 }));
-      const m = new THREE.Mesh(extrudar(peq, 2.6, ultimo.cotaBase + ultimo.altura), new THREE.MeshStandardMaterial({ color: 0xe4e0d8, roughness: 0.9 }));
-      m.castShadow = true; cena.add(m);
-    }
-  }
-  // limite de altura
-  if (opts.limiteAltura && cen.pavimentos > 0 && res.zonaPrincipal.alturaFachada && edif.length) {
-    const hMax = res.zonaPrincipal.alturaFachada + Math.max(0, cen.pavimentos - res.zonaPrincipal.pavimentos) * 3.6;
-    cena.add(linhaPoligono(edif, hMax, 0xdc2626, true));
-  }
 
-  // arborização e carros
-  for (let i = -4; i <= 4; i++) {
-    const p = { x: mid.x + ux * i * 8.5 + fora.x * 1.6, y: mid.y + uy * i * 8.5 + fora.y * 1.6 };
-    cena.add(arvore(p.x, -p.y, 5 + ((i + 9) % 3) * 0.8, i + 9));
-    const q = { x: mid.x + ux * i * 8.5 + fora.x * 16.1, y: mid.y + uy * i * 8.5 + fora.y * 16.1 };
-    cena.add(arvore(q.x, -q.y, 5.5 + ((i + 10) % 3) * 0.7, i + 4));
+  // arborização abstrata nas calçadas
+  for (let i = -5; i <= 5; i++) {
+    const p = { x: mid.x + ux * i * 9 + fora.x * 1.5, y: mid.y + uy * i * 9 + fora.y * 1.5 };
+    cena.add(arvoreMaquete(p.x, -p.y, 4.4));
+    const q = { x: mid.x + ux * (i * 9 + 4.5) + fora.x * 16.1, y: mid.y + uy * (i * 9 + 4.5) + fora.y * 16.1 };
+    cena.add(arvoreMaquete(q.x, -q.y, 4.4));
   }
-  const angVia = Math.atan2(-uy, ux);
-  cena.add(carro(mid.x - ux * 12 + fora.x * 6, -(mid.y - uy * 12 + fora.y * 6), angVia, 0xb8c4cf));
-  cena.add(carro(mid.x + ux * 18 + fora.x * 11.5, -(mid.y + uy * 18 + fora.y * 11.5), angVia + Math.PI, 0x7a1f2b));
 
   return {
     cena, centro: new THREE.Vector3(c.x, alturaMax / 3, -c.y), raio: Math.max(raio, alturaMax * 0.8),
-    frenteDir: new THREE.Vector3(fora.x, 0, -fora.y).normalize(), alturaMax,
+    frenteDir: new THREE.Vector3(fora.x, 0, -fora.y).normalize(), alturaMax, hEnvelope,
   };
 }
 
@@ -401,7 +358,7 @@ function renderizador(canvas?: HTMLCanvasElement) {
   r.shadowMap.enabled = true;
   r.shadowMap.type = THREE.PCFSoftShadowMap;
   r.toneMapping = THREE.ACESFilmicToneMapping;
-  r.toneMappingExposure = 1.05;
+  r.toneMappingExposure = 0.92;
   r.outputColorSpace = THREE.SRGBColorSpace;
   return r;
 }
@@ -409,15 +366,28 @@ function renderizador(canvas?: HTMLCanvasElement) {
 function aplicarAmbiente(r: THREE.WebGLRenderer, cena: THREE.Scene) {
   const pm = new THREE.PMREMGenerator(r);
   cena.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-  cena.environmentIntensity = 0.55;
+  cena.environmentIntensity = 0.35;
   pm.dispose();
 }
 
 export type VistaRender = 'iso' | 'topo' | 'perspectiva';
 
-/** Renderiza uma imagem (dataURL JPEG) do cenário. */
-export function imagemVolumetria(res: ResultadoEstudo, cen: Cenario, largura = 1600, altura = 1000, vista: VistaRender = 'iso', estilo: EstiloVolumetria = 'estrutural'): string {
-  const { cena, centro, raio, frenteDir, alturaMax } = criarCena(res, cen, { limiteAltura: false, estilo });
+/** Agrupa pavimentos consecutivos de mesmo uso e área para as anotações. */
+function gruposPavimentos(cen: Cenario) {
+  const g: { de: number; ate: number; uso: string; area: number; cotaMeio: number; nivel: PavimentoCenario }[] = [];
+  cen.niveis.forEach((n, i) => {
+    const ult = g[g.length - 1];
+    if (ult && ult.uso === n.uso && Math.abs(ult.area - n.areaPiso) < 1) { ult.ate = i; ult.cotaMeio = (cen.niveis[ult.de].cotaBase + n.cotaBase + n.altura) / 2; }
+    else g.push({ de: i, ate: i, uso: n.uso, area: n.areaPiso, cotaMeio: n.cotaBase + n.altura / 2, nivel: n });
+  });
+  return g;
+}
+const NOME_USO: Record<string, string> = { garagem: 'Garagem', comercial: 'Comercial', residencial: 'Residencial', casa: 'Residencial', galpao: 'Galpão' };
+const corCss = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+
+/** Renderiza uma imagem (dataURL JPEG) do cenário, com oclusão ambiente e anotações técnicas. */
+export function imagemVolumetria(res: ResultadoEstudo, cen: Cenario, largura = 1600, altura = 1000, vista: VistaRender = 'iso', estilo: EstiloVolumetria = 'estrutural', anotar = vista === 'iso'): string {
+  const { cena, centro, raio, frenteDir, alturaMax, hEnvelope } = criarCena(res, cen, { limiteAltura: false, estilo, envelope: vista !== 'perspectiva' });
   const canvas = document.createElement('canvas');
   canvas.width = largura; canvas.height = altura;
   const r = renderizador(canvas);
@@ -426,29 +396,109 @@ export function imagemVolumetria(res: ResultadoEstudo, cen: Cenario, largura = 1
   aplicarAmbiente(r, cena);
   const asp = largura / altura;
   const lado = new THREE.Vector3(-frenteDir.z, 0, frenteDir.x);
-  let cam: THREE.Camera;
+  // reserva a faixa direita da imagem para as anotações
+    let cam: THREE.Camera;
   if (vista === 'topo') {
     const s = raio * 1.3;
     const o = new THREE.OrthographicCamera(-s * asp, s * asp, s, -s, -1000, 1000);
     o.position.set(centro.x, 300, centro.z); o.up.copy(frenteDir.clone().negate()); o.lookAt(centro.x, 0, centro.z);
     cam = o;
   } else if (vista === 'perspectiva') {
-    const p = new THREE.PerspectiveCamera(34, asp, 0.5, 3000);
-    const dist = Math.max(raio * 2.3, alturaMax * 2.4, 45);
+    const p = new THREE.PerspectiveCamera(32, asp, 0.5, 3000);
+    const dist = Math.max(raio * 2.4, alturaMax * 2.5, 48);
     p.position.copy(centro.clone().add(frenteDir.clone().multiplyScalar(dist)).add(lado.clone().multiplyScalar(dist * 0.75)));
-    p.position.y = Math.max(10, alturaMax * 0.95);
-    p.lookAt(centro.x, alturaMax * 0.38, centro.z);
+    p.position.y = Math.max(12, alturaMax * 1.1);
+    p.lookAt(centro.x, alturaMax * 0.36, centro.z);
     cam = p;
   } else {
-    const s = Math.max(raio * 0.98, alturaMax * 0.85);
-    const alvo = centro.clone().add(frenteDir.clone().multiplyScalar(raio * 0.12));
+    const h = Math.max(alturaMax, hEnvelope);
+    const s = Math.max(raio * 0.95, h * 0.95);
+    const alvo = centro.clone().add(frenteDir.clone().multiplyScalar(raio * 0.1));
     const o = new THREE.OrthographicCamera(-s * asp, s * asp, s, -s, -1000, 1000);
-    o.position.copy(alvo.clone().add(frenteDir.clone().multiplyScalar(60)).add(lado.multiplyScalar(48)).add(new THREE.Vector3(0, 52, 0)));
+    o.position.copy(alvo.clone().add(frenteDir.clone().multiplyScalar(60)).add(lado.clone().multiplyScalar(48)).add(new THREE.Vector3(0, 55, 0)));
     o.lookAt(alvo);
+    o.updateMatrixWorld();
+    // enquadramento automático: lote + volume + envelope, com faixa à direita para as anotações
+    const pts: THREE.Vector3[] = [];
+    for (const q of res.lote.poligono) for (const y of [0, h]) pts.push(new THREE.Vector3(q.x, y, -q.y).applyMatrix4(o.matrixWorldInverse));
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const v of pts) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+    const fracL = anotar ? 0.66 : 0.9;   // fração da largura ocupada pelo modelo
+    let w = (x1 - x0) / fracL, hh = (y1 - y0) / 0.8;
+    if (w / hh > asp) hh = w / asp; else w = hh * asp;
+    const cx = anotar ? x0 - w * 0.05 : (x0 + x1) / 2 - w / 2, cy = (y0 + y1) / 2;
+    o.left = cx; o.right = o.left + w; o.top = cy + hh / 2; o.bottom = cy - hh / 2;
+    o.updateProjectionMatrix();
     cam = o;
   }
-  r.render(cena, cam);
-  const url = canvas.toDataURL('image/jpeg', 0.9);
+  // pós-processamento: oclusão ambiente (GTAO) para profundidade nos encontros de lajes e pilares
+  try {
+    const comp = new EffectComposer(r);
+    comp.setSize(largura, altura);
+    comp.addPass(new RenderPass(cena, cam));
+    const ao = new GTAOPass(cena, cam, largura, altura);
+    ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.4, thickness: 1.2, scale: 1.1 });
+    ao.blendIntensity = 1.0;
+    comp.addPass(ao);
+    comp.addPass(new OutputPass());
+    comp.render();
+  } catch { r.render(cena, cam); }
+
+  let url: string;
+  if (anotar && cen.niveis.length) {
+    const c2 = document.createElement('canvas'); c2.width = largura; c2.height = altura;
+    const g = c2.getContext('2d')!;
+    g.drawImage(canvas, 0, 0);
+    const proj = (x: number, y: number, z: number) => { const v = new THREE.Vector3(x, y, z).project(cam); return { x: (v.x + 1) / 2 * largura, y: (1 - v.y) / 2 * altura }; };
+    const fonte = (t: number, p = 500) => `${p} ${t}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+    const k = Math.max(largura / 1600, altura / 760);
+    // rótulos dos grupos de pavimentos, com linha de chamada até a borda direita do volume
+    const grupos = gruposPavimentos(cen).reverse();
+    const xCol = largura * 0.735;
+    const posY: number[] = [];
+    grupos.forEach((gr) => {
+      const pts = gr.nivel.poligono.map((q) => proj(q.x, gr.cotaMeio, -q.y));
+      const ancora = pts.reduce((m, q) => (q.x > m.x ? q : m), pts[0]);
+      let y = ancora.y;
+      for (const py of posY) if (Math.abs(y - py) < 60 * k) y = py + 60 * k;
+      posY.push(y);
+      g.strokeStyle = '#3c4150'; g.lineWidth = 1.4 * k;
+      g.beginPath(); g.arc(ancora.x, ancora.y, 3.5 * k, 0, Math.PI * 2); g.fillStyle = '#3c4150'; g.fill();
+      g.beginPath(); g.moveTo(ancora.x, ancora.y); g.lineTo(xCol - 18 * k, y); g.lineTo(xCol - 6 * k, y); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.92)'; g.fillRect(xCol - 4 * k, y - 26 * k, largura - xCol - 16 * k, 52 * k);
+      g.fillStyle = corCss(CORES_USO[gr.uso] ?? 0x9ca3af); g.fillRect(xCol, y - 18 * k, 8 * k, 36 * k);
+      const n = gr.ate - gr.de + 1;
+      const faixa = n > 1 ? `${cen.niveis[gr.de].nivel.replace(' pavimento', '')} ao ${cen.niveis[gr.ate].nivel.replace(' pavimento', '')} pav.` : cen.niveis[gr.de].nivel;
+      g.fillStyle = '#1b2333'; g.font = fonte(20 * k, 700); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      g.fillText(`${NOME_USO[gr.uso] || gr.uso}${n > 1 ? ` · ${n} pav.` : ''}`, xCol + 18 * k, y - 2 * k);
+      g.fillStyle = '#6b7080'; g.font = fonte(16 * k);
+      g.fillText(`${faixa} · ${gr.area.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} m²/pav.`, xCol + 18 * k, y + 18 * k);
+    });
+    // cota de altura total na aresta mais à esquerda
+    const ultimo = cen.niveis[cen.niveis.length - 1];
+    const topo = ultimo.cotaBase + ultimo.altura;
+    const base0 = cen.niveis[0].poligono.map((q) => ({ q, p: proj(q.x, 0.12, -q.y) }));
+    const esq = base0.reduce((m, o) => (o.p.x < m.p.x ? o : m), base0[0]);
+    const pTopo = proj(esq.q.x, topo, -esq.q.y), pBase = esq.p;
+    const dxCota = -38 * k;
+    g.strokeStyle = '#1b2333'; g.lineWidth = 1.3 * k;
+    g.beginPath(); g.moveTo(pBase.x - 6 * k, pBase.y); g.lineTo(pBase.x + dxCota - 8 * k, pBase.y); g.moveTo(pTopo.x - 6 * k, pTopo.y); g.lineTo(pTopo.x + dxCota - 8 * k, pTopo.y);
+    g.moveTo(pBase.x + dxCota, pBase.y); g.lineTo(pTopo.x + dxCota, pTopo.y); g.stroke();
+    for (const P of [pBase, pTopo]) { g.beginPath(); g.moveTo(P.x + dxCota - 6 * k, P.y + 6 * k); g.lineTo(P.x + dxCota + 6 * k, P.y - 6 * k); g.lineWidth = 2.2 * k; g.stroke(); }
+    g.save(); g.translate(pBase.x + dxCota - 12 * k, (pBase.y + pTopo.y) / 2); g.rotate(-Math.PI / 2);
+    g.font = fonte(18 * k, 700); g.fillStyle = '#1b2333'; g.textAlign = 'center';
+    g.fillText(`${topo.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`, 0, 0); g.restore();
+    // legenda
+    const leg: [string, string, boolean][] = [['#2563eb', `Envelope máximo permitido${hEnvelope ? ` (${hEnvelope.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m)` : ''}`, true], ['#3f6b35', 'Divisa do lote', false], ['#2563eb', 'Recuos mínimos', true]];
+    let ly = altura - 30 * k - leg.length * 28 * k;
+    g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(24 * k, ly - 26 * k, 330 * k, leg.length * 28 * k + 22 * k);
+    for (const [cor, txt, tr] of leg) {
+      g.strokeStyle = cor; g.lineWidth = 2.2 * k; g.setLineDash(tr ? [8 * k, 5 * k] : []);
+      g.beginPath(); g.moveTo(40 * k, ly); g.lineTo(82 * k, ly); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#3c4150'; g.font = fonte(16 * k); g.textBaseline = 'middle'; g.fillText(txt, 94 * k, ly); ly += 28 * k;
+    }
+    url = c2.toDataURL('image/jpeg', 0.92);
+  } else url = canvas.toDataURL('image/jpeg', 0.92);
   r.dispose();
   cena.traverse((o: any) => { o.geometry?.dispose?.(); });
   return url;

@@ -27,9 +27,9 @@ const ETAPAS = [
 ] as const;
 
 const DOCS: { tipo: svc.TipoDocumento; titulo: string; ajuda: string }[] = [
+  { tipo: 'matricula', titulo: 'Matrícula atualizada', ajuda: 'Certidão de matrícula do Registro de Imóveis' },
   { tipo: 'consulta', titulo: 'Consulta de viabilidade (PMF)', ajuda: 'Consulta Automatizada para Fins de Construção emitida no site da Prefeitura' },
   { tipo: 'ambiental', titulo: 'Consulta ambiental (Floram)', ajuda: 'Consulta Ambiental Automatizada do mesmo imóvel' },
-  { tipo: 'matricula', titulo: 'Matrícula atualizada', ajuda: 'Certidão de matrícula do Registro de Imóveis' },
 ];
 
 export function NovaViabilidade() {
@@ -58,9 +58,16 @@ export function NovaViabilidade() {
     navigate('/dashboard/viabilidade/exemplo');
   };
 
+  const faltando = DOCS.filter((d) => !arquivos[d.tipo]);
+  const escolher = (tipo: svc.TipoDocumento, f?: File) => {
+    if (!f) return;
+    if (f.type !== 'application/pdf' && !f.name.toLowerCase().endsWith('.pdf')) return alert('Envie o documento em PDF.');
+    setArquivos((a) => ({ ...a, [tipo]: f }));
+  };
+
   const executar = async () => {
     if (!nome || !solicitante) return alert('Informe o nome do estudo e o solicitante.');
-    if (!arquivos.consulta || !arquivos.ambiental || !arquivos.matricula) return alert('Envie os três documentos: consulta de viabilidade, consulta ambiental e matrícula.');
+    if (faltando.length) return alert(`O estudo só roda com os três documentos. Falta enviar: ${faltando.map((d) => d.titulo).join(', ')}.`);
     setRodando(true); setEstados({});
     const pasta = `${Date.now()}`;
     let estudo: EstudoViabilidade = {
@@ -78,7 +85,8 @@ export function NovaViabilidade() {
       marcar('extrair', 'rodando');
       const ext = await svc.extrairDocumentos(enviados);
       estudo = { ...estudo, consulta: ext.consulta, ambiental: ext.ambiental, matricula: ext.matricula };
-      marcar('extrair', ext.erros.length ? 'aviso' : 'ok', ext.erros.join(' '));
+      if (ext.erros?.length) throw new Error(`O estudo não pode rodar: ${ext.erros.join(' ')}`);
+      marcar('extrair', 'ok');
 
       marcar('geoportal', 'rodando');
       const insc = estudo.consulta?.inscricaoImobiliaria || inscricao;
@@ -141,12 +149,12 @@ export function NovaViabilidade() {
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>Documentos</CardTitle><CardDescription>Os três são obrigatórios e devem ser do mesmo imóvel. O sistema confere as inscrições e avisa se não baterem.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Documentos obrigatórios ({3 - faltando.length} de 3)</CardTitle><CardDescription>Sem a matrícula, a consulta de viabilidade e a consulta ambiental o estudo não roda. Os três devem ser PDFs do mesmo imóvel; o sistema confere se cada arquivo é o documento certo e se as inscrições batem.</CardDescription></CardHeader>
         <CardContent className="grid sm:grid-cols-3 gap-4">
           {DOCS.map((d) => (
             <label key={d.tipo} className={`border-2 border-dashed rounded-xl p-4 cursor-pointer transition hover:border-purple-400 ${arquivos[d.tipo] ? 'border-green-400 bg-green-50' : 'border-gray-200'}`}>
-              <input type="file" accept="application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setArquivos((a) => ({ ...a, [d.tipo]: f })); }} />
-              <div className="flex items-center gap-2 font-medium">{arquivos[d.tipo] ? <FileText className="w-5 h-5 text-green-600" /> : <Upload className="w-5 h-5 text-gray-400" />}{d.titulo}</div>
+              <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => escolher(d.tipo, e.target.files?.[0])} />
+              <div className="flex items-center gap-2 font-medium">{arquivos[d.tipo] ? <FileText className="w-5 h-5 text-green-600" /> : <Upload className="w-5 h-5 text-gray-400" />}{d.titulo}<span className="ml-auto text-[10px] font-semibold uppercase tracking-wide text-red-600">{arquivos[d.tipo] ? '' : 'Obrigatório'}</span></div>
               <p className="text-xs text-gray-500 mt-2">{arquivos[d.tipo]?.name || d.ajuda}</p>
             </label>
           ))}
@@ -192,11 +200,14 @@ export function NovaViabilidade() {
       )}
 
       <div className="flex flex-wrap gap-3">
-        <Button size="lg" onClick={executar} disabled={rodando} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">
+        <Button size="lg" onClick={executar} disabled={rodando || faltando.length > 0 || !nome || !solicitante} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">
           {rodando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} Fazer estudo completo
         </Button>
         <Button size="lg" variant="outline" onClick={abrirExemplo} disabled={rodando}>Ver estudo de exemplo (Ingleses)</Button>
       </div>
+      {!rodando && (faltando.length > 0 || !nome || !solicitante) && (
+        <p className="text-sm text-red-600">Para liberar o estudo: {[!nome && 'nome do estudo', !solicitante && 'solicitante', ...faltando.map((d) => d.titulo.toLowerCase())].filter(Boolean).join(' · ')}.</p>
+      )}
     </div>
   );
 }
