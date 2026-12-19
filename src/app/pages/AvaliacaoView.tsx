@@ -5,7 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
-import { ArrowLeft, Download, ExternalLink, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, ExternalLink, Loader2, Plus, Save, Trash2, PenLine } from 'lucide-react';
+import { Textarea } from '../components/ui/textarea';
 import { useAcesso } from '../acesso/acesso';
 import { calcularAvaliacao, selecionarAmostras } from '../avaliacao/calculo';
 import * as av from '../avaliacao/servico';
@@ -27,6 +28,7 @@ export function AvaliacaoView() {
   const [ocupado, setOcupado] = useState<'' | 'pdf' | 'salvar' | 'liberar' | 'excluir'>('');
   const [nova, setNova] = useState({ titulo: '', url: '', bairro: '', area: '', preco: '', dorm: '', vagas: '' });
   const teste = id === 'teste';
+  const [valorTxt, setValorTxt] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -34,6 +36,7 @@ export function AvaliacaoView() {
         const x = teste ? av.lerTeste() : await av.obterAvaliacao(id!);
         if (!x) { setErro('Avaliação não encontrada.'); return; }
         setA(x);
+        if (x.valorAvaliador) setValorTxt(x.valorAvaliador.toLocaleString('pt-BR'));
       } catch (e: any) { setErro(e.message); }
     })();
   }, [id, teste]);
@@ -44,6 +47,17 @@ export function AvaliacaoView() {
   const r = a.resultado!;
   const fat = new Map(r.fatores.map((f) => [f.id, f]));
   const podeEditar = !a.somenteLeitura;
+  const va = a.valorAvaliador;
+  const dentroArbitrio = !!va && va >= r.arbitrioMin && va <= r.arbitrioMax;
+  const precisaJust = !!va && !dentroArbitrio && !(a.justificativaAvaliador || '').trim();
+  const prontoPDF = !!va && !precisaJust;
+  const mudarValor = (txt: string) => {
+    const limpo = txt.replace(/[^\d]/g, '');
+    setValorTxt(limpo ? Number(limpo).toLocaleString('pt-BR') : '');
+    const x = { ...a, valorAvaliador: limpo ? Number(limpo) : undefined };
+    setA(x); setMudou(true); if (teste) av.guardarTeste(x);
+  };
+  const mudarJust = (j: string) => { const x = { ...a, justificativaAvaliador: j }; setA(x); setMudou(true); if (teste) av.guardarTeste(x); };
 
   const alterar = (amostras: Amostra[]) => {
     const x = { ...a, amostras };
@@ -62,6 +76,7 @@ export function AvaliacaoView() {
   const baixar = async () => {
     setOcupado('pdf');
     try {
+      if (mudou && podeEditar && !teste) { await av.atualizarAvaliacao(a); setMudou(false); }
       const blob = await pdfAvaliacaoBlob(a);
       const url = URL.createObjectURL(blob);
       const el = document.createElement('a'); el.href = url; el.download = `${a.codigo || 'AVA'} - ${SIGLA_MODELO[a.modelo]} ${av.tituloAvaliacao(a)}.pdf`.replace(/[\\/:*?"<>|]/g, ' '); el.click();
@@ -85,18 +100,36 @@ export function AvaliacaoView() {
         <div className="flex flex-wrap gap-2">
           {mudou && podeEditar && !teste && <Button onClick={salvar} disabled={!!ocupado} className="gap-2">{ocupado === 'salvar' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}Salvar alterações</Button>}
           {teste ? <Button onClick={liberar} disabled={!!ocupado} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">{ocupado === 'liberar' && <Loader2 className="w-4 h-4 animate-spin" />}Salvar e liberar o PDF (1 crédito)</Button>
-            : <Button onClick={baixar} disabled={!!ocupado} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">{ocupado === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}Baixar PTAM em PDF</Button>}
+            : <Button onClick={baixar} disabled={!!ocupado || !prontoPDF} title={prontoPDF ? '' : 'Informe o valor da sua avaliação'} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">{ocupado === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}Baixar PTAM em PDF</Button>}
           {acesso?.is_admin && !teste && <Button variant="outline" onClick={excluir} disabled={!!ocupado} className="gap-2 text-red-600"><Trash2 className="w-4 h-4" />Excluir</Button>}
         </div>
       </div>
       {teste && <div className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm">Esta é a sua avaliação teste grátis: o resultado está completo aqui na tela. Para salvar e baixar o PDF assinado, use 1 crédito.</div>}
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="bg-gradient-to-br from-purple-600 to-blue-600 text-white border-0"><CardContent className="p-5"><p className="text-xs uppercase opacity-80">Valor de mercado</p><p className="text-3xl font-bold mt-1">{R$(r.valorMercado)}</p><p className="text-xs opacity-80 mt-1">{R$(r.media)}/m² · {n0(a.imovel.area)} m²</p></CardContent></Card>
+        <Card className="bg-gradient-to-br from-purple-600 to-blue-600 text-white border-0"><CardContent className="p-5"><p className="text-xs uppercase opacity-80">Indicado pela amostra</p><p className="text-3xl font-bold mt-1">{R$(r.valorMercado)}</p><p className="text-xs opacity-80 mt-1">{R$(r.media)}/m² · {n0(a.imovel.area)} m²</p></CardContent></Card>
         <Card><CardContent className="p-5"><p className="text-xs uppercase text-gray-500">Faixa (IC 80%)</p><p className="text-lg font-semibold mt-1">{R$(r.valorMinimo)} a {R$(r.valorMaximo)}</p><p className="text-xs text-gray-500 mt-1">Arbítrio ±15%: {R$(r.arbitrioMin)} a {R$(r.arbitrioMax)}</p></CardContent></Card>
         <Card><CardContent className="p-5"><p className="text-xs uppercase text-gray-500">Enquadramento NBR 14653-2</p><p className="text-lg font-semibold mt-1">Fundamentação {r.grauFundamentacao === 'fora' ? '–' : r.grauFundamentacao} · Precisão {r.grauPrecisao === 'fora' ? '–' : r.grauPrecisao}</p><p className="text-xs text-gray-500 mt-1">{r.amostrasUsadas} comparáveis · CV {pct(r.cv)} · liquidez {r.liquidez}</p></CardContent></Card>
         <Card><CardContent className="p-5"><p className="text-xs uppercase text-gray-500">Valor pretendido</p><p className="text-lg font-semibold mt-1">{a.valorPretendido ? R$(a.valorPretendido) : '–'}</p><p className={`text-xs mt-1 ${r.diferencaPretendido && r.diferencaPretendido > 0.1 ? 'text-amber-700' : 'text-gray-500'}`}>{r.diferencaPretendido !== undefined ? `${r.diferencaPretendido >= 0 ? '+' : ''}${pct(r.diferencaPretendido)} em relação ao mercado` : 'não informado'}</p></CardContent></Card>
       </div>
+      <Card className={prontoPDF ? 'border-green-300' : 'border-purple-300 ring-2 ring-purple-100'}>
+        <CardHeader><CardTitle className="flex items-center gap-2"><PenLine className="w-5 h-5 text-purple-600" />Valor da sua avaliação</CardTitle>
+          <CardDescription>Os anúncios e o cálculo são a referência. O valor que vai no PTAM é o seu, como corretor avaliador: informe-o para liberar o PDF.</CardDescription></CardHeader>
+        <CardContent className="grid md:grid-cols-[1fr_1.4fr] gap-4 items-start">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2"><span className="text-lg font-semibold text-gray-500">R$</span>
+              <Input className="text-2xl h-12 font-bold" inputMode="numeric" disabled={!podeEditar} value={valorTxt} onChange={(e) => mudarValor(e.target.value)} placeholder={r.valorMercado.toLocaleString('pt-BR')} /></div>
+            {podeEditar && <Button size="sm" variant="outline" onClick={() => mudarValor(String(r.valorMercado))}>Usar o valor indicado pela amostra ({R$(r.valorMercado)})</Button>}
+            {va ? <p className={`text-sm ${dentroArbitrio ? 'text-green-700' : 'text-amber-700'}`}>{R$(va / a.imovel.area)}/m² · {va >= r.valorMercado ? '+' : ''}{pct((va - r.valorMercado) / (r.valorMercado || 1))} em relação à amostra · {dentroArbitrio ? 'dentro do campo de arbítrio (±15%)' : 'fora do campo de arbítrio: justifique ao lado'}</p>
+              : <p className="text-sm text-purple-700">Campo de arbítrio da NBR: {R$(r.arbitrioMin)} a {R$(r.arbitrioMax)}.</p>}
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Justificativa {va && !dentroArbitrio ? <span className="text-amber-700">(obrigatória fora do campo de arbítrio)</span> : <span className="text-gray-400">(opcional)</span>}</p>
+            <Textarea rows={3} disabled={!podeEditar} value={a.justificativaAvaliador || ''} onChange={(e) => mudarJust(e.target.value)} placeholder="Ex.: unidade de canto com vista definitiva para o mar e reforma recente, acima da média dos comparáveis." />
+          </div>
+        </CardContent>
+      </Card>
+
       {r.avisos.length > 0 && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">{r.avisos.map((x, i) => <p key={i}>{x}</p>)}</div>}
 
       <Card>

@@ -8,7 +8,7 @@ import { haversineKm } from '../viabilidade/geometria';
 import type { LonLat } from '../viabilidade/tipos';
 import { ARBITRIO, FATOR_OFERTA, calcularAvaliacao, selecionarAmostras } from './calculo';
 import { porExtenso } from './extenso';
-import { TIPOS_IMOVEL, type Avaliacao } from './tipos';
+import { TIPOS_IMOVEL, valorFinal, type Avaliacao } from './tipos';
 
 type RGB = [number, number, number];
 const TINTA: RGB = [27, 35, 51];
@@ -84,6 +84,8 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
   const a = aOriginal;
   const r = a.resultado || calcularAvaliacao(a);
   const im = a.imovel;
+  const vf = valorFinal(a);
+  const difPret = a.valorPretendido && vf ? (a.valorPretendido - vf) / vf : undefined;
   const codigo = a.codigo || 'AVA-TESTE';
   const nomeTipo = TIPOS_IMOVEL.find((x) => x.id === im.tipo)?.nome || im.tipo;
   const rotArea = im.tipo === 'terreno' ? 'Área do terreno' : /casa|galp/.test(im.tipo) ? 'Área construída' : 'Área privativa';
@@ -235,11 +237,11 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
   // valor em destaque
   doc.setFillColor(...ACENTO); doc.roundedRect(M, yc - 2, UTIL, 26, 2, 2, 'F');
   fonte(7.2, 'bold', [220, 214, 250]); doc.text('VALOR DE MERCADO', M + 5, yc + 4.5);
-  fonte(22, 'bold', [255, 255, 255]); doc.text(t(R$(r.valorMercado)), M + 5, yc + 15);
-  fonte(8.5, 'normal', [230, 226, 255]); doc.text(doc.splitTextToSize(t(`(${porExtenso(r.valorMercado)})`), UTIL * 0.55) as string[], M + 5, yc + 20.5);
+  fonte(22, 'bold', [255, 255, 255]); doc.text(t(R$(vf)), M + 5, yc + 15);
+  fonte(8.5, 'normal', [230, 226, 255]); doc.text(doc.splitTextToSize(t(`(${porExtenso(vf)})`), UTIL * 0.55) as string[], M + 5, yc + 20.5);
   fonte(7.2, 'bold', [220, 214, 250]); doc.text('FAIXA (IC 80%)', LARG - M - 5, yc + 4.5, { align: 'right' });
   fonte(10, 'bold', [255, 255, 255]); doc.text(t(`${R$(r.valorMinimo)} a ${R$(r.valorMaximo)}`), LARG - M - 5, yc + 11, { align: 'right' });
-  fonte(8.5, 'normal', [230, 226, 255]); doc.text(t(`${R$(r.media)}/m² · grau ${r.grauFundamentacao === 'fora' ? '-' : r.grauFundamentacao} de fundamentação`), LARG - M - 5, yc + 17, { align: 'right' });
+  fonte(8.5, 'normal', [230, 226, 255]); doc.text(t(`${R$(vf / im.area)}/m² · grau ${r.grauFundamentacao === 'fora' ? '-' : r.grauFundamentacao} de fundamentação`), LARG - M - 5, yc + 17, { align: 'right' });
   preparadoPorNaCapa(doc, marca, M, ALT - 24, UTIL, fonte, t);
 
   // ================= 1. SOLICITANTE E OBJETIVO =================
@@ -341,21 +343,25 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
   // ================= 9. RESULTADO =================
   espaco(95);
   titulo('Valor de mercado');
-  paragrafo(`Aplicando a média saneada de ${R$(r.media)}/m² à ${rotArea.toLowerCase()} de ${num(im.area, 2)} m², chega-se a ${R$(r.valorCalculado)}, que, arredondado, resulta em:`);
+  paragrafo(`Aplicando a média saneada de ${R$(r.media)}/m² à ${rotArea.toLowerCase()} de ${num(im.area, 2)} m², a amostra indica ${R$(r.valorCalculado)} (${R$(r.valorMercado)} arredondado). ${a.valorAvaliador && Math.abs(a.valorAvaliador - r.valorMercado) / (r.valorMercado || 1) > 0.005
+    ? `Considerando a vistoria e o conhecimento do mercado local, o avaliador adota, ${a.valorAvaliador >= r.arbitrioMin && a.valorAvaliador <= r.arbitrioMax ? `dentro do campo de arbítrio (±${pct(ARBITRIO, 0)})` : 'fora do campo de arbítrio, com a justificativa abaixo'}, o valor de:`
+    : 'O avaliador adota o valor indicado pela amostra:'}`);
+  if (a.justificativaAvaliador?.trim()) paragrafo(`Justificativa do avaliador: ${a.justificativaAvaliador.trim()}`, 9, TINTA);
   espaco(34);
   doc.setFillColor(...ACENTO); doc.roundedRect(M, y - 2, UTIL, 28, 2, 2, 'F');
   fonte(7.2, 'bold', [220, 214, 250]); doc.text(t(`VALOR DE MERCADO EM ${dataBR(a.dataPesquisa || a.criadoEm)}`), LARG / 2, y + 4.5, { align: 'center' });
-  fonte(22, 'bold', [255, 255, 255]); doc.text(t(R$(r.valorMercado)), LARG / 2, y + 15, { align: 'center' });
-  fonte(8.8, 'normal', [230, 226, 255]); doc.text(doc.splitTextToSize(t(`(${porExtenso(r.valorMercado)})`), UTIL - 10) as string[], LARG / 2, y + 21.5, { align: 'center' });
+  fonte(22, 'bold', [255, 255, 255]); doc.text(t(R$(vf)), LARG / 2, y + 15, { align: 'center' });
+  fonte(8.8, 'normal', [230, 226, 255]); doc.text(doc.splitTextToSize(t(`(${porExtenso(vf)})`), UTIL - 10) as string[], LARG / 2, y + 21.5, { align: 'center' });
   y += 34;
   tabela(['Referência', 'Valor'], [
     ['Faixa do intervalo de confiança (80%)', `${R$(r.valorMinimo)} a ${R$(r.valorMaximo)}`],
     [`Campo de arbítrio (±${pct(ARBITRIO, 0)})`, `${R$(r.arbitrioMin)} a ${R$(r.arbitrioMax)}`],
-    ['Valor por m²', `${R$(r.valorMercado / im.area)}/m²`],
-    ...(a.valorPretendido ? [['Valor pretendido pelo proprietário', `${R$(a.valorPretendido)} (${r.diferencaPretendido! >= 0 ? '+' : ''}${pct(r.diferencaPretendido)} em relação ao mercado)`]] : []),
+    ['Valor indicado pela amostra (arredondado)', R$(r.valorMercado)],
+    ['Valor adotado por m²', `${R$(vf / im.area)}/m²`],
+    ...(a.valorPretendido && difPret !== undefined ? [['Valor pretendido pelo proprietário', `${R$(a.valorPretendido)} (${difPret >= 0 ? '+' : ''}${pct(difPret)} em relação ao valor adotado)`]] : []),
   ], [2.4, 2.2], { alinhar: ['l', 'r'] });
-  if (a.valorPretendido && r.diferencaPretendido !== undefined) {
-    const d = r.diferencaPretendido;
+  if (a.valorPretendido && difPret !== undefined) {
+    const d = difPret;
     paragrafo(Math.abs(d) <= 0.05 ? 'O valor pretendido está alinhado ao mercado.' : d > 0 ? `O valor pretendido está ${pct(d)} acima do valor de mercado; tende a alongar o tempo de venda.` : `O valor pretendido está ${pct(-d)} abaixo do valor de mercado.`, 9, d > 0.1 ? AMBAR : VERDE);
   }
 

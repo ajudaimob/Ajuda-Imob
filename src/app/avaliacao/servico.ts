@@ -37,7 +37,7 @@ export const tituloAvaliacao = (a: Avaliacao) =>
   `${a.imovel.tipo.charAt(0).toUpperCase()}${a.imovel.tipo.slice(1)} ${[a.imovel.endereco, a.imovel.complemento].filter(Boolean).join(', ')}${a.imovel.bairro ? ` – ${a.imovel.bairro}` : ''}`;
 
 export function resumoAvaliacao(a: Avaliacao): ResumoAvaliacao {
-  return { tipo: a.imovel.tipo, bairro: a.imovel.bairro, area: a.imovel.area, valor: a.resultado?.valorMercado, grau: a.resultado?.grauFundamentacao, amostras: a.resultado?.amostrasUsadas };
+  return { tipo: a.imovel.tipo, bairro: a.imovel.bairro, area: a.imovel.area, valor: a.valorAvaliador || a.resultado?.valorMercado, grau: a.resultado?.grauFundamentacao, amostras: a.resultado?.amostrasUsadas };
 }
 
 export async function salvarNova(original: Avaliacao, consumoRef?: string): Promise<Avaliacao> {

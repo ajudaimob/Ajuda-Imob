@@ -102,6 +102,9 @@ export interface Avaliacao {
   matricula?: DadosMatricula & { areaPrivativa?: number; areaTotal?: number; fracaoIdeal?: string; unidade?: string; tipoImovel?: string; endereco?: string };
   fotos: { url: string; legenda?: string }[];
   valorPretendido?: number;
+  /** valor que o avaliador adota e assina (obrigatório para o PDF); o calculado pela amostra é a referência */
+  valorAvaliador?: number;
+  justificativaAvaliador?: string;
   dataVistoria: string;          // aaaa-mm-dd
   amostras: Amostra[];
   dataPesquisa?: string;
@@ -114,3 +117,6 @@ export interface Avaliacao {
 }
 
 export interface ResumoAvaliacao { tipo: string; bairro?: string; area: number; valor?: number; grau?: string; amostras?: number }
+
+/** Valor final do parecer: o do avaliador; sem ele, o calculado (só para mostrar na tela). */
+export const valorFinal = (a: Avaliacao) => a.valorAvaliador || a.resultado?.valorMercado || 0;
