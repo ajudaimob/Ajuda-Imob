@@ -9,7 +9,26 @@
 --   • O administrador decide o tipo de acesso (comum ou profissional) na tela Usuários.
 --   • Quem já tinha conta antes deste script continua aprovado (nada muda para eles).
 --   • A cobrança via PIX fica pronta, mas DESLIGADA (configuracoes.cobranca_pix_ativa = false).
+--   • Empresas e equipes: cada usuário vê só os próprios estudos; o gestor da equipe vê os da equipe,
+--     o gestor da empresa vê os da empresa e o administrador master vê todos.
+--   • Cada empresa tem um código de convite: quem se cadastra com ele já fica ligado à empresa.
 -- =====================================================================
+
+-- 0) Empresas (clientes do sistema) e equipes dentro de cada empresa
+create table if not exists public.empresas (
+  id uuid default gen_random_uuid() primary key,
+  nome text not null,
+  codigo_convite text unique not null default upper(substr(md5(random()::text || clock_timestamp()::text), 1, 6)),
+  ativa boolean not null default true,
+  created_at timestamptz default now()
+);
+create table if not exists public.equipes (
+  id uuid default gen_random_uuid() primary key,
+  empresa_id uuid not null references public.empresas on delete cascade,
+  nome text not null,
+  created_at timestamptz default now(),
+  unique (empresa_id, nome)
+);
 
 -- 1) Perfil: status do acesso, pedido feito no cadastro e dados de cobrança
 create table if not exists public.profiles (
@@ -31,9 +50,15 @@ alter table public.profiles add column if not exists is_admin boolean not null d
 alter table public.profiles add column if not exists plano_id text;               -- plano vigente (cobrança)
 alter table public.profiles add column if not exists acesso_ate timestamptz;      -- fim do período pago
 alter table public.profiles add column if not exists creditos_estudos int not null default 0;
+alter table public.profiles add column if not exists empresa_id uuid references public.empresas on delete set null;
+alter table public.profiles add column if not exists equipe_id uuid references public.equipes on delete set null;
+alter table public.profiles add column if not exists papel text not null default 'membro';
 
 do $$ begin
   alter table public.profiles add constraint profiles_status_acesso_chk check (status_acesso in ('pendente', 'aprovado', 'recusado', 'suspenso'));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.profiles add constraint profiles_papel_chk check (papel in ('membro', 'gestor_equipe', 'gestor_empresa'));
 exception when duplicate_object then null; end $$;
 do $$ begin
   alter table public.profiles add constraint profiles_tipo_solicitado_chk check (tipo_solicitado in ('comum', 'profissional'));
@@ -75,6 +100,9 @@ begin
   new.plano_id := old.plano_id;
   new.acesso_ate := old.acesso_ate;
   new.creditos_estudos := old.creditos_estudos;
+  new.empresa_id := old.empresa_id;
+  new.equipe_id := old.equipe_id;
+  new.papel := old.papel;
   return new;
 end $$;
 drop trigger if exists trg_bloquear_auto_promocao on public.profiles;
@@ -99,6 +127,9 @@ declare
   md jsonb;
   corte timestamptz;
   pix boolean;
+  emp uuid;
+  emp_nome text;
+  eq_nome text;
 begin
   select * into u from auth.users where id = auth.uid();
   if u.id is null then return jsonb_build_object('logado', false); end if;
@@ -106,9 +137,10 @@ begin
   select * into p from public.profiles where id = u.id;
   if p.id is null then
     select (valor->>'contas_antigas_ate')::timestamptz into corte from public.configuracoes where chave = 'migracao_acesso_v1';
+    select id into emp from public.empresas where ativa and codigo_convite = upper(trim(coalesce(md->>'codigo_empresa', '')));
     perform set_config('app.admin_alterando', 'sim', true);
-    insert into public.profiles (id, nome, email, telefone, tipo_solicitado, profissao, registro_profissional, status_acesso, aprovado_em)
-    values (u.id, md->>'nome', u.email, md->>'telefone',
+    insert into public.profiles (id, empresa_id, nome, email, telefone, tipo_solicitado, profissao, registro_profissional, status_acesso, aprovado_em)
+    values (u.id, emp, md->>'nome', u.email, md->>'telefone',
             case when md->>'tipo_solicitado' = 'profissional' then 'profissional' else 'comum' end,
             md->>'profissao', md->>'registro_profissional',
             case when corte is not null and u.created_at <= corte then 'aprovado' else 'pendente' end,
@@ -117,7 +149,10 @@ begin
     select * into p from public.profiles where id = u.id;
   end if;
   select coalesce((valor)::text::boolean, false) into pix from public.configuracoes where chave = 'cobranca_pix_ativa';
+  select e.nome into emp_nome from public.empresas e where e.id = p.empresa_id;
+  select q.nome into eq_nome from public.equipes q where q.id = p.equipe_id;
   return jsonb_build_object(
+    'empresa_id', p.empresa_id, 'empresa_nome', emp_nome, 'equipe_id', p.equipe_id, 'equipe_nome', eq_nome, 'papel', p.papel,
     'logado', true, 'status', p.status_acesso, 'tipo_acesso', p.tipo_acesso, 'tipo_solicitado', p.tipo_solicitado,
     'is_admin', p.is_admin, 'nome', coalesce(p.nome, md->>'nome'), 'motivo_recusa', p.motivo_recusa,
     'cobranca_pix_ativa', coalesce(pix, false), 'plano_id', p.plano_id, 'acesso_ate', p.acesso_ate, 'creditos_estudos', p.creditos_estudos,
@@ -127,10 +162,12 @@ end $$;
 grant execute on function public.meu_acesso() to authenticated;
 
 -- 4) Administração de usuários (só para is_admin)
+drop function if exists public.admin_listar_usuarios();
 create or replace function public.admin_listar_usuarios() returns table (
   id uuid, email text, nome text, telefone text, criado_em timestamptz, status_acesso text, tipo_acesso text,
   tipo_solicitado text, profissao text, registro_profissional text, is_admin boolean, aprovado_em timestamptz,
-  motivo_recusa text, acesso_ate timestamptz, creditos_estudos int, ultimo_login timestamptz
+  motivo_recusa text, acesso_ate timestamptz, creditos_estudos int, ultimo_login timestamptz,
+  empresa_id uuid, empresa_nome text, equipe_id uuid, equipe_nome text, papel text, codigo_empresa_cadastro text
 ) language plpgsql security definer set search_path = public as $$
 begin
   if not public.eh_admin() then raise exception 'Apenas administradores.'; end if;
@@ -139,8 +176,10 @@ begin
            coalesce(p.status_acesso, 'pendente'), coalesce(p.tipo_acesso, 'comum'),
            coalesce(p.tipo_solicitado, case when u.raw_user_meta_data->>'tipo_solicitado' = 'profissional' then 'profissional' else 'comum' end),
            coalesce(p.profissao, u.raw_user_meta_data->>'profissao'), coalesce(p.registro_profissional, u.raw_user_meta_data->>'registro_profissional'),
-           coalesce(p.is_admin, false), p.aprovado_em, p.motivo_recusa, p.acesso_ate, coalesce(p.creditos_estudos, 0), u.last_sign_in_at
+           coalesce(p.is_admin, false), p.aprovado_em, p.motivo_recusa, p.acesso_ate, coalesce(p.creditos_estudos, 0), u.last_sign_in_at,
+           p.empresa_id, e.nome, p.equipe_id, q.nome, coalesce(p.papel, 'membro'), u.raw_user_meta_data->>'codigo_empresa'
     from auth.users u left join public.profiles p on p.id = u.id
+    left join public.empresas e on e.id = p.empresa_id left join public.equipes q on q.id = p.equipe_id
     order by (coalesce(p.status_acesso, 'pendente') = 'pendente') desc, u.created_at desc;
 end $$;
 grant execute on function public.admin_listar_usuarios() to authenticated;
@@ -155,8 +194,9 @@ begin
   select * into u from auth.users where id = alvo;
   if u.id is null then raise exception 'Usuário não encontrado.'; end if;
   perform set_config('app.admin_alterando', 'sim', true);
-  insert into public.profiles (id, nome, email, telefone, tipo_solicitado, profissao, registro_profissional)
-  values (u.id, u.raw_user_meta_data->>'nome', u.email, u.raw_user_meta_data->>'telefone',
+  insert into public.profiles (id, empresa_id, nome, email, telefone, tipo_solicitado, profissao, registro_profissional)
+  values (u.id, (select e.id from public.empresas e where e.ativa and e.codigo_convite = upper(trim(coalesce(u.raw_user_meta_data->>'codigo_empresa', ''))) limit 1),
+          u.raw_user_meta_data->>'nome', u.email, u.raw_user_meta_data->>'telefone',
           case when u.raw_user_meta_data->>'tipo_solicitado' = 'profissional' then 'profissional' else 'comum' end,
           u.raw_user_meta_data->>'profissao', u.raw_user_meta_data->>'registro_profissional')
   on conflict (id) do nothing;
@@ -169,6 +209,133 @@ begin
   where id = alvo;
 end $$;
 grant execute on function public.admin_definir_acesso(uuid, text, text, text, text) to authenticated;
+
+-- 4b) Empresas, equipes e vínculos (só o administrador master)
+alter table public.empresas enable row level security;
+alter table public.equipes enable row level security;
+drop policy if exists "empresas_ler" on public.empresas;
+create policy "empresas_ler" on public.empresas for select to authenticated
+  using (public.eh_admin() or id = (select empresa_id from public.profiles where id = auth.uid()));
+drop policy if exists "equipes_ler" on public.equipes;
+create policy "equipes_ler" on public.equipes for select to authenticated
+  using (public.eh_admin() or empresa_id = (select empresa_id from public.profiles where id = auth.uid()));
+grant select on public.empresas, public.equipes to authenticated;
+grant all on public.empresas, public.equipes to service_role;
+
+create or replace function public.admin_salvar_empresa(empresa uuid, nome_empresa text, ativa_empresa boolean default true) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare novo uuid;
+begin
+  if not public.eh_admin() then raise exception 'Apenas administradores.'; end if;
+  if coalesce(trim(nome_empresa), '') = '' then raise exception 'Informe o nome da empresa.'; end if;
+  if empresa is null then
+    insert into public.empresas (nome, ativa) values (trim(nome_empresa), coalesce(ativa_empresa, true)) returning id into novo;
+    return novo;
+  end if;
+  update public.empresas set nome = trim(nome_empresa), ativa = coalesce(ativa_empresa, true) where id = empresa;
+  return empresa;
+end $$;
+grant execute on function public.admin_salvar_empresa(uuid, text, boolean) to authenticated;
+
+create or replace function public.admin_novo_codigo_empresa(empresa uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  if not public.eh_admin() then raise exception 'Apenas administradores.'; end if;
+  c := upper(substr(md5(random()::text || clock_timestamp()::text), 1, 6));
+  update public.empresas set codigo_convite = c where id = empresa;
+  return c;
+end $$;
+grant execute on function public.admin_novo_codigo_empresa(uuid) to authenticated;
+
+create or replace function public.admin_salvar_equipe(equipe uuid, empresa uuid, nome_equipe text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare novo uuid;
+begin
+  if not public.eh_admin() then raise exception 'Apenas administradores.'; end if;
+  if coalesce(trim(nome_equipe), '') = '' then raise exception 'Informe o nome da equipe.'; end if;
+  if equipe is null then
+    insert into public.equipes (empresa_id, nome) values (empresa, trim(nome_equipe)) returning id into novo;
+    return novo;
+  end if;
+  update public.equipes set nome = trim(nome_equipe) where id = equipe;
+  return equipe;
+end $$;
+grant execute on function public.admin_salvar_equipe(uuid, uuid, text) to authenticated;
+
+create or replace function public.admin_excluir_equipe(equipe uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.eh_admin() then raise exception 'Apenas administradores.'; end if;
+  perform set_config('app.admin_alterando', 'sim', true);
+  update public.profiles set equipe_id = null, papel = case when papel = 'gestor_equipe' then 'membro' else papel end where equipe_id = equipe;
+  delete from public.equipes where id = equipe;
+end $$;
+grant execute on function public.admin_excluir_equipe(uuid) to authenticated;
+
+-- liga a pessoa a uma empresa/equipe e define o papel (membro, gestor da equipe, gestor da empresa)
+create or replace function public.admin_definir_vinculo(alvo uuid, empresa uuid, equipe uuid, novo_papel text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.eh_admin() then raise exception 'Apenas administradores.'; end if;
+  if novo_papel not in ('membro', 'gestor_equipe', 'gestor_empresa') then raise exception 'Papel inválido.'; end if;
+  if equipe is not null and not exists (select 1 from public.equipes where id = equipe and empresa_id = empresa) then raise exception 'A equipe não é desta empresa.'; end if;
+  if novo_papel = 'gestor_equipe' and equipe is null then raise exception 'Gestor de equipe precisa estar numa equipe.'; end if;
+  if novo_papel = 'gestor_empresa' and empresa is null then raise exception 'Gestor de empresa precisa estar numa empresa.'; end if;
+  perform set_config('app.admin_alterando', 'sim', true);
+  insert into public.profiles (id) values (alvo) on conflict (id) do nothing;
+  update public.profiles set empresa_id = empresa, equipe_id = equipe, papel = case when empresa is null then 'membro' else novo_papel end where id = alvo;
+  -- estudos já feitos acompanham a pessoa
+  update public.viabilidades set empresa_id = empresa, equipe_id = equipe where user_id = alvo;
+end $$;
+grant execute on function public.admin_definir_vinculo(uuid, uuid, uuid, text) to authenticated;
+
+-- Estudos: carimbados com a empresa/equipe de quem fez; visíveis ao autor, aos gestores e ao master
+alter table public.viabilidades add column if not exists empresa_id uuid references public.empresas on delete set null;
+alter table public.viabilidades add column if not exists equipe_id uuid references public.equipes on delete set null;
+create index if not exists viabilidades_empresa_idx on public.viabilidades (empresa_id, equipe_id);
+create or replace function public.carimbar_estudo() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    select empresa_id, equipe_id into new.empresa_id, new.equipe_id from public.profiles where id = new.user_id;
+  elsif auth.uid() is not null and coalesce(current_setting('app.admin_alterando', true), '') <> 'sim' then
+    new.empresa_id := old.empresa_id; new.equipe_id := old.equipe_id; new.user_id := old.user_id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_carimbar_estudo on public.viabilidades;
+create trigger trg_carimbar_estudo before insert or update on public.viabilidades for each row execute function public.carimbar_estudo();
+
+create or replace function public.pode_ver_estudo(dono uuid, empresa uuid, equipe uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select auth.uid() = dono or public.eh_admin() or exists (
+    select 1 from public.profiles me where me.id = auth.uid() and me.status_acesso = 'aprovado' and (
+      (me.papel = 'gestor_empresa' and empresa is not null and me.empresa_id = empresa) or
+      (me.papel = 'gestor_equipe' and equipe is not null and me.equipe_id = equipe)));
+$$;
+drop policy if exists "gestores veem estudos" on public.viabilidades;
+create policy "gestores veem estudos" on public.viabilidades for select to authenticated using (public.pode_ver_estudo(user_id, empresa_id, equipe_id));
+
+-- Lista para as telas: escopo 'meus', 'equipe' (o que o gestor enxerga, sem os meus) ou 'todos' (tudo que posso ver)
+create or replace function public.estudos_visiveis(escopo text default 'todos', limite int default 100) returns table (
+  id uuid, numero bigint, codigo text, nome_estudo text, solicitante text, endereco text, perfil text, created_at timestamptz, resumo jsonb,
+  user_id uuid, autor_nome text, autor_email text, empresa_nome text, equipe_nome text, meu boolean
+) language plpgsql stable security definer set search_path = public as $$
+begin
+  return query
+    select v.id, v.numero, v.codigo, v.nome_estudo, v.solicitante, v.endereco, v.perfil, v.created_at, v.resumo,
+           v.user_id, coalesce(p.nome, u.raw_user_meta_data->>'nome'), u.email::text, e.nome, q.nome, v.user_id = auth.uid()
+    from public.viabilidades v
+    join auth.users u on u.id = v.user_id
+    left join public.profiles p on p.id = v.user_id
+    left join public.empresas e on e.id = v.empresa_id
+    left join public.equipes q on q.id = v.equipe_id
+    where public.pode_ver_estudo(v.user_id, v.empresa_id, v.equipe_id)
+      and (escopo = 'todos' or (escopo = 'meus' and v.user_id = auth.uid()) or (escopo = 'equipe' and v.user_id <> auth.uid()))
+    order by v.numero desc
+    limit least(greatest(limite, 1), 500);
+end $$;
+grant execute on function public.estudos_visiveis(text, int) to authenticated;
 
 -- 5) Cobrança via PIX (estrutura pronta; ligar com: update configuracoes set valor='true' where chave='cobranca_pix_ativa')
 create table if not exists public.planos (
@@ -270,5 +437,42 @@ grant select on public.planos, public.cobrancas, public.consumos_estudo to authe
 grant select, update on public.configuracoes to authenticated;
 grant all on public.profiles, public.planos, public.cobrancas, public.configuracoes, public.consumos_estudo to service_role;
 
--- 6) Defina você como administrador (troque o e-mail):
+-- 6) Painéis: resumo leve de cada estudo e visão geral do administrador
+alter table public.viabilidades add column if not exists resumo jsonb;
+drop policy if exists "admin ve todos os estudos" on public.viabilidades;
+create policy "admin ve todos os estudos" on public.viabilidades for select to authenticated using (public.eh_admin());
+
+create or replace function public.admin_painel() returns jsonb language plpgsql security definer set search_path = public as $$
+declare r jsonb;
+begin
+  if not public.eh_admin() then raise exception 'Apenas administradores.'; end if;
+  select jsonb_build_object(
+    'pendentes', (select count(*) from auth.users u left join public.profiles p on p.id = u.id where coalesce(p.status_acesso, 'pendente') = 'pendente'),
+    'aprovados_comum', (select count(*) from public.profiles where status_acesso = 'aprovado' and tipo_acesso = 'comum'),
+    'aprovados_profissional', (select count(*) from public.profiles where status_acesso = 'aprovado' and tipo_acesso = 'profissional'),
+    'usuarios_total', (select count(*) from auth.users),
+    'novos_7_dias', (select count(*) from auth.users where created_at > now() - interval '7 days'),
+    'estudos_total', (select count(*) from public.viabilidades),
+    'estudos_30_dias', (select count(*) from public.viabilidades where created_at > now() - interval '30 days'),
+    'receita_mes_centavos', (select coalesce(sum(valor_centavos), 0) from public.cobrancas where status = 'pago' and pago_em >= date_trunc('month', now())),
+    'cobrancas_pendentes', (select count(*) from public.cobrancas where status = 'pendente' and expira_em > now())
+  ) into r;
+  return r;
+end $$;
+grant execute on function public.admin_painel() to authenticated;
+
+create or replace function public.admin_ultimos_estudos(limite int default 10) returns table (
+  id uuid, codigo text, nome_estudo text, endereco text, created_at timestamptz, resumo jsonb, usuario_nome text, usuario_email text, perfil text
+) language plpgsql security definer set search_path = public as $$
+begin
+  if not public.eh_admin() then raise exception 'Apenas administradores.'; end if;
+  return query
+    select v.id, v.codigo, v.nome_estudo, v.endereco, v.created_at, v.resumo,
+           coalesce(p.nome, u.raw_user_meta_data->>'nome'), u.email::text, v.perfil
+    from public.viabilidades v join auth.users u on u.id = v.user_id left join public.profiles p on p.id = v.user_id
+    order by v.created_at desc limit least(greatest(limite, 1), 50);
+end $$;
+grant execute on function public.admin_ultimos_estudos(int) to authenticated;
+
+-- 7) Defina você como administrador (troque o e-mail):
 -- update public.profiles set is_admin = true, status_acesso = 'aprovado' where id = (select id from auth.users where email = 'SEU-EMAIL@exemplo.com');

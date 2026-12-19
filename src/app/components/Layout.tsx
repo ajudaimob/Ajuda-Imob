@@ -30,14 +30,14 @@ export function Layout() {
       <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            <div className="flex items-center gap-8">
+            <div className="flex items-center gap-6">
               <Link to="/dashboard" className="flex items-center gap-2">
                 <img src="/logo-icone.svg" alt="" className="w-10 h-10" />
-                <span className="text-xl font-semibold text-gray-900">
+                <span className="text-lg font-semibold text-gray-900 whitespace-nowrap hidden lg:inline">
                   Ajuda Imob <span className="text-purple-600">Viabilidades</span>
                 </span>
               </Link>
-              <nav className="hidden md:flex gap-4">
+              <nav className="hidden md:flex gap-1">
                 <Link to="/dashboard">
                   <Button variant="ghost" className="gap-2">
                     <Home className="w-4 h-4" />

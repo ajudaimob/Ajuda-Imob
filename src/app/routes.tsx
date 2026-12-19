@@ -3,6 +3,8 @@ import { Landing } from "./pages/Landing";
 import { Login } from "./pages/Login";
 import { Checkout } from "./pages/Checkout";
 import { Dashboard } from "./pages/Dashboard";
+import { Avaliacoes } from "./pages/Avaliacoes";
+import { RecuperarSenha, RedefinirSenha } from "./pages/RecuperarSenha";
 import { NewEvaluation } from "./pages/NewEvaluation";
 import { EvaluationView } from "./pages/EvaluationView";
 import { Contracts } from "./pages/Contracts";
@@ -32,6 +34,14 @@ export const router = createBrowserRouter([
     Component: Cadastro,
   },
   {
+    path: "/recuperar-senha",
+    Component: RecuperarSenha,
+  },
+  {
+    path: "/redefinir-senha",
+    Component: RedefinirSenha,
+  },
+  {
     path: "/checkout",
     Component: Checkout,
   },
@@ -44,6 +54,7 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, Component: Dashboard },
+      { path: "avaliacoes", Component: Avaliacoes },
       { path: "nova-avaliacao", Component: NewEvaluation },
       { path: "avaliacao/:id", Component: EvaluationView },
       { path: "contratos", Component: Contracts },

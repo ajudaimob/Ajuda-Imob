@@ -1,6 +1,6 @@
 // Cadastro aberto: comum ou arquiteto/engenheiro. A conta nasce "em análise" e é liberada internamente.
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -13,7 +13,8 @@ type Tipo = 'comum' | 'profissional';
 export function Cadastro() {
   const { signUp } = useAuth();
   const [tipo, setTipo] = useState<Tipo>('comum');
-  const [f, setF] = useState({ nome: '', email: '', telefone: '', senha: '', profissao: 'arquiteto', registro: '' });
+  const [params] = useSearchParams();
+  const [f, setF] = useState({ nome: '', email: '', telefone: '', senha: '', profissao: 'arquiteto', registro: '', empresa: (params.get('empresa') || '').toUpperCase() });
   const [aceite, setAceite] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
@@ -30,6 +31,7 @@ export function Cadastro() {
       nome: f.nome.trim(), telefone: f.telefone.trim(), tipo_solicitado: tipo,
       profissao: tipo === 'profissional' ? f.profissao : null,
       registro_profissional: tipo === 'profissional' ? `${f.profissao === 'arquiteto' ? 'CAU' : 'CREA'} ${f.registro.trim()}` : null,
+      codigo_empresa: f.empresa.trim().toUpperCase() || null,
     });
     setCarregando(false);
     if (error) return setErro(/registered|already/i.test(error.message) ? 'Este e-mail já está cadastrado. Entre com a sua senha.' : `Não foi possível criar a conta: ${error.message}`);
@@ -83,6 +85,7 @@ export function Cadastro() {
                     <div className="space-y-2"><Label htmlFor="reg">Nº do registro</Label><Input id="reg" value={f.registro} onChange={(e) => setF({ ...f, registro: e.target.value })} placeholder={f.profissao === 'arquiteto' ? 'A123456-7' : 'SC 123456-7'} /></div>
                   </div>
                 )}
+                <div className="space-y-2"><Label htmlFor="emp">Código da empresa <span className="text-gray-400 font-normal">(se a sua imobiliária ou construtora passou um)</span></Label><Input id="emp" value={f.empresa} onChange={(e) => setF({ ...f, empresa: e.target.value.toUpperCase() })} placeholder="Ex.: 7KQ2XA" maxLength={12} /></div>
                 <div className="space-y-2"><Label htmlFor="senha">Senha</Label><Input id="senha" type="password" required minLength={6} value={f.senha} onChange={(e) => setF({ ...f, senha: e.target.value })} /></div>
                 <label className="flex items-start gap-2 text-xs text-gray-600"><input type="checkbox" className="mt-0.5" checked={aceite} onChange={(e) => setAceite(e.target.checked)} />Concordo que os estudos são preliminares, não substituem projeto aprovado na Prefeitura e que meus dados serão usados para liberar e administrar o acesso.</label>
                 <Button type="submit" className="w-full bg-gradient-to-r from-purple-600 to-blue-600" disabled={carregando}>{carregando ? 'Enviando…' : 'Criar conta'}</Button>

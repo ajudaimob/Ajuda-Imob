@@ -15,6 +15,11 @@ export interface Acesso {
   acesso_ate?: string;
   creditos_estudos: number;
   pagamento_em_dia: boolean;
+  empresa_id?: string | null;
+  empresa_nome?: string | null;
+  equipe_id?: string | null;
+  equipe_nome?: string | null;
+  papel?: 'membro' | 'gestor_equipe' | 'gestor_empresa';
   /** true quando o banco ainda não tem o script ACESSO_SUPABASE.sql (o sistema funciona como antes) */
   legado?: boolean;
 }

@@ -97,7 +97,8 @@ export function ViabilidadeEstudo() {
     try { const m = await svc.pesquisarMercado({ endereco: estudo.consulta?.endereco, bairro: estudo.geoportal?.bairro, centroide: c }); setEstudo(processarEstudo({ ...estudo, mercado: m }, false)); }
     catch (e: any) { alert(`Pesquisa não concluída: ${e.message}`); } finally { setOcupado(''); }
   };
-  const salvar = async () => { if (id === 'exemplo') return; setOcupado('salvar'); try { await svc.atualizar(estudo); } finally { setOcupado(''); } };
+  const somenteLeitura = !!(estudo as any)?.somenteLeitura;
+  const salvar = async () => { if (id === 'exemplo' || somenteLeitura) return; setOcupado('salvar'); try { await svc.atualizar(estudo); } finally { setOcupado(''); } };
   const novoParecer = async () => {
     setOcupado('parecer');
     try { const novo = processarEstudo(estudo, true); const p = await svc.gerarParecer({ ...novo, perfil: modoPro ? 'profissional' : novo.perfil }); setEstudo({ ...novo, parecer: p.parecer }); }
@@ -116,6 +117,7 @@ export function ViabilidadeEstudo() {
   const alertas = [...r.alertasDocumentos, ...r.divergenciasArea, ...(estudo.geoportal?.avisos || [])];
   return (
     <div className="space-y-6">
+      {somenteLeitura && <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-800">Estudo de outra pessoa da sua equipe ou empresa: você pode consultar e baixar o PDF, mas as alterações não são salvas.</div>}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-purple-700">{estudo.codigo}</p>
@@ -210,7 +212,7 @@ export function ViabilidadeEstudo() {
           )}
           {id !== 'exemplo' && <div className="flex flex-wrap gap-3">
             <Button size="sm" variant="outline" onClick={novoParecer} disabled={!!ocupado} className="gap-2">{ocupado === 'parecer' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}Reescrever parecer com IA</Button>
-            <Button size="sm" onClick={salvar} disabled={!!ocupado} className="gap-2"><Save className="w-4 h-4" />Salvar alterações</Button>
+            {!somenteLeitura && <Button size="sm" onClick={salvar} disabled={!!ocupado} className="gap-2"><Save className="w-4 h-4" />Salvar alterações</Button>}
           </div>}
         </CardContent>
       </Card>
@@ -253,7 +255,7 @@ export function ViabilidadeEstudo() {
           <div className="flex flex-wrap gap-3">
             <Button variant="outline" onClick={recalcular} className="gap-2"><RefreshCw className="w-4 h-4" />Recalcular</Button>
             <Button variant="outline" onClick={novoParecer} disabled={!!ocupado} className="gap-2">{ocupado === 'parecer' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}Atualizar parecer com IA</Button>
-            {id !== 'exemplo' && <Button onClick={salvar} disabled={!!ocupado} className="gap-2"><Save className="w-4 h-4" />Salvar</Button>}
+            {id !== 'exemplo' && !somenteLeitura && <Button onClick={salvar} disabled={!!ocupado} className="gap-2"><Save className="w-4 h-4" />Salvar</Button>}
           </div>
         </CardContent></Card></TabsContent>}
       </Tabs>

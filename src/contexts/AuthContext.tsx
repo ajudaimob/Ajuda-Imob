@@ -40,6 +40,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       password,
       options: {
         data: metadata,
+        // o link de confirmação do e-mail volta para o login deste mesmo endereço
+        emailRedirectTo: `${window.location.origin}/login?confirmado=1`,
       },
     });
     return { error };

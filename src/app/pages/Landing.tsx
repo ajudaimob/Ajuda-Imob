@@ -144,7 +144,7 @@ export function Landing() {
               <Link to="/login">
                 <Button variant="outline">Entrar</Button>
               </Link>
-              <Button onClick={() => setShowCadastro(true)}>
+              <Button onClick={() => navigate("/cadastro")}>
                 Começar Grátis
               </Button>
             </div>
@@ -170,7 +170,7 @@ export function Landing() {
               venda e locação de forma rápida, profissional e totalmente automatizada.
             </p>
             <div className="flex gap-4 justify-center pt-4">
-              <Button size="lg" onClick={() => setShowCadastro(true)} className="gap-2">
+              <Button size="lg" onClick={() => navigate("/cadastro")} className="gap-2">
                 Começar Agora
                 <ArrowRight className="w-4 h-4" />
               </Button>
@@ -371,7 +371,7 @@ export function Landing() {
           <Button
             size="lg"
             variant="secondary"
-            onClick={() => setShowCadastro(true)}
+            onClick={() => navigate("/cadastro")}
             className="gap-2"
           >
             Criar Conta Grátis

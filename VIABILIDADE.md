@@ -15,6 +15,13 @@ Estudo de viabilidade automático a partir de 3 documentos: **consulta de viabil
 - Contas que já existiam antes do script continuam aprovadas.
 - **PIX**: planos, cobranças e créditos já estão no banco (`ACESSO_SUPABASE.sql`) e nas funções `api/pix/criar.ts` (gera o QR pelo Mercado Pago) e `api/pix/webhook.ts` (confirma consultando o pagamento no Mercado Pago). Fica **desligado** até você ligar o botão "Cobrança via PIX" na tela Usuários. Ligado, cada estudo novo exige assinatura em dia ou um crédito avulso (consumido uma vez por estudo). Ajuste os valores na tabela `planos` antes de ligar.
 
+## Empresas, equipes e o painel master
+- **Master** (`profiles.is_admin`): vê todos os estudos, aprova cadastros, cria empresas e equipes e define quem é gestor (tela **Usuários → Empresas e equipes**).
+- **Gestor da empresa**: vê os estudos de todos da empresa. **Gestor da equipe**: vê os da equipe. **Membro**: só os próprios. Gestores só consultam (não alteram) estudos dos outros.
+- Cada estudo fica carimbado com a empresa/equipe de quem fez; se a pessoa muda de equipe, os estudos acompanham.
+- **Convite**: cada empresa tem um código; o link `/cadastro?empresa=CÓDIGO` já preenche o código e a pessoa entra ligada à empresa (ainda passa pela aprovação).
+- Login: recuperar senha (`/recuperar-senha` → e-mail → `/redefinir-senha`), reenvio do e-mail de confirmação e aviso de e-mail confirmado. No Supabase → Authentication → URL Configuration, inclua o endereço do site (e o do preview) em **Redirect URLs**.
+
 ## Como ativar
 1. **Supabase**: rode no SQL Editor, nesta ordem, `VIABILIDADE_SUPABASE.sql` (estudos numerados e bucket privado `viabilidade-docs`) e `ACESSO_SUPABASE.sql` (aprovação de cadastros e PIX). Depois marque você como administrador com o comando do fim do `ACESSO_SUPABASE.sql`.
 2. **Vercel → Environment Variables**: `ANTHROPIC_API_KEY` (console.anthropic.com), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (também usadas pelas funções), `SUPABASE_SERVICE_ROLE_KEY` (só servidor, para o PIX), `VITE_APP_URL`, opcional `ANTHROPIC_MODEL`.

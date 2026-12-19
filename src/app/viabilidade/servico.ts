@@ -64,6 +64,24 @@ export interface LinhaViabilidade {
   inscricao: string | null; endereco: string | null; status: string; dados: EstudoViabilidade; created_at: string;
 }
 
+/** Resumo leve gravado junto do estudo (para o painel não precisar carregar o estudo inteiro). */
+export interface ResumoEstudo {
+  bairro?: string; zona?: string; area?: number; lotes?: number;
+  cenario?: string; pavimentos?: number; areaConstruida?: number; outorga?: number; vgv?: number; margem?: number;
+  comParecerProfissional?: boolean; responsavel?: string;
+}
+export function resumoEstudo(e: EstudoViabilidade): ResumoEstudo {
+  const r = e.resultado;
+  const rec = r?.cenarios.find((c) => c.id === r.recomendado);
+  const valores = e.opcoes?.incluirValores !== false;
+  return {
+    bairro: e.geoportal?.bairro || e.consulta?.distrito, zona: r?.zonaPrincipal?.nome, area: r?.areaReferencia, lotes: e.lotes?.length || 1,
+    cenario: rec?.nome, pavimentos: rec?.pavimentos, areaConstruida: rec?.areaConstruidaTotal, outorga: rec?.outorga.valor,
+    vgv: valores ? rec?.financeiro.vgv : undefined, margem: valores ? rec?.financeiro.margem : undefined,
+    comParecerProfissional: !!(e.notasProfissional && e.notasProfissional.trim()), responsavel: e.responsavelTecnico?.nome,
+  };
+}
+
 /** Cria o registro e recebe o número sequencial do sistema (coluna identity no Postgres). */
 export async function salvarNovo(estudo: EstudoViabilidade): Promise<EstudoViabilidade> {
   const { data: u } = await supabase.auth.getUser();
@@ -71,7 +89,7 @@ export async function salvarNovo(estudo: EstudoViabilidade): Promise<EstudoViabi
   const { data, error } = await supabase.from('viabilidades').insert({
     user_id: u.user.id, nome_estudo: estudo.nomeEstudo, solicitante: estudo.solicitante, perfil: estudo.perfil,
     inscricao: estudo.consulta?.inscricaoImobiliaria || estudo.geoportal?.inscricao || null,
-    endereco: estudo.consulta?.endereco || estudo.geoportal?.endereco || null, status: 'concluido', dados: estudo,
+    endereco: estudo.consulta?.endereco || estudo.geoportal?.endereco || null, status: 'concluido', dados: estudo, resumo: resumoEstudo(estudo),
   }).select('id, numero, codigo').single();
   if (error) throw new Error(error.message);
   const final = { ...estudo, id: data.id, numero: data.numero, codigo: data.codigo || codigoEstudo(data.numero) };
@@ -79,9 +97,10 @@ export async function salvarNovo(estudo: EstudoViabilidade): Promise<EstudoViabi
   return final;
 }
 
-export async function atualizar(estudo: EstudoViabilidade) {
+export async function atualizar(estudoComFlag: EstudoViabilidade) {
+  const { somenteLeitura: _sl, ...estudo } = estudoComFlag as EstudoViabilidade & { somenteLeitura?: boolean };
   if (!estudo.id) return salvarNovo(estudo);
-  const { error } = await supabase.from('viabilidades').update({ dados: estudo, nome_estudo: estudo.nomeEstudo, solicitante: estudo.solicitante, updated_at: new Date().toISOString() }).eq('id', estudo.id);
+  const { error } = await supabase.from('viabilidades').update({ dados: estudo, resumo: resumoEstudo(estudo), nome_estudo: estudo.nomeEstudo, solicitante: estudo.solicitante, updated_at: new Date().toISOString() }).eq('id', estudo.id);
   if (error) throw new Error(error.message);
   return estudo;
 }
@@ -92,8 +111,36 @@ export async function listar(): Promise<LinhaViabilidade[]> {
   return (data || []) as LinhaViabilidade[];
 }
 
-export async function obter(id: string): Promise<EstudoViabilidade | null> {
-  const { data, error } = await supabase.from('viabilidades').select('id, numero, codigo, dados').eq('id', id).maybeSingle();
+export interface LinhaResumo {
+  id: string; numero: number; codigo: string; nome_estudo: string; solicitante: string; perfil: string;
+  endereco: string | null; created_at: string; resumo: ResumoEstudo | null;
+}
+/** Estudos do usuário logado, só com o resumo (rápido para o painel). */
+export async function listarResumo(limite = 50): Promise<LinhaResumo[]> {
+  const { data: u } = await supabase.auth.getUser();
+  const { data, error } = await supabase.from('viabilidades').select('id, numero, codigo, nome_estudo, solicitante, perfil, endereco, created_at, resumo')
+    .eq('user_id', u.user?.id || '').order('numero', { ascending: false }).limit(limite);
   if (error) throw new Error(error.message);
-  return data ? { ...(data.dados as EstudoViabilidade), id: data.id, numero: data.numero, codigo: data.codigo } : null;
+  return (data || []) as LinhaResumo[];
+}
+
+export async function obter(id: string): Promise<(EstudoViabilidade & { somenteLeitura?: boolean }) | null> {
+  const { data, error } = await supabase.from('viabilidades').select('id, numero, codigo, dados, user_id').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const { data: u } = await supabase.auth.getUser();
+  // gestores e o administrador abrem estudos de outras pessoas só para consulta
+  return { ...(data.dados as EstudoViabilidade), id: data.id, numero: data.numero, codigo: data.codigo, somenteLeitura: !!u.user && data.user_id !== u.user.id };
+}
+
+export interface LinhaVisivel extends LinhaResumo { user_id: string; autor_nome: string | null; autor_email: string; empresa_nome: string | null; equipe_nome: string | null; meu: boolean }
+/** Estudos que posso ver: 'meus', 'equipe' (das pessoas que eu gerencio) ou 'todos'. */
+export async function estudosVisiveis(escopo: 'meus' | 'equipe' | 'todos', limite = 100): Promise<LinhaVisivel[]> {
+  const { data, error } = await supabase.rpc('estudos_visiveis', { escopo, limite });
+  if (error) {
+    // banco ainda sem o script de equipes: cai na lista antiga (só os meus)
+    if (/estudos_visiveis|function/i.test(error.message)) return escopo === 'equipe' ? [] : (await listarResumo(limite)).map((l) => ({ ...l, user_id: '', autor_nome: null, autor_email: '', empresa_nome: null, equipe_nome: null, meu: true }));
+    throw new Error(error.message);
+  }
+  return (data || []) as LinhaVisivel[];
 }
