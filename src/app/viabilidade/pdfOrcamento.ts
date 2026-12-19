@@ -1,6 +1,7 @@
 // PDF do orçamento preliminar de obra (mesma identidade visual do estudo de viabilidade).
 import { blocoAssinatura, logoNaCapa, logoNoCabecalho, marcaParaPDF, preparadoPorNaCapa, type MarcaUsuario } from './marca';
 import { jsPDF } from 'jspdf';
+import { prepararFoto } from './satelite';
 import { carregarFonte, escurecerBase, FONTE, textoPDF as t } from './pdf';
 import { imagemVolumetria } from './volumetria';
 import { AVISO_ORCAMENTO, NOME_CATEGORIA, PADROES, calcularOrcamento, type ParametrosOrcamento } from './orcamento';
@@ -26,6 +27,7 @@ export async function gerarPDFOrcamento(e: EstudoViabilidade, p: ParametrosOrcam
   await carregarFonte(doc);
   let logo: string | null = null;
   try { const b = await (await fetch('/logo-512.png')).blob(); logo = await new Promise<string>((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = erro; fr.readAsDataURL(b); }); } catch { logo = null; }
+  await prepararFoto(e.resultado).catch(() => null);
   const marca: MarcaUsuario | null = await marcaParaPDF(e as EstudoViabilidade & { somenteLeitura?: boolean });
   let y = M;
   let secao = 0;

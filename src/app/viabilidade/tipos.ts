@@ -220,7 +220,7 @@ export interface ResultadoEstudo {
   cenarios: Cenario[];
   recomendado: string;           // id do cenário
   criterioRecomendacao: 'lucro' | 'aproveitamento' | 'ideia';
-  lote: { poligono: Ponto[]; frenteIndice: number; frentes?: number[]; testada: number; profundidade: number };
+  lote: { poligono: Ponto[]; frenteIndice: number; frentes?: number[]; testada: number; profundidade: number; origem?: LonLat };
   entorno?: { lotes: Ponto[][]; edificacoes: { poligono: Ponto[]; altura: number }[] };
 }
 

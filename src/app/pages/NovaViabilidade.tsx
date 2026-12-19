@@ -312,7 +312,7 @@ export function NovaViabilidade() {
         <Button size="lg" onClick={executar} disabled={rodando || faltandoN > 0 || !nome || !solicitante || semCredito} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">
           {rodando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} Fazer estudo completo
         </Button>
-        <Button size="lg" variant="outline" onClick={abrirExemplo} disabled={rodando}>Ver estudo de exemplo (Ingleses)</Button>
+        {!lotes.length && <Button size="lg" variant="outline" onClick={abrirExemplo} disabled={rodando}>Ver estudo de exemplo (outro terreno)</Button>}
       </div>
       {!rodando && (faltandoN > 0 || !nome || !solicitante) && (
         <p className="text-sm text-red-600">Para liberar o estudo: {[!nome && 'nome do estudo', !solicitante && 'solicitante', ...descFaltando].filter(Boolean).join(' · ')}.</p>

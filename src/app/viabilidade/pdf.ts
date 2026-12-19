@@ -1,6 +1,7 @@
 // Gera o PDF do estudo de viabilidade (jsPDF, no navegador) com layout de caderno técnico.
 import { blocoAssinatura, logoNaCapa, logoNoCabecalho, marcaParaPDF, preparadoPorNaCapa, type MarcaUsuario } from './marca';
 import { jsPDF } from 'jspdf';
+import { prepararFoto } from './satelite';
 import { desenhoCorte, desenhoImplantacao } from './desenhos';
 import { REFERENCIAS_LEGAIS } from './legislacao';
 import { parecerAutomatico } from './parecer';
@@ -78,6 +79,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   // logomarca (PNG em public/) – se não carregar, o PDF segue só com o nome
   let logo: string | null = null;
   try { const b = await (await fetch('/logo-512.png')).blob(); logo = await new Promise<string>((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = erro; fr.readAsDataURL(b); }); } catch { logo = null; }
+  await prepararFoto(e.resultado).catch(() => null);
   const marca: MarcaUsuario | null = await marcaParaPDF(e as EstudoViabilidade & { somenteLeitura?: boolean });
   const codigo = e.codigo || 'VIA-RASCUNHO';
   const sumario: { n: string; titulo: string; pagina: number }[] = [];

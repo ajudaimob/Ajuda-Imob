@@ -16,6 +16,7 @@ import { opcoesDe, processarEstudo } from '../viabilidade/estudo';
 import { desenhoCorte, desenhoImplantacao } from '../viabilidade/desenhos';
 import { parecerAutomatico, SECOES_PARECER } from '../viabilidade/parecer';
 import { CORES_USO, montarVisualizador } from '../viabilidade/volumetria';
+import { prepararFoto } from '../viabilidade/satelite';
 import * as svc from '../viabilidade/servico';
 import { SeletorTipos } from '../viabilidade/SeletorTipos';
 import type { EstudoViabilidade, PremissasEstudo } from '../viabilidade/tipos';
@@ -63,16 +64,19 @@ export function ViabilidadeEstudo() {
   const r = estudo?.resultado;
   const op = estudo ? opcoesDe(estudo) : { incluirAnuncios: true, incluirValores: true };
   const cen = r?.cenarios.find((c) => c.id === sel) || r?.cenarios[0];
+  // foto de satélite do local (lote escolhido no mapa): carrega e redesenha a volumetria e a implantação
+  const [fotoVersao, setFotoVersao] = useState(0);
+  useEffect(() => { let vivo = true; if (r?.lote.origem) prepararFoto(r).then((f) => { if (vivo && f) setFotoVersao((v) => v + 1); }); return () => { vivo = false; }; }, [r?.lote.origem?.lon, r?.lote.origem?.lat]);
   const parecer = useMemo(() => (estudo && r ? { ...parecerAutomatico(estudo, r), ...(estudo.parecer || {}) } : {}), [estudo, r]);
   const imagens = useMemo(() => (r && cen && cen.niveis.length ? {
     implantacao: desenhoImplantacao(r, cen, 1400, 1000, (estudo?.consulta?.via || estudo?.geoportal?.via)?.nome || 'Via'),
     corte: desenhoCorte(r, cen, 1400, 900),
-  } : null), [r, cen, estudo]);
+  } : null), [r, cen, estudo, fotoVersao]);
 
   useEffect(() => {
     if (!ref3d.current || !r || !cen || !cen.niveis.length) return;
     return montarVisualizador(ref3d.current, r, cen, estilo3d);
-  }, [r, cen, estilo3d]);
+  }, [r, cen, estilo3d, fotoVersao]);
 
   if (erro) return <p className="text-red-600">{erro}</p>;
   if (!estudo || !r || !cen) return <div className="flex items-center gap-2 text-gray-500"><Loader2 className="w-4 h-4 animate-spin" /> Carregando estudo…</div>;
@@ -136,6 +140,12 @@ export function ViabilidadeEstudo() {
         </div>
       </div>
       {modoTeste && <BannerTeste estudo={estudo} />}
+      {id === 'exemplo' && (
+        <div className="rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-red-800">
+          <p className="font-bold">ESTUDO DE EXEMPLO – outro terreno (Rua Luiz Elias Daux, Ingleses, 941 m²)</p>
+          <p className="text-sm">Os números abaixo NÃO são do seu terreno. Para o estudo do seu lote, volte em "Novo estudo" e envie os 3 documentos dele.</p>
+        </div>
+      )}
 
       {alertas.length > 0 && (
         <Card className="border-amber-300 bg-amber-50"><CardContent className="pt-6 space-y-2">

@@ -251,8 +251,10 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
   let lote: Ponto[];
   let entorno: ResultadoEstudo['entorno'];
   let frente = 0;
+  let origem: LonLat | undefined;
   if (e.geoportal?.poligono && e.geoportal.poligono.length >= 4) {
     const proj = projetarLocal(e.geoportal.poligono);
+    origem = proj.origem;
     lote = simplificar(proj.pontos);
     if (e.geoportal.frentePonto) frente = arestaMaisProxima(lote, projetarPonto(proj.origem, e.geoportal.frentePonto));
     else if (e.geoportal.frenteIndice !== undefined && e.geoportal.frenteIndice < lote.length) frente = e.geoportal.frenteIndice;
@@ -442,6 +444,6 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
   return {
     areaReferencia: r2(areaRef), areaUtil: r2(areaUtil), divergenciasArea: divergencias, alertasDocumentos: alertas, zonaPrincipal: zona,
     incentivosAplicaveis, pavimentosMaximosIncentivados: pavMaxIncentivado, cenarios: cen, recomendado, criterioRecomendacao: comValores ? 'lucro' : 'aproveitamento',
-    lote: { poligono: lote, frenteIndice: frente, frentes, testada: r2(dims.testada), profundidade: r2(dims.profundidade) }, entorno,
+    lote: { poligono: lote, frenteIndice: frente, frentes, testada: r2(dims.testada), profundidade: r2(dims.profundidade), origem }, entorno,
   };
 }

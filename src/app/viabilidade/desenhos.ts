@@ -2,6 +2,7 @@
 import { afastamentoLateral } from './legislacao';
 import { centroide, dist, recuarPoligono } from './geometria';
 import type { Cenario, Ponto, ResultadoEstudo } from './tipos';
+import { fotoDoEstudo } from './satelite';
 
 const FONTE = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 const TINTA = '#1f2430';
@@ -107,33 +108,57 @@ export function desenhoImplantacao(res: ResultadoEstudo, cen: Cenario, W = 1600,
 
   ctx.save();
   ctx.beginPath(); ctx.rect(margem - 40, 30, areaW + 80, H - baseCarimbo - 40); ctx.clip();
+  // foto de satélite do local (quando o lote veio do mapa): imagem norte-acima, posta no mesmo giro do desenho
+  const foto = fotoDoEstudo(res);
+  if (foto) {
+    const lado = foto.imagem.width, sPx = (2 * foto.meiaLargura) / lado, th = -ang;
+    const cs = Math.cos(th), sn = Math.sin(th);
+    const p0 = tela(rot({ x: -foto.meiaLargura, y: foto.meiaLargura }));
+    ctx.save();
+    ctx.setTransform(esc * sPx * cs, -esc * sPx * sn, esc * sPx * sn, esc * sPx * cs, p0.x, p0.y);
+    ctx.drawImage(foto.imagem, 0, 0);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(0, 0, W, H);
+  }
   // entorno: lotes vizinhos e edificações
-  if (res.entorno) {
+  if (res.entorno && foto) {
+    for (const lv of res.entorno.lotes) { caminho(lv); ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1; ctx.stroke(); }
+  } else if (res.entorno) {
     for (const lv of res.entorno.lotes) { caminho(lv); ctx.fillStyle = '#f6f6f2'; ctx.fill(); ctx.strokeStyle = '#c9ccd2'; ctx.lineWidth = 1; ctx.stroke(); }
     for (const ed of res.entorno.edificacoes) { caminho(ed.poligono); ctx.fillStyle = padraoHachura(ctx, '#b3b7bf', 7, 1, '#eceef1'); ctx.fill(); ctx.strokeStyle = '#8f949c'; ctx.lineWidth = 1.2; ctx.stroke(); }
   }
   // via com calçadas, meio-fio e eixo
   const faixaY = (y0: number, y1: number, cor: string) => { const p = tela({ x: minX - 200, y: y0 }), q = tela({ x: maxX + 200, y: y1 }); ctx.fillStyle = cor; ctx.fillRect(p.x, p.y, q.x - p.x, q.y - p.y); };
-  faixaY(yFrente, yFrente - 3, '#eeebe5');
-  faixaY(yFrente - 3, yFrente - 14.6, '#d9dbe0');
-  faixaY(yFrente - 14.6, yFrente - 17.6, '#eeebe5');
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.setLineDash([18, 14]);
-  const e1 = tela({ x: minX - 200, y: yFrente - 8.8 }), e2 = tela({ x: maxX + 200, y: yFrente - 8.8 });
-  ctx.beginPath(); ctx.moveTo(e1.x, e1.y); ctx.lineTo(e2.x, e2.y); ctx.stroke(); ctx.setLineDash([]);
-  ctx.strokeStyle = '#9aa0aa'; ctx.lineWidth = 1.2;
-  for (const yy of [yFrente - 3, yFrente - 14.6]) { const p = tela({ x: minX - 200, y: yy }), q = tela({ x: maxX + 200, y: yy }); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
-  texto(ctx, nomeVia.toUpperCase(), tela({ x: (minX + maxX) / 2, y: 0 }).x, tela({ x: 0, y: yFrente - 5.6 }).y, 16, 700, '#5a606c', 'center');
+  if (!foto) {
+    faixaY(yFrente, yFrente - 3, '#eeebe5');
+    faixaY(yFrente - 3, yFrente - 14.6, '#d9dbe0');
+    faixaY(yFrente - 14.6, yFrente - 17.6, '#eeebe5');
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.setLineDash([18, 14]);
+    const e1 = tela({ x: minX - 200, y: yFrente - 8.8 }), e2 = tela({ x: maxX + 200, y: yFrente - 8.8 });
+    ctx.beginPath(); ctx.moveTo(e1.x, e1.y); ctx.lineTo(e2.x, e2.y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#9aa0aa'; ctx.lineWidth = 1.2;
+    for (const yy of [yFrente - 3, yFrente - 14.6]) { const p = tela({ x: minX - 200, y: yy }), q = tela({ x: maxX + 200, y: yy }); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
+  }
+  texto(ctx, nomeVia.toUpperCase(), tela({ x: (minX + maxX) / 2, y: 0 }).x, tela({ x: 0, y: yFrente - 5.6 }).y, 16, 700, foto ? '#ffffff' : '#5a606c', 'center');
   ctx.restore();
 
   // lote
-  caminho(lote); ctx.fillStyle = '#f3f8ee'; ctx.fill();
+  const fundoLote = foto ? 'rgba(243,248,238,0.5)' : '#f3f8ee';
+  caminho(lote); ctx.fillStyle = fundoLote; ctx.fill();
   // faixa de recuo hachurada
   const edif = recuarPoligono(lote, lote.map((_, i) => ((res.lote.frentes ?? [f]).includes(i) ? cen.afastamentoFrontal : afastamentoLateral(3))));
   if (edif.length) {
-    ctx.save(); caminho(lote); ctx.clip();
-    ctx.fillStyle = padraoHachura(ctx, '#9cc2e8', 12, 1); ctx.fill();
-    caminho(edif); ctx.fillStyle = '#f3f8ee'; ctx.fill();
-    ctx.restore();
+    if (foto) {
+      // só a faixa entre a divisa e o recuo (par-ímpar), para a foto continuar visível na área edificável
+      ctx.save(); ctx.beginPath();
+      for (const anel of [lote, edif]) anel.forEach((p, i) => { const q = tela(rot(p)); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); });
+      ctx.fillStyle = padraoHachura(ctx, '#9cc2e8', 12, 1.4); ctx.fill('evenodd'); ctx.restore();
+    } else {
+      ctx.save(); caminho(lote); ctx.clip();
+      ctx.fillStyle = padraoHachura(ctx, '#9cc2e8', 12, 1); ctx.fill();
+      caminho(edif); ctx.fillStyle = fundoLote; ctx.fill();
+      ctx.restore();
+    }
     caminho(edif); ctx.setLineDash([10, 6]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#2f6fd6'; ctx.stroke(); ctx.setLineDash([]);
   }
   // projeções
@@ -189,7 +214,7 @@ export function desenhoImplantacao(res: ResultadoEstudo, cen: Cenario, W = 1600,
   for (const [k, v] of quadro) { texto(ctx, k, px, y, 14, 400, '#4b5160'); texto(ctx, v, W - 30, y, 14, 600, TINTA, 'right'); ctx.strokeStyle = '#eceef2'; ctx.beginPath(); ctx.moveTo(px, y + 14); ctx.lineTo(W - 30, y + 14); ctx.stroke(); y += 30; }
   escalaGrafica(ctx, px, H - baseCarimbo - 70, esc);
 
-  carimbo(ctx, W, H, `Implantação – ${cen.nome}`, 'Esquemático, sem escala de impressão. Lote e entorno do Geoportal de Florianópolis.');
+  carimbo(ctx, W, H, `Implantação – ${cen.nome}`, foto ? 'Esquemático sobre foto de satélite (Esri World Imagery). Lote e entorno do Geoportal de Florianópolis.' : 'Esquemático, sem escala de impressão. Lote e entorno do Geoportal de Florianópolis.');
   return c.toDataURL('image/png');
 }
 

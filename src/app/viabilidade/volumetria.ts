@@ -9,6 +9,7 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { centroide, recuarPoligono } from './geometria';
 import type { Cenario, PavimentoCenario, Ponto, ResultadoEstudo } from './tipos';
+import { fotoDoEstudo } from './satelite';
 
 export const CORES_USO: Record<string, number> = {
   garagem: 0x9aa3ad, comercial: 0xd99a3e, residencial: 0x6d5bd0, casa: 0xe8dcc8, galpao: 0x5b8f88,
@@ -397,10 +398,19 @@ export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltu
   sol.shadow.bias = -0.0003; sol.shadow.normalBias = 0.03; sol.shadow.radius = 6;
   cena.add(sol, sol.target);
 
-  // base de maquete
-  const chao = new THREE.Mesh(new THREE.CircleGeometry(raio * 7 + 120, 72), new THREE.MeshStandardMaterial({ color: 0xefeeea, roughness: 1 }));
-  chao.rotateX(-Math.PI / 2); chao.position.set(c.x, -0.05, -c.y); chao.receiveShadow = true;
+  // base de maquete (com foto de satélite do local, quando o lote veio do mapa)
+  const foto = fotoDoEstudo(res);
+  const chao = new THREE.Mesh(new THREE.CircleGeometry(raio * 7 + 120, 72), new THREE.MeshStandardMaterial({ color: foto ? 0xd9dbd4 : 0xefeeea, roughness: 1 }));
+  chao.rotateX(-Math.PI / 2); chao.position.set(c.x, -0.08, -c.y); chao.receiveShadow = true;
   cena.add(chao);
+  if (foto) {
+    const tex = new THREE.CanvasTexture(foto.imagem);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const ladoFoto = foto.meiaLargura * 2;
+    const solo = new THREE.Mesh(new THREE.PlaneGeometry(ladoFoto, ladoFoto), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+    solo.rotateX(-Math.PI / 2); solo.position.set(0, -0.04, 0); solo.receiveShadow = true;
+    cena.add(solo);
+  }
   cena.fog = new THREE.Fog(0xf6f6f4, raio * 4 + 70, raio * 7 + 150);
 
   // via em tom neutro, calçadas elevadas, faixa central tracejada
@@ -411,11 +421,11 @@ export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltu
     { x: mid.x + ux * l / 2 + fora.x * d1, y: mid.y + uy * l / 2 + fora.y * d1 }, { x: mid.x - ux * l / 2 + fora.x * d1, y: mid.y - uy * l / 2 + fora.y * d1 },
   ]);
   const calcada = new THREE.MeshStandardMaterial({ color: 0xfbfbf9, roughness: 1 });
-  for (const [d0, d1] of [[0, 3], [14.6, 17.6]] as const) {
+  if (!foto) for (const [d0, d1] of [[0, 3], [14.6, 17.6]] as const) {
     const m = new THREE.Mesh(extrudar(faixa(d0, d1), 0.15, 0), calcada); m.receiveShadow = true; cena.add(m);
   }
-  cena.add(plano(faixa(3, 14.6), 0.01, new THREE.MeshStandardMaterial({ color: 0xc4c4c0, roughness: 1 })));
-  for (let k = -10; k <= 10; k++) {
+  if (!foto) cena.add(plano(faixa(3, 14.6), 0.01, new THREE.MeshStandardMaterial({ color: 0xc4c4c0, roughness: 1 })));
+  if (!foto) for (let k = -10; k <= 10; k++) {
     const p0 = { x: mid.x + ux * k * 6, y: mid.y + uy * k * 6 };
     cena.add(plano(ccw([
       { x: p0.x + fora.x * 8.72, y: p0.y + fora.y * 8.72 }, { x: p0.x + ux * 3 + fora.x * 8.72, y: p0.y + uy * 3 + fora.y * 8.72 },
@@ -429,10 +439,10 @@ export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltu
     for (const lv of res.entorno.lotes) {
       if (lv.length < 3) continue;
       const pts = ccw(lv);
-      cena.add(plano(pts, 0.015, matLoteViz));
-      cena.add(linhaPoligono(pts, 0.03, 0xc9c7c0));
+      if (!foto) cena.add(plano(pts, 0.015, matLoteViz));
+      cena.add(linhaPoligono(pts, 0.03, foto ? 0xffffff : 0xc9c7c0));
     }
-    const matMaquete = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    const matMaquete = foto ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, transparent: true, opacity: 0.55 }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
     for (const ed of res.entorno.edificacoes) {
       if (ed.poligono.length < 3) continue;
       const m = new THREE.Mesh(extrudar(ccw(ed.poligono), ed.altura, 0), matMaquete);
@@ -443,9 +453,9 @@ export function criarCena(res: ResultadoEstudo, cen: Cenario, opts: { limiteAltu
   }
 
   // lote: base levemente elevada, verde-acinzentado discreto, divisa marcada
-  const base = new THREE.Mesh(extrudar(lote, 0.12, 0), new THREE.MeshStandardMaterial({ color: 0xdfe6d3, roughness: 1 }));
+  const base = new THREE.Mesh(extrudar(lote, 0.12, 0), foto ? new THREE.MeshStandardMaterial({ color: 0xdfe6d3, roughness: 1, transparent: true, opacity: 0.45 }) : new THREE.MeshStandardMaterial({ color: 0xdfe6d3, roughness: 1 }));
   base.receiveShadow = true; cena.add(base);
-  cena.add(linhaPoligono(lote, 0.14, 0x3f6b35));
+  cena.add(linhaPoligono(lote, 0.14, foto ? 0xfacc15 : 0x3f6b35));
   const edif = recuarPoligono(lote, lote.map((_, i) => ((res.lote.frentes ?? [f]).includes(i) ? cen.afastamentoFrontal || 4 : 1.5)));
   if (edif.length) cena.add(linhaPoligono(edif, 0.15, 0x2563eb, true));
 
