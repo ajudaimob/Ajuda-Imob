@@ -35,11 +35,12 @@ export function Landing() {
         "Mapa de terrenos, zoneamento e incentivos",
         "Volumetria 3D e cenários de construção",
         "Para salvar e baixar o PDF, escolha um plano",
+        "A primeira avaliação também é grátis para ver",
       ],
     },
     {
-      nome: "Estudo avulso",
-      preco: "R$ 80",
+      nome: "Viabilidade avulsa",
+      preco: "R$ 150",
       periodo: "/estudo",
       descricao: "Para um terreno específico",
       destaque: false,
@@ -52,28 +53,30 @@ export function Landing() {
       ],
     },
     {
-      nome: "Pacote 5 estudos",
-      preco: "R$ 250",
+      nome: "5 viabilidades",
+      preco: "R$ 499",
       periodo: "/5 estudos",
-      descricao: "R$ 50 por estudo",
+      descricao: "R$ 99,80 por estudo + 1 avaliação de brinde",
       destaque: true,
       botao: "Começar",
       recursos: [
         "5 estudos completos com PDF",
+        "1 avaliação de imóvel de brinde",
         "Orçamento preliminar de cada obra",
         "Créditos sem prazo para usar",
         "Pagamento por PIX",
       ],
     },
     {
-      nome: "Pacote 10 estudos",
-      preco: "R$ 399,90",
+      nome: "10 viabilidades",
+      preco: "R$ 850",
       periodo: "/10 estudos",
-      descricao: "R$ 39,99 por estudo",
+      descricao: "R$ 85 por estudo + 2 avaliações de brinde",
       destaque: false,
       botao: "Começar",
       recursos: [
         "10 estudos completos com PDF",
+        "2 avaliações de imóvel de brinde",
         "Orçamento preliminar de cada obra",
         "Créditos sem prazo para usar",
         "Ideal para imobiliárias e construtoras",
@@ -291,13 +294,33 @@ export function Landing() {
             ))}
           </div>
 
-          <div className="mt-8 rounded-2xl border border-white/15 bg-white/10 backdrop-blur-md p-6 flex flex-wrap items-center gap-5 text-white">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center"><InfinityIcon className="w-7 h-7" /></div>
-            <div className="flex-1 min-w-[260px]">
-              <div className="flex items-center gap-2"><p className="text-xl font-bold">Plano mensal ilimitado</p><Badge className="bg-amber-400 text-gray-900">Em breve</Badge></div>
-              <p className="text-purple-100/90 text-sm mt-1">Estudos ilimitados todo mês para imobiliárias, construtoras e escritórios de arquitetura e engenharia.</p>
+          <div className="mt-12">
+            <h3 className="text-2xl md:text-3xl font-bold text-white mb-2">Avaliação de imóvel (PTAM ou laudo)</h3>
+            <p className="text-purple-100/90 mb-6">Pesquisa de anúncios em 10 km, cálculo pela NBR 14653 e documento com a sua marca e assinatura.</p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {[["Avaliação avulsa", "R$ 100", "/avaliação", "Para um imóvel específico"], ["5 avaliações", "R$ 400", "/5 avaliações", "R$ 80 por avaliação"], ["10 avaliações", "R$ 650", "/10 avaliações", "R$ 65 por avaliação"]].map(([n, pr, per, d], i) => (
+                <Card key={n} className={`bg-white/95 ${i === 1 ? "border-amber-400 border-2" : "border-white/20"} shadow-xl`}>
+                  <CardHeader>
+                    <CardTitle className="text-xl">{n}</CardTitle>
+                    <CardDescription>{d}</CardDescription>
+                    <div className="pt-3 flex items-baseline gap-1"><span className="text-3xl font-bold text-gray-900">{pr}</span><span className="text-gray-600">{per}</span></div>
+                  </CardHeader>
+                  <CardContent><Button className="w-full" variant={i === 1 ? "default" : "outline"} onClick={() => navigate("/cadastro")}>Começar</Button></CardContent>
+                </Card>
+              ))}
             </div>
-            <Button variant="outline" disabled className="bg-transparent border-white/40 text-white">Em breve</Button>
+          </div>
+
+          <div className="mt-8 rounded-2xl border border-white/15 bg-white/10 backdrop-blur-md p-6 text-white">
+            <div className="flex flex-wrap items-center gap-4 mb-4">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center"><InfinityIcon className="w-7 h-7" /></div>
+              <div className="flex items-center gap-2"><p className="text-xl font-bold">Planos mensais ilimitados</p><Badge className="bg-amber-400 text-gray-900">Em breve</Badge></div>
+            </div>
+            <div className="grid sm:grid-cols-3 gap-3 text-sm">
+              {[["Só viabilidades", "Estudos de viabilidade ilimitados todo mês"], ["Só avaliações", "Avaliações de imóvel ilimitadas todo mês"], ["Viabilidades + avaliações", "Os dois ilimitados, para imobiliárias, construtoras e escritórios"]].map(([n, d]) => (
+                <div key={n} className="rounded-xl bg-white/10 border border-white/15 p-4"><p className="font-semibold">{n}</p><p className="text-purple-100/90">{d}</p></div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -306,7 +329,7 @@ export function Landing() {
       <section className="py-20 px-4 bg-gradient-to-br from-purple-600 to-blue-600">
         <div className="container mx-auto max-w-4xl text-center">
           <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">Seu próximo terreno merece um estudo antes da decisão</h2>
-          <p className="text-xl text-purple-100 mb-8">Faça o primeiro estudo grátis e veja o resultado completo na tela.</p>
+          <p className="text-xl text-purple-100 mb-8">Faça o primeiro estudo e a primeira avaliação grátis e veja o resultado completo na tela.</p>
           <Button size="lg" variant="secondary" onClick={() => navigate("/cadastro")} className="gap-2">
             Criar conta e fazer o teste <ArrowRight className="w-4 h-4" />
           </Button>

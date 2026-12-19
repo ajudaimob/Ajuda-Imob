@@ -15,7 +15,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   };
   const centroide = b.centroide as LonLat;
   if (!centroide || !tipo || !area) return res.status(400).json({ error: 'Informe o tipo, a área e a localização do imóvel.' });
-  const pagamento = await verificarPagamento(u, String(ref || 'sem-ref'));
+  const pagamento = await verificarPagamento(u, String(ref || 'sem-ref'), 'avaliacao');
   if (pagamento.erro) return res.status(402).json({ error: pagamento.erro });
 
   const terreno = /terreno/i.test(tipo);

@@ -29,7 +29,9 @@ export function NovaAvaliacao() {
   const local = useLocation();
   const { acesso } = useAcesso();
   const cobra = !!acesso?.cobranca_pix_ativa && !acesso.isento && !acesso.is_admin;
-  const semCredito = cobra && !acesso!.pagamento_em_dia && !acesso!.teste_disponivel;
+  const avEmDia = acesso?.avaliacao_em_dia ?? acesso?.pagamento_em_dia;
+  const testeAv = acesso?.teste_avaliacao_disponivel ?? acesso?.teste_disponivel;
+  const semCredito = cobra && !avEmDia && !testeAv;
   const [lote] = useState<LoteAvaliacao | null>(() => {
     const doEstado = (local.state as any)?.lote as LoteAvaliacao | undefined;
     if (doEstado) return doEstado;
@@ -205,9 +207,9 @@ export function NovaAvaliacao() {
       {cobra && (
         <div className={`rounded-xl border p-4 flex flex-wrap items-center gap-3 text-sm ${semCredito ? 'border-red-200 bg-red-50' : 'border-purple-200 bg-purple-50'}`}>
           <p className="flex-1 min-w-[260px]">
-            {semCredito ? <><b>Você não tem créditos.</b> Compre um avulso ou um pacote para fazer a avaliação.</>
-              : acesso!.teste_disponivel && !acesso!.pagamento_em_dia ? <><b>Sua primeira avaliação é um teste grátis.</b> Você vê o resultado na tela; para salvar e baixar o PDF, usa 1 crédito.</>
-              : <>Você tem <b>{acesso!.creditos_estudos} crédito(s)</b>. Esta avaliação usa 1 crédito.</>}
+            {semCredito ? <><b>Você não tem créditos de avaliação.</b> Compre uma avaliação avulsa (R$ 100) ou um pacote para continuar.</>
+              : testeAv && !avEmDia ? <><b>Sua primeira avaliação é grátis para ver.</b> O resultado completo aparece na tela; para salvar e baixar o PDF, é preciso comprar uma avaliação.</>
+              : <>Você tem <b>{acesso!.creditos_avaliacoes ?? 0} crédito(s) de avaliação</b>. Esta avaliação usa 1 crédito.</>}
           </p>
           <Button size="sm" variant={semCredito ? 'default' : 'outline'} onClick={() => navigate('/dashboard/meu-plano')}>{semCredito ? 'Comprar créditos' : 'Ver planos'}</Button>
         </div>

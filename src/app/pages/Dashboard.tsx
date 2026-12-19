@@ -244,7 +244,7 @@ export function Dashboard() {
                     <p className="text-xs text-gray-600 mt-0.5">{acesso.teste_disponivel ? 'O seu primeiro estudo é um teste grátis.' : acesso.creditos_estudos ? 'Cada estudo novo usa 1 crédito.' : 'Compre créditos para fazer novos estudos.'}</p>
                   </div>}
               {svc.lerEstudoTeste() && <Link to="/dashboard/viabilidade/teste" className="block text-amber-700 hover:underline text-sm font-medium">Você tem um estudo teste para liberar</Link>}
-              <Link to="/dashboard/meu-plano" className="text-purple-700 hover:underline text-sm">{acesso?.cobranca_pix_ativa && !acesso.isento && !acesso.is_admin ? 'Comprar créditos (avulso R$ 80 · 5 por R$ 250 · 10 por R$ 399,90)' : 'Ver meu plano'}</Link>
+              <Link to="/dashboard/meu-plano" className="text-purple-700 hover:underline text-sm">{acesso?.cobranca_pix_ativa && !acesso.isento && !acesso.is_admin ? 'Comprar créditos (viabilidade R$ 150 · avaliação R$ 100 · pacotes com desconto)' : 'Ver meu plano'}</Link>
             </CardContent>
           </Card>
 

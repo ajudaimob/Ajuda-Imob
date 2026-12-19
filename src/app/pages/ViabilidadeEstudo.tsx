@@ -327,7 +327,7 @@ function BannerTeste({ estudo }: { estudo: EstudoViabilidade }) {
     try { const salvo = await svc.liberarEstudoTeste(estudo); recarregarAcesso(); navigate(`/dashboard/viabilidade/${salvo.id}`); }
     catch (e: any) { alert(e.message); } finally { setLiberando(false); }
   };
-  const PLANOS: [string, string, string][] = [['estudo-avulso', 'Estudo avulso', 'R$ 80'], ['pacote-5', 'Pacote 5 estudos', 'R$ 250'], ['pacote-10', 'Pacote 10 estudos', 'R$ 399,90']];
+  const PLANOS: [string, string, string][] = [['estudo-avulso', 'Viabilidade avulsa', 'R$ 150'], ['pacote-5', '5 viabilidades + 1 avaliação', 'R$ 499'], ['pacote-10', '10 viabilidades + 2 avaliações', 'R$ 850']];
   return (
     <Card className="border-2 border-amber-300 bg-gradient-to-r from-amber-50 to-white">
       <CardContent className="p-5 flex flex-wrap items-center gap-4">

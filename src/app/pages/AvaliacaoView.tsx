@@ -101,12 +101,12 @@ export function AvaliacaoView() {
         </div>
         <div className="flex flex-wrap gap-2">
           {mudou && podeEditar && !teste && <Button onClick={salvar} disabled={!!ocupado} className="gap-2">{ocupado === 'salvar' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}Salvar alterações</Button>}
-          {teste ? <Button onClick={liberar} disabled={!!ocupado} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">{ocupado === 'liberar' && <Loader2 className="w-4 h-4 animate-spin" />}Salvar e liberar o PDF (1 crédito)</Button>
+          {teste ? <Button onClick={liberar} disabled={!!ocupado} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">{ocupado === 'liberar' && <Loader2 className="w-4 h-4 animate-spin" />}Salvar e liberar o PDF (1 crédito de avaliação)</Button>
             : <Button onClick={baixar} disabled={!!ocupado || !prontoPDF} title={prontoPDF ? '' : 'Informe o valor da sua avaliação'} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">{ocupado === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}Baixar PTAM em PDF</Button>}
           {acesso?.is_admin && !teste && <Button variant="outline" onClick={excluir} disabled={!!ocupado} className="gap-2 text-red-600"><Trash2 className="w-4 h-4" />Excluir</Button>}
         </div>
       </div>
-      {teste && <div className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm">Esta é a sua avaliação teste grátis: o resultado está completo aqui na tela. Para salvar e baixar o PDF assinado, use 1 crédito.</div>}
+      {teste && <div className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm">Esta é a sua avaliação teste grátis: o resultado está completo aqui na tela. Para salvar e baixar o PDF, compre uma avaliação em "Meu plano" e use 1 crédito de avaliação.</div>}
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="bg-gradient-to-br from-purple-600 to-blue-600 text-white border-0"><CardContent className="p-5"><p className="text-xs uppercase opacity-80">Indicado pela amostra</p><p className="text-3xl font-bold mt-1">{R$(r.valorMercado)}</p><p className="text-xs opacity-80 mt-1">{R$(r.media)}/m² · {n0(a.imovel.area)} m²</p></CardContent></Card>

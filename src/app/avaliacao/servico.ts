@@ -96,7 +96,7 @@ const CHAVE_TESTE = 'avaliacao-teste';
 export function guardarTeste(a: Avaliacao) { try { localStorage.setItem(CHAVE_TESTE, JSON.stringify(a)); } catch { /* sem espaço: segue só em memória */ } }
 export function lerTeste(): Avaliacao | null { try { return JSON.parse(localStorage.getItem(CHAVE_TESTE) || 'null'); } catch { return null; } }
 export async function liberarTeste(a: Avaliacao): Promise<Avaliacao> {
-  const { data: ref, error } = await supabase.rpc('usar_credito_estudo');
+  const { data: ref, error } = await supabase.rpc('usar_credito_avaliacao');
   if (error) throw new Error(error.message);
   const salva = await salvarNova(a, String(ref));
   try { localStorage.removeItem(CHAVE_TESTE); } catch { /* nada */ }

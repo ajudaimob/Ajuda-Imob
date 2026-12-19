@@ -23,6 +23,9 @@ export interface Acesso {
   isento?: boolean;
   teste_disponivel?: boolean;
   teste_ref?: string | null;
+  creditos_avaliacoes?: number;
+  teste_avaliacao_disponivel?: boolean;
+  avaliacao_em_dia?: boolean;
   /** true quando o banco ainda não tem o script ACESSO_SUPABASE.sql (o sistema funciona como antes) */
   legado?: boolean;
 }

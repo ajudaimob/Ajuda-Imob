@@ -9,7 +9,7 @@ import { Badge } from '../components/ui/badge';
 import { CheckCircle2, Copy, HardHat, Loader2, QrCode, Unlock, User } from 'lucide-react';
 import { formatarReais, recarregarAcesso, useAcesso } from '../acesso/acesso';
 
-interface Plano { id: string; nome: string; descricao?: string; publico: string; valor_centavos: number; dias_acesso: number; creditos_estudos: number }
+interface Plano { id: string; nome: string; descricao?: string; publico: string; valor_centavos: number; dias_acesso: number; creditos_estudos: number; creditos_avaliacoes?: number }
 interface Cobranca { id: string; plano_id: string; valor_centavos: number; status: string; pix_copia_cola?: string; pix_qr_base64?: string; expira_em?: string }
 
 export function MeuPlano() {
@@ -75,10 +75,15 @@ export function MeuPlano() {
                 : acesso.is_admin ? 'Administrador: acesso sem cobrança.'
                 : acesso.isento ? 'Sua conta não paga pelos estudos.'
                 : ate && ate > new Date() ? `Assinatura em dia até ${ate.toLocaleDateString('pt-BR')}.`
-                : acesso.creditos_estudos > 0 ? `Você tem ${acesso.creditos_estudos} crédito(s): cada estudo novo usa 1.` : acesso.teste_disponivel ? 'Você ainda tem o estudo teste grátis. Depois dele, compre créditos abaixo.' : 'Sem créditos: compre um estudo avulso ou um pacote para fazer novos estudos.'}
+                : `Créditos: ${acesso.creditos_estudos} de viabilidade e ${acesso.creditos_avaliacoes ?? 0} de avaliação. Cada estudo ou avaliação novo usa 1 crédito do seu tipo.`}
             </p>
           </div>
-          <Badge variant={acesso.pagamento_em_dia ? 'default' : acesso.teste_disponivel ? 'secondary' : 'destructive'}>{acesso.pagamento_em_dia ? (acesso.creditos_estudos && !acesso.isento ? `${acesso.creditos_estudos} crédito(s)` : 'Liberado') : acesso.teste_disponivel ? 'Teste grátis disponível' : 'Sem créditos'}</Badge>
+          {acesso.cobranca_pix_ativa && !acesso.isento && !acesso.is_admin ? (
+            <div className="flex gap-2">
+              <Badge variant={acesso.creditos_estudos > 0 ? 'default' : 'secondary'}>{acesso.creditos_estudos} viabilidade(s)</Badge>
+              <Badge variant={(acesso.creditos_avaliacoes ?? 0) > 0 ? 'default' : 'secondary'}>{acesso.creditos_avaliacoes ?? 0} avaliação(ões)</Badge>
+            </div>
+          ) : <Badge>Liberado</Badge>}
         </CardContent>
       </Card>
 
@@ -92,30 +97,47 @@ export function MeuPlano() {
       )}
 
       <Card>
-        <CardHeader><CardTitle>Planos</CardTitle><CardDescription>Estudos disponíveis por enquanto só para terrenos em Florianópolis/SC (em breve outras cidades). {acesso.cobranca_pix_ativa ? 'Pague com PIX: os créditos entram assim que o pagamento é confirmado. Cada estudo usa 1 crédito; quando acabar, é só comprar de novo.' : 'A cobrança via PIX será ativada em breve. Os valores abaixo são de referência.'}</CardDescription></CardHeader>
-        <CardContent className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className={`rounded-xl border p-4 flex flex-col gap-2 ${acesso.teste_disponivel ? 'border-green-300 bg-green-50' : 'opacity-70'}`}>
-            <p className="font-semibold">Teste grátis</p>
-            <p className="text-2xl font-bold">R$ 0</p>
-            <p className="text-xs font-semibold text-green-700">1 estudo para conhecer</p>
-            <p className="text-sm text-gray-500 flex-1">Estudo completo na tela. Para salvar, baixar o PDF e pedir o orçamento, escolha um plano.</p>
-            {acesso.teste_disponivel
-              ? <Button variant="outline" className="border-green-400" onClick={() => navigate('/dashboard/nova-viabilidade')}>Fazer o estudo teste</Button>
-              : <p className="text-xs text-gray-500">{acesso.isento || !acesso.cobranca_pix_ativa ? 'Sua conta não precisa de teste.' : 'Teste já utilizado.'}</p>}
-          </div>
-          {meus.map((p) => (
-            <div key={p.id} className={`rounded-xl border p-4 flex flex-col gap-2 ${sugerido === p.id ? 'border-purple-600 ring-2 ring-purple-200' : ''}`}>
-              <p className="font-semibold">{p.nome}</p>
-              <p className="text-2xl font-bold">{formatarReais(p.valor_centavos)}<span className="text-sm font-normal text-gray-500">{p.dias_acesso ? ` / ${p.dias_acesso} dias` : p.creditos_estudos > 1 ? ` · ${formatarReais(Math.round(p.valor_centavos / p.creditos_estudos))} por estudo` : ''}</span></p>
-              {p.creditos_estudos > 0 && <p className="text-xs font-semibold text-purple-700">{p.creditos_estudos} crédito{p.creditos_estudos > 1 ? 's' : ''} de estudo</p>}
-              <p className="text-sm text-gray-500 flex-1">{p.descricao}</p>
-              <Button disabled={!acesso.cobranca_pix_ativa || !!gerando} onClick={() => pagar(p)} className="gap-2">{gerando === p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <QrCode className="w-4 h-4" />}Pagar com PIX</Button>
+        <CardHeader><CardTitle>Planos</CardTitle><CardDescription>Por enquanto só para imóveis em Florianópolis/SC (em breve outras cidades). {acesso.cobranca_pix_ativa ? 'Pague com PIX: os créditos entram assim que o pagamento é confirmado e não têm prazo para usar.' : 'A cobrança via PIX será ativada em breve. Os valores abaixo são de referência.'}</CardDescription></CardHeader>
+        <CardContent className="space-y-6">
+          {([['estudo', 'Estudos de viabilidade', 'Teste grátis', 'Veja o primeiro estudo completo na tela. Para salvar e baixar o PDF, escolha um plano.', acesso.teste_disponivel, '/dashboard/nova-viabilidade', 'Fazer o estudo teste'],
+            ['avaliacao', 'Avaliações de imóvel (PTAM ou laudo)', 'Teste grátis', 'Veja a primeira avaliação completa na tela. Para salvar e baixar o PDF, compre uma avaliação.', acesso.teste_avaliacao_disponivel, '/dashboard/mapa-viabilidade?para=avaliacao', 'Fazer a avaliação teste']] as const).map(([tipo, titulo, rotTeste, txtTeste, temTesteTipo, rota, botao]) => {
+            const lista = meus.filter((p) => (tipo === 'estudo' ? p.creditos_estudos > 0 : !p.creditos_estudos && (p.creditos_avaliacoes ?? 0) > 0));
+            return (
+              <div key={tipo} className="space-y-3">
+                <p className="font-semibold text-gray-900">{titulo}</p>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className={`rounded-xl border p-4 flex flex-col gap-2 ${temTesteTipo ? 'border-green-300 bg-green-50' : 'opacity-70'}`}>
+                    <p className="font-semibold">{rotTeste}</p>
+                    <p className="text-2xl font-bold">R$ 0</p>
+                    <p className="text-sm text-gray-500 flex-1">{txtTeste}</p>
+                    {temTesteTipo
+                      ? <Button variant="outline" className="border-green-400" onClick={() => navigate(rota)}>{botao}</Button>
+                      : <p className="text-xs text-gray-500">{acesso.isento || !acesso.cobranca_pix_ativa ? 'Sua conta não precisa de teste.' : 'Teste já utilizado.'}</p>}
+                  </div>
+                  {lista.map((p) => {
+                    const qtd = tipo === 'estudo' ? p.creditos_estudos : p.creditos_avaliacoes || 0;
+                    return (
+                      <div key={p.id} className={`rounded-xl border p-4 flex flex-col gap-2 ${sugerido === p.id ? 'border-purple-600 ring-2 ring-purple-200' : ''}`}>
+                        <p className="font-semibold">{p.nome}</p>
+                        <p className="text-2xl font-bold">{formatarReais(p.valor_centavos)}</p>
+                        {qtd > 1 && <p className="text-xs text-gray-500">{formatarReais(Math.round(p.valor_centavos / qtd))} por {tipo === 'estudo' ? 'estudo' : 'avaliação'}</p>}
+                        {tipo === 'estudo' && (p.creditos_avaliacoes ?? 0) > 0 && <Badge className="w-fit bg-amber-100 text-amber-800 hover:bg-amber-100">+ {p.creditos_avaliacoes} avaliação{(p.creditos_avaliacoes ?? 0) > 1 ? 'ões' : ''} de brinde</Badge>}
+                        <p className="text-sm text-gray-500 flex-1">{p.descricao}</p>
+                        <Button disabled={!acesso.cobranca_pix_ativa || !!gerando} onClick={() => pagar(p)} className="gap-2">{gerando === p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <QrCode className="w-4 h-4" />}Pagar com PIX</Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+          <div className="rounded-xl border border-dashed p-4 space-y-3 opacity-90">
+            <div className="flex items-center gap-2"><p className="font-semibold">Planos mensais ilimitados</p><Badge variant="secondary">Em breve</Badge></div>
+            <div className="grid sm:grid-cols-3 gap-3 text-sm">
+              {[['Só viabilidades', 'Estudos de viabilidade ilimitados todo mês'], ['Só avaliações', 'Avaliações de imóvel ilimitadas todo mês'], ['Viabilidades + avaliações', 'Os dois ilimitados, para imobiliárias, construtoras e escritórios']].map(([n, d]) => (
+                <div key={n} className="rounded-lg bg-gray-50 p-3"><p className="font-medium">{n}</p><p className="text-gray-500">{d}</p></div>
+              ))}
             </div>
-          ))}
-          {!meus.length && <p className="text-sm text-gray-500">Nenhum plano cadastrado ainda.</p>}
-          <div className="rounded-xl border border-dashed p-4 flex flex-col gap-2 opacity-80 sm:col-span-2 lg:col-span-4">
-            <div className="flex items-center gap-2"><p className="font-semibold">Plano mensal ilimitado</p><Badge variant="secondary">Em breve</Badge></div>
-            <p className="text-sm text-gray-500">Estudos ilimitados todo mês para imobiliárias, construtoras e escritórios de arquitetura e engenharia.</p>
           </div>
         </CardContent>
       </Card>

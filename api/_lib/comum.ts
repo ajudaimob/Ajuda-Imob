@@ -41,23 +41,29 @@ export function supabaseServidor() {
  * O crédito é usado uma vez por estudo (identificado por `ref`). Sem crédito, a primeira vez vira o
  * estudo teste grátis: roda inteiro, mas só para ver (não salva nem gera PDF até pagar).
  */
-export async function verificarPagamento(u: NonNullable<Awaited<ReturnType<typeof usuarioAutenticado>>>, ref: string): Promise<{ erro?: string; teste?: boolean }> {
+export async function verificarPagamento(u: NonNullable<Awaited<ReturnType<typeof usuarioAutenticado>>>, ref: string, tipo: 'estudo' | 'avaliacao' = 'estudo'): Promise<{ erro?: string; teste?: boolean }> {
   const a: any = u.acesso;
   if (!a || !a.cobranca_pix_ativa || a.is_admin || a.isento) return {};
   if (a.acesso_ate && new Date(a.acesso_ate) > new Date()) return {};
   const sb = supabaseServidor();
   const { data: ja } = await sb.from('consumos_estudo').select('id').eq('user_id', u.user.id).eq('ref', ref).maybeSingle();
   if (ja) return {};
-  if (a.creditos_estudos > 0) {
-    const { error } = await sb.rpc('consumir_credito_estudo', { usuario: u.user.id, referencia: ref });
+  const ava = tipo === 'avaliacao';
+  const creditos = ava ? a.creditos_avaliacoes : a.creditos_estudos;
+  if (creditos > 0) {
+    const { error } = await sb.rpc(ava ? 'consumir_credito_avaliacao' : 'consumir_credito_estudo', { usuario: u.user.id, referencia: ref });
     return error ? { erro: `Não foi possível usar o crédito: ${error.message}` } : {};
   }
-  if (a.teste_ref && a.teste_ref === ref) return { teste: true };   // outro lote do mesmo estudo teste
-  if (a.teste_disponivel) {
-    const { error } = await sb.from('profiles').update({ teste_usado: true, teste_ref: ref }).eq('id', u.user.id);
-    return error ? { erro: `Não foi possível iniciar o estudo teste: ${error.message}` } : { teste: true };
+  const testeRef = ava ? a.teste_avaliacao_ref : a.teste_ref;
+  const testeLivre = ava ? a.teste_avaliacao_disponivel : a.teste_disponivel;
+  if (testeRef && testeRef === ref) return { teste: true };   // outra etapa do mesmo teste
+  if (testeLivre) {
+    const { error } = await sb.from('profiles').update(ava ? { teste_avaliacao_usado: true, teste_avaliacao_ref: ref } : { teste_usado: true, teste_ref: ref }).eq('id', u.user.id);
+    return error ? { erro: `Não foi possível iniciar o teste grátis: ${error.message}` } : { teste: true };
   }
-  return { erro: 'Você não tem créditos de estudo. Compre um estudo avulso (R$ 80) ou um pacote em "Meu plano" e pague com PIX.' };
+  return { erro: ava
+    ? 'Você não tem créditos de avaliação. Compre uma avaliação avulsa (R$ 100) ou um pacote em "Meu plano" e pague com PIX.'
+    : 'Você não tem créditos de estudo. Compre uma viabilidade avulsa (R$ 150) ou um pacote em "Meu plano" e pague com PIX.' };
 }
 
 export function claude() {

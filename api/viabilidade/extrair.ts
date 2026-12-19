@@ -66,7 +66,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (cors(req, res)) return;
   const u = await usuarioAutenticado(req);
   if (!u) return res.status(401).json({ error: 'Faça login (ou aguarde a aprovação do seu cadastro).' });
-  const pagamento = await verificarPagamento(u, String(req.body?.ref || req.body?.arquivos?.[0]?.url?.split('?')[0]?.split('/').slice(-2, -1)[0] || 'sem-ref'));
+  const pagamento = await verificarPagamento(u, String(req.body?.ref || req.body?.arquivos?.[0]?.url?.split('?')[0]?.split('/').slice(-2, -1)[0] || 'sem-ref'), req.body?.modo === 'avaliacao' ? 'avaliacao' : 'estudo');
   if (pagamento.erro) return res.status(402).json({ error: pagamento.erro });
   try {
     const arquivos: { tipo: 'consulta' | 'ambiental' | 'matricula'; url: string }[] = req.body?.arquivos || [];
