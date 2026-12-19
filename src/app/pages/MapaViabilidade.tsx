@@ -1,7 +1,7 @@
 // Mapa de lotes no estilo do Geoportal de Florianópolis: o usuário clica nos terrenos (um ou vários vizinhos)
 // e segue para o estudo de viabilidade com eles já preenchidos.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { buffer, featureCollection, polygon, multiPolygon, union, booleanPointInPolygon, point } from '@turf/turf';
@@ -9,7 +9,7 @@ import { Card, CardContent } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
-import { ArrowRight, Layers, Loader2, MapPin, MousePointerClick, Search, Trash2, X, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, BadgeDollarSign, Layers, Loader2, MapPin, MousePointerClick, Search, Trash2, X, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import * as svc from '../viabilidade/servico';
 import type { LoteMapa } from '../viabilidade/mapaLotes';
 
@@ -35,6 +35,10 @@ const fmtArea = (m2: number) => `${m2.toLocaleString('pt-BR', { maximumFractionD
 
 export function MapaViabilidade() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const paraAvaliacao = params.get('para') === 'avaliacao';
+  const avaliacaoRef = useRef(paraAvaliacao); avaliacaoRef.current = paraAvaliacao;
+  const ultimoClique = useRef<{ lon: number; lat: number } | null>(null);
   const elMapa = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
   const camadaSel = useRef<L.GeoJSON | null>(null);
@@ -91,6 +95,7 @@ export function MapaViabilidade() {
   const alternar = (l: LoteMapa) => {
     const atual = selRef.current;
     if (atual.some((x) => x.inscricao === l.inscricao)) { setSelecionados(atual.filter((x) => x.inscricao !== l.inscricao)); return; }
+    if (avaliacaoRef.current) { setSelecionados([l]); return; }   // avaliação: um imóvel só
     if (atual.length >= MAX_LOTES) { setAviso(`Escolha no máximo ${MAX_LOTES} lotes por estudo.`); return; }
     setSelecionados([...atual, l]);
   };
@@ -102,6 +107,7 @@ export function MapaViabilidade() {
     const ja = selRef.current.find((l) => booleanPointInPolygon(point([lon, lat]), geoLote(l) as any));
     if (ja) { alternar(ja); return; }
     setCarregando(true); setAviso(null);
+    ultimoClique.current = { lon, lat };
     try {
       const [lote, z] = await Promise.all([svc.loteNoPonto(lon, lat), svc.zonaNoPonto(lon, lat).catch(() => null)]);
       if (!lote) { setAviso('Nenhum lote do cadastro da Prefeitura neste ponto (pode ser rua, área pública ou lote sem cadastro).'); return; }
@@ -134,15 +140,26 @@ export function MapaViabilidade() {
     navigate('/dashboard/nova-viabilidade', { state: { lotes } });
   };
 
+  const avaliar = () => {
+    const l = selecionados[0]; if (!l) return;
+    const anel = l.aneis[0] || [];
+    const centro = anel.length ? { lon: anel.reduce((s, p) => s + p[0], 0) / anel.length, lat: anel.reduce((s, p) => s + p[1], 0) / anel.length } : null;
+    const c = ultimoClique.current;
+    const dentro = c && booleanPointInPolygon(point([c.lon, c.lat]), geoLote(l) as any);
+    const lote = { inscricao: l.inscricao, endereco: l.endereco, bairro: l.bairro, area: l.area, aneis: l.aneis, ponto: dentro ? c : centro };
+    sessionStorage.setItem('avaliacao-lote', JSON.stringify(lote));
+    navigate('/dashboard/nova-avaliacao', { state: { lote } });
+  };
+
   return (
     <div className="space-y-4">
       <style>{`.rotulo-lote{background:#6d28d9;color:#fff;border:2px solid #fff;border-radius:999px;font-weight:700;font-size:12px;width:24px;height:24px;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.3)}.rotulo-lote:before{display:none}.leaflet-container{font-family:inherit}`}</style>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Mapa de terrenos</h1>
-          <p className="text-gray-500 mt-1">Florianópolis · clique no terreno para escolher. Para juntar terrenos vizinhos, clique em cada um deles.</p>
+          <h1 className="text-3xl font-bold text-gray-900">{paraAvaliacao ? 'Onde fica o imóvel?' : 'Mapa de terrenos'}</h1>
+          <p className="text-gray-500 mt-1">{paraAvaliacao ? 'Florianópolis · aproxime o mapa e clique no lote do imóvel (para apartamento ou sala, clique no prédio).' : 'Florianópolis · clique no terreno para escolher. Para juntar terrenos vizinhos, clique em cada um deles.'}</p>
         </div>
-        <Button variant="outline" onClick={() => navigate('/dashboard/nova-viabilidade')}>Prefiro informar sem o mapa</Button>
+        {!paraAvaliacao && <Button variant="outline" onClick={() => navigate('/dashboard/nova-viabilidade')}>Prefiro informar sem o mapa</Button>}
       </div>
 
       <div className="relative rounded-2xl overflow-hidden border shadow-sm" style={{ height: 'calc(100vh - 220px)', minHeight: 520 }}>
@@ -186,7 +203,7 @@ export function MapaViabilidade() {
         <Card className="absolute bottom-3 left-3 z-[500] w-[min(400px,calc(100%-24px))] shadow-lg">
           <CardContent className="p-4 space-y-3">
             {!selecionados.length ? (
-              <div className="flex items-start gap-3 text-sm text-gray-600"><MousePointerClick className="w-5 h-5 text-purple-600 shrink-0" /><span>Aproxime o mapa e clique no terreno. Clique em outros terrenos vizinhos para estudar todos juntos (remembramento). Clique de novo para tirar.</span></div>
+              <div className="flex items-start gap-3 text-sm text-gray-600"><MousePointerClick className="w-5 h-5 text-purple-600 shrink-0" /><span>{paraAvaliacao ? 'Aproxime o mapa e clique no lote do imóvel que vai ser avaliado.' : 'Aproxime o mapa e clique no terreno. Clique em outros terrenos vizinhos para estudar todos juntos (remembramento). Clique de novo para tirar.'}</span></div>
             ) : (
               <>
                 <div className="flex items-center justify-between">
@@ -207,10 +224,13 @@ export function MapaViabilidade() {
                 {selecionados.length > 1 && (vizinhos
                   ? <p className="text-xs text-green-700 flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />Lotes vizinhos: serão estudados como um terreno só.</p>
                   : <p className="text-xs text-red-600 flex items-center gap-1"><AlertTriangle className="w-4 h-4" />Os lotes não se encostam. Escolha só terrenos vizinhos.</p>)}
-                <Button className="w-full gap-2 bg-gradient-to-r from-purple-600 to-blue-600" disabled={!vizinhos} onClick={solicitar}>
+                {!paraAvaliacao && <Button className="w-full gap-2 bg-gradient-to-r from-purple-600 to-blue-600" disabled={!vizinhos} onClick={solicitar}>
                   Solicitar viabilidade <ArrowRight className="w-4 h-4" />
-                </Button>
-                <p className="text-[11px] text-gray-500">Na próxima tela, envie matrícula, consulta de viabilidade e consulta ambiental de {selecionados.length === 1 ? 'este terreno' : 'cada terreno'}.</p>
+                </Button>}
+                {selecionados.length === 1 && <Button variant={paraAvaliacao ? 'default' : 'outline'} className={`w-full gap-2 ${paraAvaliacao ? 'bg-gradient-to-r from-purple-600 to-blue-600' : ''}`} onClick={avaliar}>
+                  <BadgeDollarSign className="w-4 h-4" />Avaliar este imóvel {paraAvaliacao && <ArrowRight className="w-4 h-4" />}
+                </Button>}
+                <p className="text-[11px] text-gray-500">{paraAvaliacao ? 'Na próxima tela, envie a matrícula e informe as características do imóvel.' : `Na próxima tela, envie matrícula, consulta de viabilidade e consulta ambiental de ${selecionados.length === 1 ? 'este terreno' : 'cada terreno'}.`}</p>
               </>
             )}
           </CardContent>

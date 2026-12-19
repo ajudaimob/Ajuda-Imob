@@ -5,6 +5,11 @@ import { supabase } from '../../lib/supabase.js';
 export interface MarcaUsuario {
   nome?: string;        // como assina (ex.: "Ana Souza")
   registro?: string;    // CRECI, CAU ou CREA
+  cnai?: string;        // Cadastro Nacional de Avaliadores Imobiliários (PTAM)
+  cpf?: string;
+  enderecoProfissional?: string;
+  curriculo?: string;   // currículo resumido (Resolução COFECI 1.066/2007, art. 5º, VI)
+  carteira?: string;    // carteira do CRECI: data URL (PDF ou imagem), anexada às avaliações
   empresa?: string;     // imobiliária / construtora / escritório
   telefone?: string;
   email?: string;

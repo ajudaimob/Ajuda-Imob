@@ -1,6 +1,6 @@
 import { Outlet, Link, useNavigate } from "react-router";
 import { Button } from "./ui/button";
-import { Home, Plus, LogOut, User, Landmark, Map as MapIcon, Users, CreditCard, Calculator, PenLine } from "lucide-react";
+import { Home, Plus, LogOut, User, Landmark, Map as MapIcon, Users, CreditCard, Calculator, PenLine, BadgeDollarSign } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useAcesso } from "../acesso/acesso";
 import {
@@ -54,6 +54,12 @@ export function Layout() {
                   <Button variant="ghost" className="gap-2">
                     <Landmark className="w-4 h-4" />
                     Estudos
+                  </Button>
+                </Link>
+                <Link to="/dashboard/avaliacoes">
+                  <Button variant="ghost" className="gap-2">
+                    <BadgeDollarSign className="w-4 h-4" />
+                    Avaliações
                   </Button>
                 </Link>
                 <Link to="/dashboard/orcamentos">
@@ -116,7 +122,7 @@ export function Layout() {
       </header>
       <nav className="md:hidden bg-white border-b border-gray-200 overflow-x-auto">
         <div className="flex gap-1 px-3 py-2 text-sm whitespace-nowrap">
-          {[["/dashboard", "Painel"], ["/dashboard/nova-viabilidade", "Novo estudo"], ["/dashboard/viabilidades", "Estudos"], ["/dashboard/orcamentos", "Orçamentos"], ["/dashboard/mapa-viabilidade", "Mapa"], ["/dashboard/meu-plano", "Meu plano"], ...(acesso?.is_admin ? [["/dashboard/usuarios", "Usuários"]] : [])].map(([to, r]) => (
+          {[["/dashboard", "Painel"], ["/dashboard/nova-viabilidade", "Novo estudo"], ["/dashboard/viabilidades", "Estudos"], ["/dashboard/avaliacoes", "Avaliações"], ["/dashboard/orcamentos", "Orçamentos"], ["/dashboard/mapa-viabilidade", "Mapa"], ["/dashboard/meu-plano", "Meu plano"], ...(acesso?.is_admin ? [["/dashboard/usuarios", "Usuários"]] : [])].map(([to, r]) => (
             <Link key={to} to={to} className="px-3 py-1.5 rounded-full bg-gray-100 text-gray-700">{r}</Link>
           ))}
         </div>

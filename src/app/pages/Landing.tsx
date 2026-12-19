@@ -16,6 +16,7 @@ import {
   MapPin,
   Upload,
   Infinity as InfinityIcon,
+  CheckCircle2,
 } from "lucide-react";
 
 export function Landing() {
@@ -190,6 +191,19 @@ export function Landing() {
               </Card>
             ))}
           </div>
+          <div className="mt-16 rounded-3xl bg-gradient-to-br from-purple-700 to-blue-700 text-white p-8 md:p-12 grid md:grid-cols-[1.3fr_1fr] gap-8 items-center">
+            <div>
+              <p className="text-amber-300 text-sm font-semibold uppercase tracking-wider mb-2">Novo · módulo Avaliação</p>
+              <h3 className="text-2xl md:text-4xl font-bold mb-4">Avaliação de imóvel no padrão oficial, pronta em minutos</h3>
+              <p className="text-purple-100 text-lg">Apartamento, casa, sala, loja ou terreno: marque no mapa, envie a matrícula e o sistema busca os anúncios parecidos num raio de 10 km, calcula pela NBR 14653-2 e monta o PTAM no modelo da Resolução COFECI 1.066/2007, pronto para você assinar e entregar.</p>
+            </div>
+            <ul className="space-y-3 text-sm">
+              {['Pesquisa de mercado automática com links dos anúncios', 'Homogeneização, saneamento e grau de fundamentação', 'Valor, faixa e valor por extenso', 'Seus dados, CRECI, CNAI, logomarca e assinatura', 'Relatório fotográfico e carteira do CRECI em anexo'].map((x) => (
+                <li key={x} className="flex items-start gap-2"><CheckCircle2 className="w-5 h-5 text-amber-300 shrink-0" />{x}</li>
+              ))}
+            </ul>
+          </div>
+
           <p className="text-xs text-gray-500 text-center mt-8 max-w-3xl mx-auto">
             Os estudos e orçamentos são preliminares: não substituem o projeto aprovado na Prefeitura nem o orçamento executivo. Os dados devem ser confirmados pelo responsável técnico.
           </p>

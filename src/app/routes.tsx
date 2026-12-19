@@ -11,6 +11,9 @@ import { MeuPlano } from "./pages/MeuPlano";
 import { OrcamentoObra } from "./pages/OrcamentoObra";
 import { Orcamentos } from "./pages/Orcamentos";
 import { MinhaMarca } from "./pages/MinhaMarca";
+import { NovaAvaliacao } from "./pages/NovaAvaliacao";
+import { AvaliacaoView } from "./pages/AvaliacaoView";
+import { AvaliacoesLista } from "./pages/AvaliacoesLista";
 import { NovaViabilidade } from "./pages/NovaViabilidade";
 import { ViabilidadeEstudo } from "./pages/ViabilidadeEstudo";
 import { Layout } from "./components/Layout";
@@ -51,7 +54,10 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, Component: Dashboard },
-      ...["avaliacoes", "nova-avaliacao", "avaliacao/:id", "contratos", "novo-contrato", "contrato/:id"].map((path) => ({ path, element: <Navigate to="/dashboard" replace /> })),
+      ...["contratos", "novo-contrato", "contrato/:id"].map((path) => ({ path, element: <Navigate to="/dashboard" replace /> })),
+      { path: "avaliacoes", Component: AvaliacoesLista },
+      { path: "nova-avaliacao", Component: NovaAvaliacao },
+      { path: "avaliacao/:id", Component: AvaliacaoView },
       { path: "orcamentos", Component: Orcamentos },
       { path: "minha-marca", Component: MinhaMarca },
       { path: "viabilidades", Component: Viabilidades },

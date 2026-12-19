@@ -31,7 +31,9 @@ Se houver mais de uma zona, use em "limites" a da maior parte do lote e liste to
   "proprietarios": [{"nome": "", "documento": "CPF/CNPJ com dígitos centrais mascarados"}],
   "onusAtivos": ["hipoteca, alienação fiduciária, penhora, usufruto, indisponibilidade etc. ainda NÃO cancelados"],
   "onusCancelados": ["ônus que já foram cancelados, com o ato de cancelamento"],
-  "construcoesAverbadas": [""], "observacoes": ["pendências, construção irregular, ações etc."]
+  "construcoesAverbadas": [""], "observacoes": ["pendências, construção irregular, ações etc."],
+  "tipoImovel": "terreno|apartamento|casa|sala|loja|vaga|galpão", "unidade": "apto/sala/bloco, se for unidade em condomínio",
+  "endereco": "endereço do imóvel como na matrícula", "areaPrivativa": 0, "areaTotal": 0, "fracaoIdeal": ""
 }
 Leia todos os atos (R-, Av-) em ordem. Um ônus só é ativo se não houver ato posterior de cancelamento. Proprietários são os atuais (após a última transmissão).`,
 };
@@ -68,10 +70,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (pagamento.erro) return res.status(402).json({ error: pagamento.erro });
   try {
     const arquivos: { tipo: 'consulta' | 'ambiental' | 'matricula'; url: string }[] = req.body?.arquivos || [];
-    // Os três documentos são obrigatórios: sem eles o estudo não roda.
-    const faltando = OBRIGATORIOS.filter((t) => !arquivos.some((a) => a.tipo === t && a.url));
-    if (faltando.length || arquivos.length !== OBRIGATORIOS.length) {
-      return res.status(400).json({ error: `Documentos obrigatórios faltando: ${faltando.map((t) => NOMES[t]).join(', ') || 'envie exatamente um arquivo de cada tipo'}. O estudo só roda com matrícula, consulta de viabilidade e consulta ambiental.` });
+    // Estudo: os três documentos são obrigatórios. Avaliação de imóvel: só a matrícula.
+    const obrig: readonly string[] = req.body?.modo === 'avaliacao' ? ['matricula'] : OBRIGATORIOS;
+    const faltando = obrig.filter((t) => !arquivos.some((a) => a.tipo === t && a.url));
+    if (req.body?.modo === 'avaliacao' && !faltando.length && arquivos.length === 1) { /* ok */ } else if (faltando.length || arquivos.length !== OBRIGATORIOS.length) {
+      return res.status(400).json({ error: `Documentos obrigatórios faltando: ${faltando.map((t) => NOMES[t]).join(', ') || 'envie exatamente um arquivo de cada tipo'}. ${req.body?.modo === 'avaliacao' ? 'A avaliação precisa da matrícula do imóvel.' : 'O estudo só roda com matrícula, consulta de viabilidade e consulta ambiental.'}` });
     }
     const base = process.env.VITE_SUPABASE_URL || '';
     if (arquivos.some((a) => !base || !a.url.startsWith(`${base}/storage/v1/object/sign/`))) return res.status(400).json({ error: 'Os documentos devem vir do armazenamento do Ajuda Imob.' });

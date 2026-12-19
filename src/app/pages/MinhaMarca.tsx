@@ -3,6 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
+import { Textarea } from '../components/ui/textarea';
+import { prepararFoto } from '../avaliacao/servico';
 import { Check, Eraser, ImagePlus, Loader2, PenLine, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAcesso } from '../acesso/acesso';
@@ -26,6 +28,13 @@ export function MinhaMarca() {
   }, [acesso?.nome, user]);
 
   const campo = (k: keyof MarcaUsuario, v: string) => { setM((x) => ({ ...(x || {}), [k]: v })); setMsg(''); };
+  const enviarCarteira = async (f?: File) => {
+    if (!f) return;
+    if (f.size > 1.5 * 1024 * 1024) { setMsg('A carteira deve ter até 1,5 MB.'); return; }
+    if (f.type.startsWith('image/')) { try { campo('carteira', await prepararFoto(f)); } catch (e: any) { setMsg(e.message); } return; }
+    const url = await new Promise<string>((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = erro; fr.readAsDataURL(f); });
+    campo('carteira', url);
+  };
 
   const enviarLogo = async (f?: File) => {
     if (!f) return; setErro('');
@@ -77,9 +86,26 @@ export function MinhaMarca() {
             <CardContent className="grid sm:grid-cols-2 gap-4">
               <div className="space-y-1.5"><Label>Nome para assinar</Label><Input value={m.nome || ''} onChange={(e) => campo('nome', e.target.value)} placeholder="Ana Souza" /></div>
               <div className="space-y-1.5"><Label>CRECI, CAU ou CREA</Label><Input value={m.registro || ''} onChange={(e) => campo('registro', e.target.value)} placeholder="CRECI 12345-F" /></div>
+              <div className="space-y-1.5"><Label>CNAI (corretor avaliador)</Label><Input value={m.cnai || ''} onChange={(e) => campo('cnai', e.target.value)} placeholder="Nº no Cadastro Nacional de Avaliadores – sai nos PTAMs" /></div>
               <div className="space-y-1.5"><Label>Imobiliária, construtora ou escritório</Label><Input value={m.empresa || ''} onChange={(e) => campo('empresa', e.target.value)} placeholder="Opcional" /></div>
               <div className="space-y-1.5"><Label>Telefone / WhatsApp</Label><Input value={m.telefone || ''} onChange={(e) => campo('telefone', e.target.value)} placeholder="(48) 99999-9999" /></div>
               <div className="space-y-1.5 sm:col-span-2"><Label>E-mail</Label><Input value={m.email || ''} onChange={(e) => campo('email', e.target.value)} /></div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle className="text-lg">Dados para as avaliações (PTAM)</CardTitle><CardDescription>Saem na identificação do corretor avaliador, como pede a Resolução COFECI 1.066/2007.</CardDescription></CardHeader>
+            <CardContent className="grid sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5"><Label>CPF</Label><Input value={m.cpf || ''} onChange={(e) => campo('cpf', e.target.value)} placeholder="000.000.000-00" /></div>
+              <div className="space-y-1.5"><Label>Endereço profissional</Label><Input value={m.enderecoProfissional || ''} onChange={(e) => campo('enderecoProfissional', e.target.value)} placeholder="Rua, nº, bairro, cidade" /></div>
+              <div className="space-y-1.5 sm:col-span-2"><Label>Currículo resumido</Label><Textarea rows={3} value={m.curriculo || ''} onChange={(e) => campo('curriculo', e.target.value)} placeholder="Ex.: Corretor de imóveis desde 2012, avaliador inscrito no CNAI, curso de Avaliação Imobiliária (COFECI)…" /></div>
+              <div className="space-y-1.5 sm:col-span-2"><Label>Carteira do CRECI (opcional)</Label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex"><input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => enviarCarteira(e.target.files?.[0])} />
+                    <span className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm cursor-pointer hover:bg-gray-50"><ImagePlus className="w-4 h-4" />{m.carteira ? 'Trocar carteira' : 'Enviar PDF ou foto da carteira'}</span></label>
+                  {m.carteira && <><span className="text-sm text-green-700">Carteira enviada ({m.carteira.startsWith('data:application/pdf') ? 'PDF' : 'imagem'}) – vai anexada no fim de cada avaliação</span><Button variant="ghost" size="sm" className="gap-1 text-red-600" onClick={() => campo('carteira', '')}><Trash2 className="w-4 h-4" />Tirar</Button></>}
+                </div>
+              </div>
             </CardContent>
           </Card>
 

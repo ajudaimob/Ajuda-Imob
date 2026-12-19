@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
-import { ArrowRight, Building2, ClipboardCheck, ExternalLink, FileText, HardHat, Landmark, Loader2, Map as MapIcon, PenLine, Plus, ShieldCheck, Users, Wallet } from 'lucide-react';
+import { ArrowRight, BadgeDollarSign, Building2, ClipboardCheck, ExternalLink, FileText, HardHat, Landmark, Loader2, Map as MapIcon, PenLine, Plus, ShieldCheck, Users, Wallet } from 'lucide-react';
 import { formatarReais, useAcesso } from '../acesso/acesso';
 import * as svc from '../viabilidade/servico';
 
@@ -83,6 +83,7 @@ export function Dashboard() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to="/dashboard/mapa-viabilidade"><Button variant="outline" className="gap-2"><MapIcon className="w-4 h-4" />Escolher no mapa</Button></Link>
+          <Link to="/dashboard/mapa-viabilidade?para=avaliacao"><Button variant="outline" className="gap-2"><BadgeDollarSign className="w-4 h-4" />Nova avaliação</Button></Link>
           <Link to="/dashboard/nova-viabilidade"><Button className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600"><Plus className="w-4 h-4" />Novo estudo</Button></Link>
         </div>
       </div>

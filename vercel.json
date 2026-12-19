@@ -18,6 +18,9 @@
     },
     "api/viabilidade/ideia.ts": {
       "maxDuration": 30
+    },
+    "api/viabilidade/avaliacao.ts": {
+      "maxDuration": 300
     }
   },
   "regions": [
