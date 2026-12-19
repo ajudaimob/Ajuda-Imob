@@ -1,4 +1,5 @@
 // PDF do orçamento preliminar de obra (mesma identidade visual do estudo de viabilidade).
+import { blocoAssinatura, logoNaCapa, logoNoCabecalho, marcaParaPDF, preparadoPorNaCapa, type MarcaUsuario } from './marca';
 import { jsPDF } from 'jspdf';
 import { carregarFonte, escurecerBase, FONTE, textoPDF as t } from './pdf';
 import { imagemVolumetria } from './volumetria';
@@ -25,6 +26,7 @@ export async function gerarPDFOrcamento(e: EstudoViabilidade, p: ParametrosOrcam
   await carregarFonte(doc);
   let logo: string | null = null;
   try { const b = await (await fetch('/logo-512.png')).blob(); logo = await new Promise<string>((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = erro; fr.readAsDataURL(b); }); } catch { logo = null; }
+  const marca: MarcaUsuario | null = await marcaParaPDF(e as EstudoViabilidade & { somenteLeitura?: boolean });
   let y = M;
   let secao = 0;
 
@@ -32,7 +34,8 @@ export async function gerarPDFOrcamento(e: EstudoViabilidade, p: ParametrosOrcam
   const cabecalho = () => {
     if (logo) doc.addImage(logo, 'PNG', M, 6.6, 5.6, 5.6, 'logo', 'FAST');
     fonte(7.5, 'bold', ACENTO); doc.text('AJUDA IMOB VIABILIDADES', M + (logo ? 7.4 : 0), 11);
-    fonte(7.5, 'normal', CINZA); doc.text(t(`${codigo}  ·  ${e.nomeEstudo}`), LARG - M, 11, { align: 'right' });
+    const wl = logoNoCabecalho(doc, marca, LARG, M);
+    fonte(7.5, 'normal', CINZA); doc.text(t(`${codigo}  ·  ${e.nomeEstudo}`), LARG - M - wl, 11, { align: 'right' });
     doc.setDrawColor(...LINHA); doc.setLineWidth(0.3); doc.line(M, 14, LARG - M, 14);
     y = 24;
   };
@@ -115,7 +118,10 @@ export async function gerarPDFOrcamento(e: EstudoViabilidade, p: ParametrosOrcam
   doc.setFillColor(...TINTA); doc.rect(0, hHero, LARG, ALT - hHero, 'F');
   if (logo) doc.addImage(logo, 'PNG', M, 8, 9, 9, 'logo', 'FAST');
   fonte(9, 'bold', [255, 255, 255]); doc.text('AJUDA IMOB VIABILIDADES', M + (logo ? 11.5 : 0), 14);
-  fonte(8, 'normal', [235, 235, 245]); doc.text(t(`Nº ${codigo}`), LARG - M, 14, { align: 'right' });
+  const yLogoCapa = logoNaCapa(doc, marca, LARG, M);
+  fonte(8, 'normal', [235, 235, 245]);
+  if (yLogoCapa) { const wc = doc.getTextWidth(t(`Nº ${codigo}`)) + 6; doc.setFillColor(...TINTA); doc.roundedRect(LARG - M - wc, yLogoCapa - 4.6, wc, 6.4, 1.5, 1.5, 'F'); }
+  doc.text(t(`Nº ${codigo}`), LARG - M - (yLogoCapa ? 3 : 0), yLogoCapa || 14, { align: 'right' });
   fonte(9, 'bold', [252, 211, 77]); doc.text('ORÇAMENTO PRELIMINAR DE OBRA', M, hHero - 24);
   fonte(22, 'bold', [255, 255, 255]); doc.text(doc.splitTextToSize(t(e.nomeEstudo), UTIL) as string[], M, hHero - 13);
   fonte(10, 'normal', [210, 214, 226]);
@@ -135,6 +141,7 @@ export async function gerarPDFOrcamento(e: EstudoViabilidade, p: ParametrosOrcam
   yc += 32;
   fonte(8, 'normal', [190, 195, 210]);
   doc.text(doc.splitTextToSize(t(AVISO_ORCAMENTO), UTIL) as string[], M, yc);
+  preparadoPorNaCapa(doc, marca, M, ALT - 24, UTIL, fonte, t);
 
   // ================= RESUMO =================
   novaPagina();
@@ -253,6 +260,7 @@ export async function gerarPDFOrcamento(e: EstudoViabilidade, p: ParametrosOrcam
     'Fundações consideram solo comum. Sondagem, solo mole, rocha ou lençol freático alto podem mudar bastante o custo de fundações e subsolo.',
   ].join('\n'), 9);
   aviso('Importante', [AVISO_ORCAMENTO, 'Este documento não é proposta comercial nem contrato de empreitada. Use-o para a análise de viabilidade e para a conversa inicial com construtoras e investidores.']);
+  if (marca && (marca.nome || marca.assinatura)) { espaco(48); y += 12; y += blocoAssinatura(doc, marca, LARG / 2, y, fonte, t, 'Orçamento preparado por') + 4; }
 
   // rodapé
   const n = doc.getNumberOfPages();

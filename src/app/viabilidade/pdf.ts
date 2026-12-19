@@ -1,4 +1,5 @@
 // Gera o PDF do estudo de viabilidade (jsPDF, no navegador) com layout de caderno técnico.
+import { blocoAssinatura, logoNaCapa, logoNoCabecalho, marcaParaPDF, preparadoPorNaCapa, type MarcaUsuario } from './marca';
 import { jsPDF } from 'jspdf';
 import { desenhoCorte, desenhoImplantacao } from './desenhos';
 import { REFERENCIAS_LEGAIS } from './legislacao';
@@ -77,6 +78,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   // logomarca (PNG em public/) – se não carregar, o PDF segue só com o nome
   let logo: string | null = null;
   try { const b = await (await fetch('/logo-512.png')).blob(); logo = await new Promise<string>((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = erro; fr.readAsDataURL(b); }); } catch { logo = null; }
+  const marca: MarcaUsuario | null = await marcaParaPDF(e as EstudoViabilidade & { somenteLeitura?: boolean });
   const codigo = e.codigo || 'VIA-RASCUNHO';
   const sumario: { n: string; titulo: string; pagina: number }[] = [];
   let y = M;
@@ -87,7 +89,8 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   const cabecalho = () => {
     if (logo) doc.addImage(logo, 'PNG', M, 6.6, 5.6, 5.6, 'logo', 'FAST');
     fonte(7.5, 'bold', ACENTO); doc.text('AJUDA IMOB VIABILIDADES', M + (logo ? 7.4 : 0), 11);
-    fonte(7.5, 'normal', CINZA); doc.text(t(`${codigo}  ·  ${e.nomeEstudo}`), LARG - M, 11, { align: 'right' });
+    const wl = logoNoCabecalho(doc, marca, LARG, M);
+    fonte(7.5, 'normal', CINZA); doc.text(t(`${codigo}  ·  ${e.nomeEstudo}`), LARG - M - wl, 11, { align: 'right' });
     doc.setDrawColor(...LINHA); doc.setLineWidth(0.3); doc.line(M, 14, LARG - M, 14);
     y = 24;
   };
@@ -194,7 +197,10 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   doc.setFillColor(...TINTA); doc.rect(0, hHero, LARG, ALT - hHero, 'F');
   if (logo) doc.addImage(logo, 'PNG', M, 8, 9, 9, 'logo', 'FAST');
   fonte(9, 'bold', [255, 255, 255]); doc.text('AJUDA IMOB VIABILIDADES', M + (logo ? 11.5 : 0), 14);
-  fonte(8, 'normal', [235, 235, 245]); doc.text(t(`Nº ${codigo}`), LARG - M, 14, { align: 'right' });
+  const yLogoCapa = logoNaCapa(doc, marca, LARG, M);
+  fonte(8, 'normal', [235, 235, 245]);
+  if (yLogoCapa) { const wc = doc.getTextWidth(t(`Nº ${codigo}`)) + 6; doc.setFillColor(...TINTA); doc.roundedRect(LARG - M - wc, yLogoCapa - 4.6, wc, 6.4, 1.5, 1.5, 'F'); }
+  doc.text(t(`Nº ${codigo}`), LARG - M - (yLogoCapa ? 3 : 0), yLogoCapa || 14, { align: 'right' });
   fonte(9, 'bold', [196, 186, 255]); doc.text('ESTUDO DE VIABILIDADE', M, hHero - 24);
   fonte(24, 'bold', [255, 255, 255]); doc.text(doc.splitTextToSize(t(e.nomeEstudo), UTIL) as string[], M, hHero - 13);
   fonte(10, 'normal', [210, 214, 226]);
@@ -221,6 +227,7 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
     fonte(6.8, 'bold', [150, 158, 180]); doc.text(t(k.toUpperCase()), x + 3.5, y + 1);
     fonte(13, 'bold', [255, 255, 255]); doc.text(t(v), x + 3.5, y + 10);
   });
+  preparadoPorNaCapa(doc, marca, M, ALT - 30, UTIL, fonte, t);
   fonte(7, 'normal', [140, 148, 170]);
   doc.text(t(`Imagem: volumetria do cenário recomendado – ${rec.nome}. Representação esquemática.`), M, ALT - 12);
 
@@ -412,10 +419,17 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   ], [1.3, 1, 1.3, 1], { tam: 8 });
   aviso('Importante', [`Este estudo é uma análise preliminar baseada nos documentos enviados${comAnuncios ? ', no Geoportal da Prefeitura de Florianópolis e em anúncios públicos' : ' e no Geoportal da Prefeitura de Florianópolis'}. Não substitui a consulta de viabilidade, a aprovação de projeto pela SMDU, o licenciamento ambiental nem o levantamento topográfico, e não gera direito de construir. ${op.incluirValores ? 'Valores de outorga, custos e vendas são estimativas.' : 'O valor da outorga é uma estimativa.'}`], CINZA, FUNDO);
   subtitulo('Referências legais'); paragrafo(REFERENCIAS_LEGAIS.join(' · '), 7.6, CINZA);
-  if (e.perfil === 'profissional' && e.responsavelTecnico?.nome) {
-    espaco(28); y += 14; doc.setDrawColor(...TINTA); doc.setLineWidth(0.3); doc.line(LARG / 2 - 40, y, LARG / 2 + 40, y);
-    fonte(9.5, 'bold'); doc.text(t(e.responsavelTecnico.nome), LARG / 2, y + 5, { align: 'center' });
-    if (e.responsavelTecnico.registro) { fonte(8.5, 'normal', CINZA); doc.text(t(e.responsavelTecnico.registro), LARG / 2, y + 10, { align: 'center' }); }
+  // assinaturas: de quem preparou o estudo (marca do usuário) e do responsável técnico, se for outra pessoa
+  const rt = e.perfil === 'profissional' && e.responsavelTecnico?.nome ? e.responsavelTecnico : null;
+  const mesmoNome = !!(rt && marca?.nome && rt.nome.trim().toLowerCase() === marca.nome.trim().toLowerCase());
+  const assinaturas: { m: MarcaUsuario; rotulo: string }[] = [];
+  if (marca && (marca.nome || marca.assinatura)) assinaturas.push({ m: mesmoNome ? { ...marca, registro: marca.registro || rt!.registro } : marca, rotulo: mesmoNome ? 'Estudo preparado por / responsável técnico' : 'Estudo preparado por' });
+  if (rt && !mesmoNome) assinaturas.push({ m: { nome: rt.nome, registro: rt.registro }, rotulo: 'Responsável técnico' });
+  if (assinaturas.length) {
+    espaco(48); y += 12;
+    const cxs = assinaturas.length === 1 ? [LARG / 2] : [M + UTIL / 4, M + (UTIL * 3) / 4];
+    const h = Math.max(...assinaturas.map((a, i) => blocoAssinatura(doc, a.m, cxs[i], y, fonte, t, a.rotulo)));
+    y += h + 4;
   }
 
   // ================= SUMÁRIO (preenchido ao final) =================

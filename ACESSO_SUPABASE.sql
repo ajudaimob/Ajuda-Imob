@@ -566,5 +566,20 @@ begin
 end $$;
 grant execute on function public.admin_ultimos_estudos(int) to authenticated;
 
+-- 6b) Marca e assinatura de cada usuário (logomarca e assinatura que saem nos PDFs dos estudos e orçamentos)
+create table if not exists public.marcas_usuario (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  dados jsonb not null default '{}'::jsonb,   -- nome, registro (CRECI/CAU/CREA), empresa, telefone, email, logo (data URL), assinatura (data URL)
+  atualizado_em timestamptz not null default now()
+);
+alter table public.marcas_usuario enable row level security;
+drop policy if exists "marca_ler" on public.marcas_usuario;
+create policy "marca_ler" on public.marcas_usuario for select to authenticated using (user_id = auth.uid() or public.eh_admin());
+drop policy if exists "marca_inserir" on public.marcas_usuario;
+create policy "marca_inserir" on public.marcas_usuario for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists "marca_editar" on public.marcas_usuario;
+create policy "marca_editar" on public.marcas_usuario for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update on public.marcas_usuario to authenticated;
+
 -- 7) Defina você como administrador (troque o e-mail):
 -- update public.profiles set is_admin = true, status_acesso = 'aprovado' where id = (select id from auth.users where email = 'SEU-EMAIL@exemplo.com');

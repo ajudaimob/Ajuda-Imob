@@ -1,6 +1,6 @@
 import { Outlet, Link, useNavigate } from "react-router";
 import { Button } from "./ui/button";
-import { Building2, Home, Plus, LogOut, User, FileText, Landmark, Map as MapIcon, Users, CreditCard } from "lucide-react";
+import { Home, Plus, LogOut, User, Landmark, Map as MapIcon, Users, CreditCard, Calculator, PenLine } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useAcesso } from "../acesso/acesso";
 import {
@@ -41,31 +41,31 @@ export function Layout() {
                 <Link to="/dashboard">
                   <Button variant="ghost" className="gap-2">
                     <Home className="w-4 h-4" />
-                    Dashboard
+                    Painel
                   </Button>
                 </Link>
-                <Link to="/dashboard/nova-avaliacao">
+                <Link to="/dashboard/nova-viabilidade">
                   <Button variant="ghost" className="gap-2">
                     <Plus className="w-4 h-4" />
-                    Nova Avaliação
+                    Novo estudo
                   </Button>
                 </Link>
                 <Link to="/dashboard/viabilidades">
                   <Button variant="ghost" className="gap-2">
                     <Landmark className="w-4 h-4" />
-                    Viabilidade
+                    Estudos
+                  </Button>
+                </Link>
+                <Link to="/dashboard/orcamentos">
+                  <Button variant="ghost" className="gap-2">
+                    <Calculator className="w-4 h-4" />
+                    Orçamentos
                   </Button>
                 </Link>
                 <Link to="/dashboard/mapa-viabilidade">
                   <Button variant="ghost" className="gap-2">
                     <MapIcon className="w-4 h-4" />
                     Mapa
-                  </Button>
-                </Link>
-                <Link to="/dashboard/contratos">
-                  <Button variant="ghost" className="gap-2">
-                    <FileText className="w-4 h-4" />
-                    Contratos
                   </Button>
                 </Link>
                 {acesso?.is_admin && (
@@ -99,6 +99,10 @@ export function Layout() {
                     <CreditCard className="mr-2 h-4 w-4" />
                     <span>Meu plano</span>
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/dashboard/minha-marca")}>
+                    <PenLine className="mr-2 h-4 w-4" />
+                    <span>Minha marca e assinatura</span>
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleLogout}>
                     <LogOut className="mr-2 h-4 w-4" />
@@ -110,6 +114,13 @@ export function Layout() {
           </div>
         </div>
       </header>
+      <nav className="md:hidden bg-white border-b border-gray-200 overflow-x-auto">
+        <div className="flex gap-1 px-3 py-2 text-sm whitespace-nowrap">
+          {[["/dashboard", "Painel"], ["/dashboard/nova-viabilidade", "Novo estudo"], ["/dashboard/viabilidades", "Estudos"], ["/dashboard/orcamentos", "Orçamentos"], ["/dashboard/mapa-viabilidade", "Mapa"], ["/dashboard/meu-plano", "Meu plano"], ...(acesso?.is_admin ? [["/dashboard/usuarios", "Usuários"]] : [])].map(([to, r]) => (
+            <Link key={to} to={to} className="px-3 py-1.5 rounded-full bg-gray-100 text-gray-700">{r}</Link>
+          ))}
+        </div>
+      </nav>
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Outlet />
       </main>

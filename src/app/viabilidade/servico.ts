@@ -1,6 +1,7 @@
 // Comunicação do app com Supabase (banco e storage) e com as funções /api/viabilidade/*.
 import { supabase } from '../../lib/supabase';
 import { codigoEstudo } from './estudo';
+import { minhaMarca, temMarca } from './marca';
 import type { LoteMapa } from './mapaLotes';
 import type { DadosConsultaAmbiental, DadosConsultaViabilidade, DadosGeoportal, DadosMatricula, EstudoViabilidade, PesquisaMercado } from './tipos';
 
@@ -69,6 +70,7 @@ export interface ResumoEstudo {
   bairro?: string; zona?: string; area?: number; lotes?: number;
   cenario?: string; pavimentos?: number; areaConstruida?: number; outorga?: number; vgv?: number; margem?: number;
   comParecerProfissional?: boolean; responsavel?: string;
+  orcamentos?: { codigo: string; criadoEm: string; cenario: string; padrao: string; total: number; lucro?: number; margem?: number }[];
 }
 export function resumoEstudo(e: EstudoViabilidade): ResumoEstudo {
   const r = e.resultado;
@@ -79,13 +81,17 @@ export function resumoEstudo(e: EstudoViabilidade): ResumoEstudo {
     cenario: rec?.nome, pavimentos: rec?.pavimentos, areaConstruida: rec?.areaConstruidaTotal, outorga: rec?.outorga.valor,
     vgv: valores ? rec?.financeiro.vgv : undefined, margem: valores ? rec?.financeiro.margem : undefined,
     comParecerProfissional: !!(e.notasProfissional && e.notasProfissional.trim()), responsavel: e.responsavelTecnico?.nome,
+    orcamentos: (e.orcamentos || []).map((o) => ({ codigo: o.codigo, criadoEm: o.criadoEm, cenario: o.resumo.cenario, padrao: o.resumo.padrao, total: o.resumo.total, lucro: o.resumo.lucro, margem: o.resumo.margem })),
   };
 }
 
 /** Cria o registro e recebe o número sequencial do sistema (coluna identity no Postgres). */
-export async function salvarNovo(estudo: EstudoViabilidade, consumoRef?: string): Promise<EstudoViabilidade> {
+export async function salvarNovo(estudoOriginal: EstudoViabilidade, consumoRef?: string): Promise<EstudoViabilidade> {
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) throw new Error('Faça login.');
+  // a marca e a assinatura de quem fez ficam copiadas no estudo (o PDF sai igual mesmo se a marca mudar depois)
+  const marca = estudoOriginal.marca || await minhaMarca().catch(() => null);
+  const estudo: EstudoViabilidade = temMarca(marca) ? { ...estudoOriginal, marca } : estudoOriginal;
   const { data, error } = await supabase.from('viabilidades').insert({
     user_id: u.user.id, nome_estudo: estudo.nomeEstudo, solicitante: estudo.solicitante, perfil: estudo.perfil,
     inscricao: estudo.consulta?.inscricaoImobiliaria || estudo.geoportal?.inscricao || null,

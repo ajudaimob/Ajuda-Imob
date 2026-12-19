@@ -260,8 +260,10 @@ export function Dashboard() {
           </Card>
 
           <Card>
-            <CardContent className="p-4 text-sm text-gray-600">
-              Outras ferramentas: <Link to="/dashboard/avaliacoes" className="text-purple-700 hover:underline">Avaliações</Link> · <Link to="/dashboard/contratos" className="text-purple-700 hover:underline">Contratos</Link>
+            <CardContent className="p-4 text-sm text-gray-600 space-y-2">
+              <p className="font-medium text-gray-900 flex items-center gap-2"><PenLine className="w-4 h-4 text-purple-600" />Sua marca nos estudos</p>
+              <p>Coloque sua logomarca e sua assinatura: elas saem na capa e no fim de cada estudo e orçamento em PDF.</p>
+              <Link to="/dashboard/minha-marca" className="text-purple-700 hover:underline">Personalizar meus estudos</Link>
             </CardContent>
           </Card>
         </div>
