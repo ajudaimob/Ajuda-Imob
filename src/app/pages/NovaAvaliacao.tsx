@@ -56,7 +56,12 @@ export function NovaAvaliacao() {
   const [finalidade, setFinalidade] = useState(FINALIDADES[0]);
   const [dataVistoria, setDataVistoria] = useState(new Date().toISOString().slice(0, 10));
   const [cnai, setCnai] = useState('');
-  useEffect(() => { if (marca?.cnai && !cnai) setCnai(marca.cnai); }, [marca]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [tipoRegistro, setTipoRegistro] = useState<'CNAI' | 'CRECI'>('CNAI');
+  useEffect(() => {
+    if (cnai) return;
+    if (marca?.cnai) { setTipoRegistro('CNAI'); setCnai(marca.cnai); }
+    else if (marca?.registro) { setTipoRegistro('CRECI'); setCnai(marca.registro.replace(/^\s*CRECI[\s/:-]*/i, '')); }
+  }, [marca]); // eslint-disable-line react-hooks/exhaustive-deps
   const [observacoes, setObservacoes] = useState('');
   const [fotos, setFotos] = useState<{ url: string; legenda?: string }[]>([]);
   const [arqMatricula, setArqMatricula] = useState<File | null>(null);
@@ -126,7 +131,7 @@ export function NovaAvaliacao() {
         conservacao, padrao, diferenciais, descricao: descricao.trim() || undefined,
       },
       localizacao: lote.ponto, aneisLote: lote.aneis, matricula, fotos, valorPretendido: numero(pretendido),
-      dataVistoria, amostras: [], raioKm: 10, responsavel: { cnai: cnai.trim() || undefined }, observacoes: observacoes.trim() || undefined,
+      dataVistoria, amostras: [], raioKm: 10, responsavel: { cnai: cnai.trim() || undefined, tipoRegistro }, observacoes: observacoes.trim() || undefined,
       marca: marca || undefined,
     };
     try {
@@ -286,7 +291,12 @@ export function NovaAvaliacao() {
             <Button size="sm" variant="link" className="px-0" onClick={() => navigate('/dashboard/minha-marca')}>Completar meus dados, assinatura e carteira</Button>
           </div>
           <div className="space-y-3">
-            <div className="space-y-1.5"><Label>Nº CNAI (Cadastro Nacional de Avaliadores)</Label><Input value={cnai} onChange={(e) => setCnai(e.target.value)} placeholder="Exigido pelo COFECI para o PTAM" /></div>
+            <div className="space-y-1.5"><Label>Registro do avaliador</Label>
+              <div className="flex gap-2">
+                <div className="flex rounded-md border overflow-hidden shrink-0">{(['CNAI', 'CRECI'] as const).map((k) => <button key={k} type="button" onClick={() => setTipoRegistro(k)} className={`px-3 text-sm ${tipoRegistro === k ? 'bg-purple-600 text-white' : 'bg-white hover:bg-gray-50'}`}>{k}</button>)}</div>
+                <Input value={cnai} onChange={(e) => setCnai(e.target.value)} placeholder={tipoRegistro === 'CNAI' ? 'Nº no Cadastro Nacional de Avaliadores' : 'Nº do CRECI (ex.: 12345-F/SC)'} />
+              </div>
+              <p className="text-xs text-gray-500">Informe o CNAI ou, se não tiver, o número do CRECI.</p></div>
             <div className="space-y-1.5"><Label>Observações (opcional)</Label><Textarea rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} /></div>
           </div>
         </CardContent>

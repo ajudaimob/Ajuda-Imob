@@ -375,7 +375,7 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
     titulo(a.modelo === 'ptam' ? 'Identificação do corretor avaliador' : 'Responsável técnico');
     fichas([
       ['Nome', marca.nome || '-'], ['CPF', marca.cpf || '-'],
-      [a.modelo === 'ptam' ? 'CRECI' : 'Registro profissional', marca.registro || '-'], ...(a.modelo === 'ptam' ? [['CNAI', a.responsavel.cnai || marca.cnai || '-'] as [string, string]] : [['ART / RRT', a.responsavel.art || '-'] as [string, string]]),
+      [a.modelo === 'ptam' ? 'CRECI' : 'Registro profissional', (a.responsavel.tipoRegistro === 'CRECI' && a.responsavel.cnai ? `CRECI ${a.responsavel.cnai}` : marca.registro) || '-'], ...(a.modelo === 'ptam' ? (a.responsavel.tipoRegistro === 'CRECI' ? [] : [['CNAI', a.responsavel.cnai || marca.cnai || '-'] as [string, string]]) : [['ART / RRT', a.responsavel.art || '-'] as [string, string]]),
       ['Imobiliária / empresa', marca.empresa || '-'], ['Endereço profissional', marca.enderecoProfissional || '-'],
       ['Telefone', marca.telefone || '-'], ['E-mail', marca.email || '-'],
     ]);
@@ -392,7 +392,7 @@ export async function gerarPDFAvaliacao(aOriginal: Avaliacao & { somenteLeitura?
     espaco(50); y += 6;
     const h = blocoAssinatura(doc, marca, LARG / 2, y, fonte, t, a.modelo === 'ptam' ? 'Corretor de imóveis avaliador' : 'Responsável técnico');
     y += h;
-    const regs = [a.modelo === 'ptam' && a.responsavel.cnai ? `CNAI nº ${a.responsavel.cnai}` : '', a.modelo === 'laudo' && a.responsavel.art ? `ART/RRT nº ${a.responsavel.art}` : ''].filter(Boolean).join(' · ');
+    const regs = [a.modelo === 'ptam' && a.responsavel.cnai ? `${a.responsavel.tipoRegistro === 'CRECI' ? 'CRECI' : 'CNAI'} nº ${a.responsavel.cnai}` : '', a.modelo === 'laudo' && a.responsavel.art ? `ART/RRT nº ${a.responsavel.art}` : ''].filter(Boolean).join(' · ');
     if (regs) { fonte(8, 'bold', TINTA); doc.text(t(regs), LARG / 2, y, { align: 'center' }); y += 6; }
   } else {
     espaco(40); y += 20;

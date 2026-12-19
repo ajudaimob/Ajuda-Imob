@@ -107,7 +107,7 @@ export interface Avaliacao {
   dataPesquisa?: string;
   raioKm: number;
   resultado?: ResultadoAvaliacao;
-  responsavel: { cnai?: string; art?: string };
+  responsavel: { cnai?: string; tipoRegistro?: 'CNAI' | 'CRECI'; art?: string };
   marca?: MarcaUsuario;
   observacoes?: string;
   modoTeste?: boolean;
