@@ -12,7 +12,7 @@ import type { Cenario, PavimentoCenario, Ponto, ResultadoEstudo } from './tipos'
 import { fotoDoEstudo } from './satelite';
 
 export const CORES_USO: Record<string, number> = {
-  garagem: 0x9aa3ad, comercial: 0xd99a3e, residencial: 0x6d5bd0, casa: 0xe8dcc8, galpao: 0x5b8f88,
+  garagem: 0x9aa3ad, comercial: 0xd99a3e, residencial: 0x6d5bd0, casa: 0xe8dcc8, galpao: 0x5b8f88, lazer: 0x2f9e6e, tecnico: 0x8b8f97,
 };
 
 // ---------------------------------------------------------------- texturas procedurais
@@ -535,7 +535,7 @@ function gruposPavimentos(cen: Cenario) {
   });
   return g;
 }
-const NOME_USO: Record<string, string> = { garagem: 'Garagem', comercial: 'Comercial', residencial: 'Residencial', casa: 'Residencial', galpao: 'Galpão' };
+const NOME_USO: Record<string, string> = { garagem: 'Garagem', comercial: 'Comercial', residencial: 'Residencial', casa: 'Residencial', galpao: 'Galpão', lazer: 'Lazer (cobertura)', tecnico: 'Barrilete e caixa d’água' };
 const corCss = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
 /** Renderiza uma imagem (dataURL JPEG) do cenário, com oclusão ambiente e anotações técnicas. */

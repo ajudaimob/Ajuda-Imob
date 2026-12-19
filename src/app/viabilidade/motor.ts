@@ -164,6 +164,15 @@ function cenarioVertical(ctx: Contexto, cfg: {
   }
   let vol = montarNiveis(ctx, pavs, { npAntesIncentivo: npBase, multTO: cfg.multTO, embasamento80: emb80, limiteComputavel: limiteCA });
 
+  // Cobertura com lazer (academia, lavanderia, coworking, deck) + barrilete e reservatório: área construída não computável,
+  // não conta como pavimento. Proporções do projeto aprovado da Estr. Dom João Becker 1290 (cobertura ≈ 91% do andar-tipo: 40% fechada + 50% descoberta).
+  if (!cfg.todoComercial && vol.niveis.filter((n) => n.uso === 'residencial').length >= 2) {
+    const topo = vol.niveis[vol.niveis.length - 1];
+    const aCob = r2(topo.areaPiso * 0.9);
+    vol.niveis.push({ nivel: 'Cobertura (lazer)', uso: 'lazer', cotaBase: vol.altura, altura: 3, areaPiso: aCob, computavel: false, poligono: escalarParaArea(topo.poligono, aCob) });
+    vol.niveis.push({ nivel: 'Barrilete e reservatório', uso: 'tecnico', cotaBase: vol.altura + 3, altura: 3, areaPiso: 30, computavel: false, poligono: escalarParaArea(topo.poligono, 15) });
+  }
+
   // Garagem: vagas exigidas × área por vaga. Se o térreo/embasamento não comporta, reduz unidades.
   const areaGaragemDisponivel = vol.niveis.filter((n) => n.uso === 'garagem').reduce((s, n) => s + n.areaPiso, 0)
     + (cfg.terreoComercial ? Math.max(0, (vol.niveis[0]?.areaPiso ?? 0) * 0) : 0);
@@ -198,14 +207,17 @@ function cenarioVertical(ctx: Contexto, cfg: {
   if (alturaFach > zona.alturaFachada + cfg.pavIncentivo * 3.6 + 0.01) obs.push(`Altura estimada (${alturaFach.toFixed(1)} m) acima do limite de fachada; ajustar pé-direito no projeto.`);
   return {
     id: cfg.id, nome: cfg.nome, tipologia: cfg.tipologia, adequacao: cfg.adequacao, incentivos: cfg.incentivos,
-    pavimentos: vol.niveis.filter((n) => n.nivel !== 'Piso intermediário').length, alturaTotal: r2(alturaFach), afastamentoFrontal: ctx.recuoFrontal, afastamentoLateralMax: r2(vol.afastMax),
+    pavimentos: vol.niveis.filter((n) => n.nivel !== 'Piso intermediário' && n.uso !== 'lazer' && n.uso !== 'tecnico').length, alturaTotal: r2(alturaFach), afastamentoFrontal: ctx.recuoFrontal, afastamentoLateralMax: r2(vol.afastMax),
     areaComputavel: r2(vol.computavel), areaConstruidaTotal: r2(areaConstruida), areaPrivativa: r2(areaResPriv + areaComPriv),
     caUtilizado: r2(vol.computavel / areaRef), taxaOcupacaoTerreo: r2((vol.niveis[0]?.areaPiso ?? 0) / areaUtil),
     unidades: unidades + salas,
-    descricaoUnidades: cfg.todoComercial ? `${salas} salas comerciais (~40 m²)` : `${unidades} unidades de ~${p.areaUnidade} m² privativos${salas ? ` + ${salas} loja(s) no térreo` : ''}`,
+    descricaoUnidades: cfg.todoComercial ? `${salas} salas comerciais (~40 m²)` : `${unidades} unidades de ~${p.areaUnidade} m² privativos${salas ? ` + ${salas} loja(s) no térreo` : ''}${vol.niveis.some((n) => n.uso === 'lazer') ? ' + cobertura com lazer' : ''}`,
     vagas, niveis: vol.niveis, outorga, financeiro: fin, observacoes: obs,
   };
 }
+
+/** Sobe quando as regras do motor mudam: estudos salvos com versão anterior são recalculados ao abrir. */
+export const VERSAO_REGRAS = 2;
 
 export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
   const p = e.premissas;
@@ -471,7 +483,7 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
 
   return {
     areaReferencia: r2(areaRef), areaUtil: r2(areaUtil), divergenciasArea: divergencias, alertasDocumentos: alertas, zonaPrincipal: zona,
-    incentivosAplicaveis, pavimentosMaximosIncentivados: pavMaxIncentivado, cenarios: cen, recomendado, criterioRecomendacao: comValores ? 'lucro' : 'aproveitamento',
+    incentivosAplicaveis, pavimentosMaximosIncentivados: pavMaxIncentivado, cenarios: cen, recomendado, versaoRegras: VERSAO_REGRAS, criterioRecomendacao: comValores ? 'lucro' : 'aproveitamento',
     lote: { poligono: lote, frenteIndice: frente, frentes, testada: r2(dims.testada), profundidade: r2(dims.profundidade), origem }, entorno,
   };
 }

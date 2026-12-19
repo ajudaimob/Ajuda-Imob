@@ -13,6 +13,7 @@ import { Switch } from '../components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { AlertTriangle, Box, Download, Loader2, MapPin, RefreshCw, Save, Sparkles } from 'lucide-react';
 import { opcoesDe, processarEstudo } from '../viabilidade/estudo';
+import { VERSAO_REGRAS } from '../viabilidade/motor';
 import { desenhoCorte, desenhoImplantacao } from '../viabilidade/desenhos';
 import { parecerAutomatico, SECOES_PARECER } from '../viabilidade/parecer';
 import { CORES_USO, montarVisualizador } from '../viabilidade/volumetria';
@@ -41,6 +42,7 @@ export function ViabilidadeEstudo() {
   const [estudo, setEstudo] = useState<EstudoViabilidade | null>(null);
   const [erro, setErro] = useState('');
   const [sel, setSel] = useState<string>('');
+  const [avisoRegras, setAvisoRegras] = useState(false);
   const [gerando, setGerando] = useState(false);
   const [ocupado, setOcupado] = useState('');
   const [modoPro, setModoPro] = useState(false);
@@ -56,6 +58,12 @@ export function ViabilidadeEstudo() {
         else if (id === 'teste') { e = svc.lerEstudoTeste(); if (!e) throw new Error('Nenhum estudo teste neste navegador. Faça um novo estudo.'); }
         else { e = await svc.obter(id!); const p = await svc.perfilUsuario(); setPodePro(p?.tipoAcesso === 'profissional'); setModoPro(p?.tipoAcesso === 'profissional'); }
         if (!e) throw new Error('Estudo não encontrado.');
+        // estudo feito com regras antigas: recalcula com as atuais e, se for meu, salva
+        if (e.resultado && (e.resultado.versaoRegras ?? 1) < VERSAO_REGRAS) {
+          e = processarEstudo(e, true);
+          setAvisoRegras(true);
+          if (id !== 'exemplo' && id !== 'teste' && !(e as any).somenteLeitura) svc.atualizar(e).catch(() => undefined);
+        }
         setEstudo(e); setSel(e.resultado?.recomendado || '');
       } catch (er: any) { setErro(er.message); }
     })();
@@ -147,6 +155,7 @@ export function ViabilidadeEstudo() {
         </div>
       </div>
       {modoTeste && <BannerTeste estudo={estudo} />}
+      {avisoRegras && <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-800">Este estudo foi recalculado com as regras mais recentes do sistema (incentivos de ADI e uso misto, piso intermediário e esquinas).</div>}
       {id === 'exemplo' && (
         <div className="rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-red-800">
           <p className="font-bold">ESTUDO DE EXEMPLO – outro terreno (Rua Luiz Elias Daux, Ingleses, 941 m²)</p>

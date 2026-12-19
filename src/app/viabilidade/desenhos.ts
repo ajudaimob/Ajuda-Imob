@@ -7,7 +7,7 @@ import { fotoDoEstudo } from './satelite';
 const FONTE = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 const TINTA = '#1f2430';
 const CINZA = '#8a909c';
-const COR_USO: Record<string, string> = { garagem: '#c9cdd3', comercial: '#f1c27d', residencial: '#c8bff2', casa: '#efe2cc', galpao: '#b8d6d1' };
+const COR_USO: Record<string, string> = { garagem: '#c9cdd3', comercial: '#f1c27d', residencial: '#c8bff2', casa: '#efe2cc', galpao: '#b8d6d1', lazer: '#bfe5cf', tecnico: '#d5d7db' };
 const fmt = (n: number, d = 2) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 function criarCanvas(w: number, h: number) {
