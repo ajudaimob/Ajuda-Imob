@@ -36,6 +36,8 @@ create table if not exists public.profiles (
   created_at timestamptz default now()
 );
 alter table public.profiles add column if not exists nome text;
+-- bancos antigos do Ajuda Imob criaram nome como obrigatório: perfis novos podem nascer sem nome (vem do cadastro)
+alter table public.profiles alter column nome drop not null;
 alter table public.profiles add column if not exists email text;
 alter table public.profiles add column if not exists telefone text;
 alter table public.profiles add column if not exists tipo_acesso text not null default 'comum';
