@@ -14,6 +14,7 @@ import { desenhoCorte, desenhoImplantacao } from '../viabilidade/desenhos';
 import { parecerAutomatico, SECOES_PARECER } from '../viabilidade/parecer';
 import { CORES_USO, montarVisualizador } from '../viabilidade/volumetria';
 import * as svc from '../viabilidade/servico';
+import { SeletorTipos } from '../viabilidade/SeletorTipos';
 import type { EstudoViabilidade, PremissasEstudo } from '../viabilidade/tipos';
 
 const R$ = (n?: number) => (n ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
@@ -77,6 +78,10 @@ export function ViabilidadeEstudo() {
     setEstudo({ ...estudo, premissas: { ...estudo.premissas, [k]: n === undefined ? undefined : ehPct ? n / 100 : n } });
   };
   const recalcular = () => { const novo = processarEstudo(estudo, true); setEstudo(novo); if (!novo.resultado!.cenarios.find((c) => c.id === sel)) setSel(novo.resultado!.recomendado); };
+  const mudarTipos = (v: string[] | undefined) => {
+    const novo = processarEstudo({ ...estudo, opcoes: { ...op, cenarios: v }, parecer: undefined }, false);
+    setEstudo(novo); if (!novo.resultado!.cenarios.find((c) => c.id === sel)) setSel(novo.resultado!.recomendado);
+  };
   const mudarOpcao = (k: 'incluirAnuncios' | 'incluirValores', v: boolean) => {
     // o parecer da IA citava os números anteriores: volta ao automático até ser reescrito
     const novo = processarEstudo({ ...estudo, opcoes: { ...op, [k]: v }, parecer: undefined }, false);
@@ -187,6 +192,7 @@ export function ViabilidadeEstudo() {
       <Card>
         <CardHeader><CardTitle>Conteúdo e valores do estudo</CardTitle><CardDescription>Escolha o que entra no estudo e no PDF. A viabilidade de construção e a outorga sempre aparecem.</CardDescription></CardHeader>
         <CardContent className="space-y-4">
+          <div className="rounded-xl border p-4"><p className="text-sm font-medium mb-2">Tipos de obra salvos no estudo e no PDF</p><SeletorTipos valor={op.cenarios} onChange={mudarTipos} /></div>
           <div className="flex flex-wrap gap-6 text-sm">
             <label className="flex items-center gap-2"><Switch checked={op.incluirAnuncios} onCheckedChange={(b) => mudarOpcao('incluirAnuncios', b)} />Incluir anúncios (pesquisa de mercado)</label>
             <label className="flex items-center gap-2"><Switch checked={op.incluirValores} onCheckedChange={(b) => mudarOpcao('incluirValores', b)} />Incluir estudo de valores</label>

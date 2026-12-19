@@ -16,6 +16,18 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 function normalizarInscricao(s?: string) { return (s || '').replace(/\D/g, '').slice(0, 11); }
 
+/** Tipos de obra que o motor avalia (ids usados para escolher o que entra no estudo). */
+export const TIPOS_CENARIO: { id: string; nome: string }[] = [
+  { id: 'casa', nome: 'Residência unifamiliar' },
+  { id: 'casas', nome: 'Casas/sobrados em condomínio' },
+  { id: 'multi_basico', nome: 'Prédio residencial sem outorga' },
+  { id: 'multi_oodc', nome: 'Prédio residencial com outorga' },
+  { id: 'misto_incentivos', nome: 'Uso misto com incentivos' },
+  { id: 'comercial', nome: 'Comercial (lojas e salas)' },
+  { id: 'galpao', nome: 'Galpão / depósito' },
+  { id: 'parcelamento', nome: 'Desmembramento / loteamento' },
+];
+
 export function zonaPrincipal(e: EstudoViabilidade): ParametrosZona {
   const geo = e.geoportal?.zonas?.slice().sort((a, b) => (b.percentualLote ?? 0) - (a.percentualLote ?? 0))[0];
   const lim = e.consulta?.limites || {};
@@ -407,6 +419,13 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
       vagas: 0, niveis: [], outorga: calcularOutorga(0, areaRef, zona.caBasico, ctx.pgUrbRes, p.ieOutorga, false), financeiro: fin,
       observacoes: viavel ? ['Loteamento exige doação de áreas públicas (≈35%) e infraestrutura; condomínio de lotes limitado à área máxima do Anexo F01.'] : [`Com ${areaUtil.toFixed(0)} m² e testada de ${dims.testada.toFixed(1)} m não é possível gerar 2 lotes com ${zona.areaMinimaLote} m² e ${zona.testadaMinima} m de testada.`] });
   }
+
+  // Tipos de obra escolhidos por quem faz o estudo (ausente/vazio = todos)
+  const escolhidos = e.opcoes?.cenarios?.length ? new Set(e.opcoes.cenarios) : null;
+  const naoGerados = escolhidos ? [...escolhidos].filter((id) => !cen.some((c) => c.id === id)) : [];
+  if (escolhidos && cen.some((c) => escolhidos.has(c.id))) for (let i = cen.length - 1; i >= 0; i--) { if (!escolhidos.has(cen[i].id)) cen.splice(i, 1); }
+  else if (escolhidos) alertas.push('Nenhum dos tipos de obra escolhidos se aplica a este terreno; o estudo mostra todas as alternativas.');
+  if (naoGerados.length) alertas.push(`Tipos de obra escolhidos que não se aplicam a este terreno: ${naoGerados.map((id) => TIPOS_CENARIO.find((t) => t.id === id)?.nome || id).join(', ')}.`);
 
   // Com estudo de valores: maior lucro. Sem valores: maior aproveitamento (área privativa) entre os usos adequados.
   const comValores = e.opcoes?.incluirValores !== false;

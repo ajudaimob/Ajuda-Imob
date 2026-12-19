@@ -12,6 +12,7 @@ import { processarEstudo } from '../viabilidade/estudo';
 import { consolidarPesquisa } from '../viabilidade/mercado';
 import { ANUNCIOS_EXEMPLO, EXEMPLO_INGLESES } from '../viabilidade/exemplo';
 import * as svc from '../viabilidade/servico';
+import { SeletorTipos } from '../viabilidade/SeletorTipos';
 import type { EstudoViabilidade } from '../viabilidade/tipos';
 
 type Estado = 'pendente' | 'rodando' | 'ok' | 'aviso' | 'erro';
@@ -41,6 +42,7 @@ export function NovaViabilidade() {
   const [rodando, setRodando] = useState(false);
   const [incluirAnuncios, setIncluirAnuncios] = useState(true);
   const [incluirValores, setIncluirValores] = useState(true);
+  const [tipos, setTipos] = useState<string[] | undefined>(undefined);
   const [precos, setPrecos] = useState({ residencial: '', comercial: '', casa: '' });
   const [perfil, setPerfil] = useState<Awaited<ReturnType<typeof svc.perfilUsuario>>>(null);
 
@@ -49,7 +51,7 @@ export function NovaViabilidade() {
   const marcar = (id: string, e: Estado, msg?: string) => { if (e === 'rodando') etapaAtual.id = id; setEstados((s) => ({ ...s, [id]: { e, msg } })); };
 
   const abrirExemplo = () => {
-    const base = { ...EXEMPLO_INGLESES, codigo: 'VIA-EXEMPLO', criadoEm: new Date().toISOString().slice(0, 10), opcoes: { incluirAnuncios, incluirValores },
+    const base = { ...EXEMPLO_INGLESES, codigo: 'VIA-EXEMPLO', criadoEm: new Date().toISOString().slice(0, 10), opcoes: { incluirAnuncios, incluirValores, cenarios: tipos },
       premissas: { ...EXEMPLO_INGLESES.premissas, precoM2VendaManual: Number(precos.residencial) || undefined, precoM2ComercialManual: Number(precos.comercial) || undefined, precoM2CasaManual: Number(precos.casa) || undefined } };
     const e = processarEstudo({ ...base, mercado: consolidarPesquisa(base.geoportal!.centroide!, ANUNCIOS_EXEMPLO, 10) });
     sessionStorage.setItem('viabilidade-exemplo', JSON.stringify(e));
@@ -66,7 +68,7 @@ export function NovaViabilidade() {
       responsavelTecnico: perfil?.tipoAcesso === 'profissional' ? { nome: perfil.nome, registro: perfil.registro } : undefined,
       criadoEm: new Date().toISOString(),
       premissas: { ...PREMISSAS_PADRAO, precoM2VendaManual: Number(precos.residencial) || undefined, precoM2ComercialManual: Number(precos.comercial) || undefined, precoM2CasaManual: Number(precos.casa) || undefined },
-      opcoes: { incluirAnuncios, incluirValores },
+      opcoes: { incluirAnuncios, incluirValores, cenarios: tipos },
     };
     try {
       marcar('upload', 'rodando');
@@ -154,6 +156,11 @@ export function NovaViabilidade() {
       <Card>
         <CardHeader><CardTitle>O que incluir no estudo</CardTitle><CardDescription>O estudo de viabilidade de construção (o que pode ser construído, índices, incentivos, volumetria e outorga) sempre é feito. O resto é opcional.</CardDescription></CardHeader>
         <CardContent className="space-y-4">
+          <div className="rounded-xl border p-4">
+            <p className="text-sm font-medium mb-1">Tipos de obra no estudo</p>
+            <p className="text-xs text-gray-500 mb-3">Marque só o que interessa (ex.: só o prédio de uso misto) ou deixe todos.</p>
+            <SeletorTipos valor={tipos} onChange={setTipos} />
+          </div>
           <label className="flex items-start gap-3"><Switch checked={incluirAnuncios} onCheckedChange={setIncluirAnuncios} /><span><span className="font-medium">Incluir anúncios (pesquisa de mercado)</span><span className="block text-xs text-gray-500">Busca anúncios reais de venda num raio de 10 km e calcula o R$/m² médio da região.</span></span></label>
           <label className="flex items-start gap-3"><Switch checked={incluirValores} onCheckedChange={setIncluirValores} /><span><span className="font-medium">Incluir estudo de valores</span><span className="block text-xs text-gray-500">VGV, custo de obra, lucro, margem, permuta e valor máximo a pagar pelo terreno.</span></span></label>
           {incluirValores && (

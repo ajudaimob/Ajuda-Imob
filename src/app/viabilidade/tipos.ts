@@ -252,6 +252,7 @@ export interface PesquisaMercado {
 export interface OpcoesEstudo {
   incluirAnuncios: boolean;      // pesquisa de mercado com anúncios reais (raio de 10 km)
   incluirValores: boolean;       // estudo de valores: VGV, custos, lucro, margem, permuta, valor do terreno
+  cenarios?: string[];           // tipos de obra a incluir (ids); vazio/ausente = todos
 }
 
 export interface EstudoViabilidade {
