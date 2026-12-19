@@ -112,13 +112,16 @@ export async function consultarGeoportal(inscricaoBruta: string): Promise<DadosG
   if (anel.length > 1 && anel[0].lon === anel[anel.length - 1].lon && anel[0].lat === anel[anel.length - 1].lat) anel.pop();
   const avisos: string[] = [];
 
-  const [zonasF, viasF, adiF, pgv, pgurb, bairro, ...resto] = await Promise.all([
+  const bboxEntorno = turf.bbox(turf.buffer(lote, 0.09, { units: 'kilometers' })!);
+  const [zonasF, viasF, adiF, pgv, pgurb, bairro, lotesViz, edifViz, ...resto] = await Promise.all([
     wfsPorBBox('Geoportal:gvw_zonas', bbox),
     wfsPorBBox('Geoportal:gvw_vias', bbox),
     wfsPorBBox('Geoportal:adi', turf.bbox(turf.buffer(lote, 0.3, { units: 'kilometers' })!), 30),
     wfsPorFiltro('Geoportal:lotes_pgv_2023', `inscricao = '${insc}'`).catch(() => []),
     infoPonto('Geoportal:pgurb_decret_25888_23_geoportal', centro[0], centro[1], 15),
     infoPonto('Geoportal:gvw_bairros', centro[0], centro[1], 2),
+    wfsPorBBox('Geoportal:gvw_territoriais_visualizacao_geo', bboxEntorno, 400),
+    wfsPorBBox('Geoportal:cad_edificacao', bboxEntorno, 400),
     ...RESTRICOES.map((r) => wfsPorBBox(r.camada, bbox, 100)),
     ...INCENTIVOS.map((i) => wfsPorBBox(i.camada, bbox, 20)),
   ]);
@@ -200,11 +203,21 @@ export async function consultarGeoportal(inscricaoBruta: string): Promise<DadosG
     if (partes.length) { const u = partes.length > 1 ? turf.union(turf.featureCollection(partes)) : partes[0]; areaRestritaTotal = u ? turf.area(u) : 0; }
   } catch { areaRestritaTotal = Math.max(0, ...restricoes.filter((r) => r.tipo === 'proibitiva').map((r) => r.areaAfetada || 0)); }
 
+  const anelDe = (f: Feat): { lon: number; lat: number }[] => {
+    const g = f.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon;
+    const r = (g.type === 'MultiPolygon' ? g.coordinates[0][0] : g.coordinates[0]).map(([lon, lat]) => ({ lon, lat }));
+    return r.slice(0, -1);
+  };
+  const entorno = {
+    lotes: lotesViz.filter((f) => /Polygon/.test(f.geometry?.type) && !String(f.properties.inscricao_territorial || '').startsWith(insc)).map(anelDe),
+    edificacoes: edifViz.filter((f) => /Polygon/.test(f.geometry?.type)).map((f) => ({ anel: anelDe(f), pavimentos: n(f.properties.nu_pv_edif) || undefined })),
+  };
+
   const b = bairro[0];
   return {
     encontrado: true, inscricao: insc, endereco: `${lotes[0].properties.nome_logradouro || ''}, ${String(lotes[0].properties.numero_porta || 'S/N').trim()}`,
     bairro: lotes[0].properties.bairro, plusCode: lotes[0].properties.plus_code, poligono: anel, centroide: { lon: centro[0], lat: centro[1] },
-    areaPoligono: Math.round(areaLote * 100) / 100, frentePonto, zonas, via, incentivos, restricoes, areaRestritaTotal: Math.round(areaRestritaTotal * 100) / 100,
+    areaPoligono: Math.round(areaLote * 100) / 100, frentePonto, zonas, via, incentivos, restricoes, areaRestritaTotal: Math.round(areaRestritaTotal * 100) / 100, entorno,
     pgUrbResidencial: pgurb[0]?.pgurb_res_05, pgUrbNaoResidencial: pgurb[0]?.pgurb_nao_res_05,
     pgvTerritorialM2: pgv[0] ? n(String(pgv[0].properties.VL_M2_TERR_2023).replace(/[R$\s.]/g, '').replace(',', '.')) : undefined,
     bairroInfo: b ? { nome: b.nome, populacao: b.pop_estimada_2022, domicilios: b.dom_estimados_2022, mediaMoradores: b.media_moradores, densidade: b.densidade_pop_habkm2, regiao: b.regiao_administrativa } : undefined,

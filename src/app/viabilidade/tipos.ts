@@ -125,6 +125,7 @@ export interface DadosGeoportal {
   via?: DadosVia;
   incentivos?: IncentivosMapa;
   restricoes?: RestricaoAmbiental[];
+  entorno?: { lotes: LonLat[][]; edificacoes: { anel: LonLat[]; pavimentos?: number }[] };
   areaRestritaTotal?: number;    // união das restrições proibitivas dentro do lote (m²)
   pgUrbResidencial?: number;
   pgUrbNaoResidencial?: number;
@@ -212,6 +213,7 @@ export interface ResultadoEstudo {
   cenarios: Cenario[];
   recomendado: string;           // id do cenário
   lote: { poligono: Ponto[]; frenteIndice: number; testada: number; profundidade: number };
+  entorno?: { lotes: Ponto[][]; edificacoes: { poligono: Ponto[]; altura: number }[] };
 }
 
 export interface AnuncioMercado {

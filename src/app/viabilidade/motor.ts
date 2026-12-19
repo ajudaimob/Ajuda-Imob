@@ -9,7 +9,7 @@ import {
 } from './legislacao';
 import { areaAbs, arestaMaisProxima, dimensoesLote, escalarParaArea, loteRetangular, projetarLocal, projetarPonto, recuarPoligono, simplificar } from './geometria';
 import type {
-  Adequacao, Cenario, EstudoViabilidade, IncentivosMapa, ParametrosZona, PavimentoCenario, Ponto, PremissasEstudo, ResultadoEstudo,
+  Adequacao, Cenario, EstudoViabilidade, IncentivosMapa, LonLat, ParametrosZona, PavimentoCenario, Ponto, PremissasEstudo, ResultadoEstudo,
 } from './tipos';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -236,6 +236,7 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
 
   // ---- Lote no plano local ----------------------------------------------------------------
   let lote: Ponto[];
+  let entorno: ResultadoEstudo['entorno'];
   let frente = 0;
   if (e.geoportal?.poligono && e.geoportal.poligono.length >= 4) {
     const proj = projetarLocal(e.geoportal.poligono);
@@ -247,6 +248,14 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
     if (a > 0 && Math.abs(a - areaRef) / areaRef > 0.01) {
       const k = Math.sqrt(areaRef / a);
       lote = lote.map((q) => ({ x: q.x * k, y: q.y * k }));
+    }
+    const ent = e.geoportal.entorno;
+    if (ent) {
+      const pj = (anel: LonLat[]) => anel.map((p) => projetarPonto(proj.origem, p));
+      entorno = {
+        lotes: ent.lotes.map(pj),
+        edificacoes: ent.edificacoes.map((x) => ({ poligono: pj(x.anel), altura: Math.max(1, x.pavimentos || 2) * 3 })),
+      };
     }
   } else {
     const frenteMat = e.matricula?.medidas?.find((m) => /frente/i.test(m.lado))?.medida;
@@ -407,6 +416,6 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
   return {
     areaReferencia: r2(areaRef), areaUtil: r2(areaUtil), divergenciasArea: divergencias, alertasDocumentos: alertas, zonaPrincipal: zona,
     incentivosAplicaveis, pavimentosMaximosIncentivados: pavMaxIncentivado, cenarios: cen, recomendado,
-    lote: { poligono: lote, frenteIndice: frente, testada: r2(dims.testada), profundidade: r2(dims.profundidade) },
+    lote: { poligono: lote, frenteIndice: frente, testada: r2(dims.testada), profundidade: r2(dims.profundidade) }, entorno,
   };
 }

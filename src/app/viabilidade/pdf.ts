@@ -1,16 +1,19 @@
-// Gera o PDF do estudo de viabilidade (jsPDF, no navegador).
+// Gera o PDF do estudo de viabilidade (jsPDF, no navegador) com layout de caderno técnico.
 import { jsPDF } from 'jspdf';
 import { desenhoCorte, desenhoImplantacao } from './desenhos';
 import { REFERENCIAS_LEGAIS } from './legislacao';
-import { parecerAutomatico, SECOES_PARECER } from './parecer';
+import { parecerAutomatico } from './parecer';
 import type { Cenario, EstudoViabilidade } from './tipos';
 import { imagemVolumetria } from './volumetria';
 
-const ROXO: [number, number, number] = [91, 63, 209];
-const AZUL: [number, number, number] = [37, 99, 235];
-const CINZA: [number, number, number] = [107, 114, 128];
-const ESCURO: [number, number, number] = [17, 24, 39];
-const M = 16, LARG = 210, ALT = 297, UTIL = LARG - 2 * M;
+type RGB = [number, number, number];
+const TINTA: RGB = [27, 35, 51];
+const ACENTO: RGB = [91, 63, 209];
+const ACENTO_CLARO: RGB = [243, 241, 252];
+const CINZA: RGB = [112, 118, 132];
+const LINHA: RGB = [226, 228, 234];
+const FUNDO: RGB = [248, 248, 251];
+const M = 18, LARG = 210, ALT = 297, UTIL = LARG - 2 * M;
 
 let FONTE = 'helvetica';
 let fonteUnicode = false;
@@ -21,6 +24,8 @@ const R$ = (n?: number) => (n ?? 0).toLocaleString('pt-BR', { style: 'currency',
 const num = (n?: number, d = 2) => (n ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const pct = (n?: number) => `${((n ?? 0) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 const ADEQ: Record<string, string> = { adequado: 'Adequado', condicionado: 'Condicionado', verificar: 'Verificar', inadequado: 'Não viável' };
+const COR_ADEQ: Record<string, RGB> = { adequado: [22, 128, 61], condicionado: [180, 110, 0], verificar: [37, 99, 235], inadequado: [185, 28, 28] };
+const dataBR = (s: string) => new Date(s.length === 10 ? `${s}T12:00:00` : s).toLocaleDateString('pt-BR');
 
 async function carregarFonte(doc: jsPDF) {
   try {
@@ -36,248 +41,362 @@ async function carregarFonte(doc: jsPDF) {
   } catch (err) { console.warn('Fonte do PDF não carregada, usando Helvetica', err); FONTE = 'helvetica'; fonteUnicode = false; }
 }
 
+/** Aplica um degradê escuro na base da imagem (para o título da capa), sem faixas. */
+async function escurecerBase(url: string, fracaoVisivel: number): Promise<string> {
+  const img = new Image();
+  await new Promise((ok, erro) => { img.onload = ok; img.onerror = erro; img.src = url; });
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d')!;
+  g.drawImage(img, 0, 0);
+  const fim = img.height * Math.min(1, fracaoVisivel);
+  const grad = g.createLinearGradient(0, fim - img.height * 0.42, 0, fim);
+  grad.addColorStop(0, 'rgba(27,35,51,0)');
+  grad.addColorStop(0.55, 'rgba(27,35,51,0.55)');
+  grad.addColorStop(1, 'rgba(27,35,51,0.97)');
+  g.fillStyle = grad; g.fillRect(0, 0, c.width, fim);
+  g.fillStyle = 'rgb(27,35,51)'; g.fillRect(0, fim, c.width, c.height - fim);
+  return c.toDataURL('image/jpeg', 0.9);
+}
+
 export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   const r = e.resultado!;
   const par = { ...parecerAutomatico(e, r), ...(e.parecer || {}) };
   const rec = r.cenarios.find((c) => c.id === r.recomendado)!;
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const via = e.consulta?.via || e.geoportal?.via;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   await carregarFonte(doc);
   const codigo = e.codigo || 'VIA-RASCUNHO';
+  const sumario: { n: string; titulo: string; pagina: number }[] = [];
   let y = M;
+  let secao = 0;
 
+  // ---------------- primitivas ----------------
+  const fonte = (tam: number, peso: 'normal' | 'bold' = 'normal', cor: RGB = TINTA) => { doc.setFont(FONTE, peso); doc.setFontSize(tam); doc.setTextColor(...cor); };
   const cabecalho = () => {
-    doc.setFillColor(...ROXO); doc.rect(0, 0, LARG, 11, 'F');
-    doc.setTextColor(255, 255, 255); doc.setFont(FONTE, 'bold'); doc.setFontSize(9);
-    doc.text('AJUDA IMOB', M, 7.2);
-    doc.setFont(FONTE, 'normal');
-    doc.text(t(`Estudo de Viabilidade ${codigo}  |  ${e.nomeEstudo}`), LARG - M, 7.2, { align: 'right' });
-    y = 20;
+    fonte(7.5, 'bold', ACENTO); doc.text('AJUDA IMOB', M, 11);
+    fonte(7.5, 'normal', CINZA); doc.text(t(`${codigo}  ·  ${e.nomeEstudo}`), LARG - M, 11, { align: 'right' });
+    doc.setDrawColor(...LINHA); doc.setLineWidth(0.3); doc.line(M, 14, LARG - M, 14);
+    y = 24;
   };
   const novaPagina = () => { doc.addPage(); cabecalho(); };
-  const espaco = (h: number) => { if (y + h > ALT - 18) novaPagina(); };
-  const titulo = (s: string) => {
-    espaco(16);
-    doc.setTextColor(...ROXO); doc.setFont(FONTE, 'bold'); doc.setFontSize(14); doc.text(t(s), M, y);
-    doc.setDrawColor(...ROXO); doc.setLineWidth(0.6); doc.line(M, y + 2, M + 24, y + 2);
-    y += 9;
+  const espaco = (h: number) => { if (y + h > ALT - 20) novaPagina(); };
+  const titulo = (s: string, novaPag = false) => {
+    if (novaPag) novaPagina(); else espaco(24);
+    secao++;
+    const n = String(secao).padStart(2, '0');
+    sumario.push({ n, titulo: s, pagina: doc.getNumberOfPages() });
+    fonte(9, 'bold', ACENTO); doc.text(n, M, y);
+    fonte(16, 'bold'); doc.text(t(s), M + 9, y);
+    y += 3.5; doc.setDrawColor(...TINTA); doc.setLineWidth(0.5); doc.line(M, y, M + 14, y);
+    y += 8;
   };
-  const subtitulo = (s: string) => { espaco(10); doc.setTextColor(...ESCURO); doc.setFont(FONTE, 'bold'); doc.setFontSize(11); doc.text(t(s), M, y); y += 6; };
-  const paragrafo = (s: string, tam = 10, cor = ESCURO) => {
-    doc.setFont(FONTE, 'normal'); doc.setFontSize(tam); doc.setTextColor(...cor);
+  const subtitulo = (s: string) => { espaco(12); fonte(10.5, 'bold'); doc.text(t(s), M, y); y += 6; };
+  const paragrafo = (s: string, tam = 9.8, cor: RGB = [55, 60, 72], largura = UTIL, x = M) => {
+    fonte(tam, 'normal', cor);
     for (const bloco of t(s).split('\n').filter(Boolean)) {
-      const linhas = doc.splitTextToSize(bloco, UTIL) as string[];
-      for (const l of linhas) { espaco(5.2); doc.text(l, M, y); y += tam * 0.47; }
-      y += 2;
+      const linhas = doc.splitTextToSize(bloco, largura) as string[];
+      for (const l of linhas) { espaco(5.4); doc.text(l, x, y); y += tam * 0.5; }
+      y += 2.2;
     }
   };
-  const tabela = (cab: string[], linhas: string[][], larg: number[], opts: { tam?: number; links?: (string | undefined)[] } = {}) => {
-    const tam = opts.tam ?? 8.5;
+  const tabela = (cab: string[], linhas: string[][], larg: number[], opts: { tam?: number; links?: (string | undefined)[]; destaque?: number; corCol?: (i: number, k: number) => RGB | undefined } = {}) => {
+    const tam = opts.tam ?? 8.6;
     const total = larg.reduce((s, x) => s + x, 0);
     const L = larg.map((x) => (x / total) * UTIL);
-    const linhaTab = (cel: string[], header: boolean, i: number) => {
-      doc.setFont(FONTE, header ? 'bold' : 'normal'); doc.setFontSize(tam);
-      const partes = cel.map((c, k) => doc.splitTextToSize(t(c), L[k] - 3) as string[]);
-      const h = Math.max(...partes.map((p) => p.length)) * tam * 0.42 + 3;
-      espaco(h + 1);
-      if (header) { doc.setFillColor(...ROXO); doc.rect(M, y - 4, UTIL, h, 'F'); doc.setTextColor(255, 255, 255); }
-      else { if (i % 2) { doc.setFillColor(245, 243, 255); doc.rect(M, y - 4, UTIL, h, 'F'); } doc.setTextColor(...ESCURO); }
+    const cabecalhoTab = () => {
+      fonte(6.8, 'bold', CINZA);
+      let x = M; cab.forEach((c, k) => { doc.text(t(c.toUpperCase()), x + 1, y); x += L[k]; });
+      y += 2; doc.setDrawColor(...TINTA); doc.setLineWidth(0.35); doc.line(M, y, M + UTIL, y); y += 4.2;
+    };
+    espaco(14); cabecalhoTab();
+    linhas.forEach((cel, i) => {
+      doc.setFont(FONTE, 'normal'); doc.setFontSize(tam);
+      const partes = cel.map((c, k) => doc.splitTextToSize(t(c), L[k] - 2.5) as string[]);
+      const h = Math.max(...partes.map((p) => p.length)) * tam * 0.43 + 2.6;
+      if (y + h > ALT - 20) { novaPagina(); cabecalhoTab(); }
+      if (opts.destaque === i) { doc.setFillColor(...ACENTO_CLARO); doc.rect(M, y - 3.6, UTIL, h, 'F'); }
       let x = M;
       partes.forEach((p, k) => {
-        if (!header && k === 0 && opts.links?.[i]) { doc.setTextColor(...AZUL); doc.textWithLink(p[0], x + 1.5, y, { url: opts.links[i]! }); if (p.length > 1) doc.text(p.slice(1), x + 1.5, y + tam * 0.42); doc.setTextColor(...ESCURO); }
-        else doc.text(p, x + 1.5, y);
+        const cor = opts.corCol?.(i, k);
+        fonte(tam, k === 0 || opts.destaque === i ? 'bold' : 'normal', cor || TINTA);
+        if (k === 0 && opts.links?.[i]) { fonte(tam, 'normal', [37, 99, 235]); doc.textWithLink(p[0], x + 1, y, { url: opts.links[i]! }); if (p.length > 1) doc.text(p.slice(1), x + 1, y + tam * 0.43); }
+        else doc.text(p, x + 1, y);
         x += L[k];
       });
       y += h;
-    };
-    linhaTab(cab, true, 0);
-    linhas.forEach((l, i) => linhaTab(l, false, i));
-    y += 3;
+      doc.setDrawColor(...LINHA); doc.setLineWidth(0.2); doc.line(M, y - 3.2, M + UTIL, y - 3.2);
+    });
+    y += 4;
   };
-  const caixa = (titulo: string, texto: string, cor: [number, number, number], fundo: [number, number, number]) => {
-    doc.setFontSize(9.5); doc.setFont(FONTE, 'normal');
-    const linhas = doc.splitTextToSize(t(texto), UTIL - 8) as string[];
-    const h = linhas.length * 4.4 + 11;
+  const chaveValor = (pares: [string, string][], x: number, largura: number, tam = 9) => {
+    for (const [k, v] of pares) {
+      fonte(tam - 1.2, 'normal', CINZA); doc.text(t(k), x, y);
+      fonte(tam, 'bold'); const lv = doc.splitTextToSize(t(v), largura * 0.58) as string[]; doc.text(lv, x + largura, y, { align: 'right' });
+      y += Math.max(1, lv.length) * tam * 0.45 + 2.4;
+      doc.setDrawColor(...LINHA); doc.setLineWidth(0.2); doc.line(x, y - 3.4, x + largura, y - 3.4);
+    }
+  };
+  const aviso = (tituloAviso: string, linhas: string[], cor: RGB = [180, 83, 9], fundo: RGB = [255, 248, 235]) => {
+    fonte(8.8);
+    const quebras = linhas.map((l) => doc.splitTextToSize(t(l), UTIL - 12) as string[]);
+    const h = quebras.reduce((s, q) => s + q.length * 4.1 + 1.6, 0) + 10;
     espaco(h + 2);
-    doc.setFillColor(...fundo); doc.setDrawColor(...cor); doc.setLineWidth(0.4); doc.roundedRect(M, y - 4, UTIL, h, 2, 2, 'FD');
-    doc.setTextColor(...cor); doc.setFont(FONTE, 'bold'); doc.text(t(titulo), M + 4, y + 1.5);
-    doc.setTextColor(...ESCURO); doc.setFont(FONTE, 'normal'); doc.text(linhas, M + 4, y + 7);
-    y += h + 3;
+    doc.setFillColor(...fundo); doc.rect(M, y - 4, UTIL, h, 'F');
+    doc.setFillColor(...cor); doc.rect(M, y - 4, 1.2, h, 'F');
+    fonte(8.5, 'bold', cor); doc.text(t(tituloAviso.toUpperCase()), M + 6, y + 1);
+    let yy = y + 7;
+    fonte(8.8, 'normal', [60, 50, 40]);
+    for (const q of quebras) { doc.text(q, M + 6, yy); yy += q.length * 4.1 + 1.6; }
+    y += h + 4;
   };
-  const kpis = (itens: [string, string][]) => {
+  const kpis = (itens: [string, string][], destaque = false) => {
     const w = (UTIL - (itens.length - 1) * 3) / itens.length;
     espaco(22);
     itens.forEach(([rot, val], i) => {
       const x = M + i * (w + 3);
-      doc.setFillColor(245, 243, 255); doc.roundedRect(x, y - 4, w, 19, 2, 2, 'F');
-      doc.setTextColor(...CINZA); doc.setFont(FONTE, 'normal'); doc.setFontSize(7.5); doc.text(t(rot), x + 3, y + 1);
-      doc.setTextColor(...ROXO); doc.setFont(FONTE, 'bold'); doc.setFontSize(12); doc.text(t(val), x + 3, y + 9.5);
+      if (destaque) { doc.setFillColor(...ACENTO); doc.rect(x, y - 4, w, 18, 'F'); }
+      else { doc.setDrawColor(...LINHA); doc.setLineWidth(0.3); doc.rect(x, y - 4, w, 18); }
+      fonte(6.8, 'bold', destaque ? [220, 214, 250] : CINZA); doc.text(t(rot.toUpperCase()), x + 3.5, y + 1);
+      fonte(12.5, 'bold', destaque ? [255, 255, 255] : TINTA); doc.text(t(val), x + 3.5, y + 9.5);
     });
     y += 21;
   };
-  const imagem = (url: string, w: number, h: number, x = M) => { espaco(h + 2); doc.addImage(url, 'PNG', x, y - 2, w, h, undefined, 'FAST'); y += h + 2; };
+  const imagem = (url: string, w: number, h: number, x = M, legenda?: string) => {
+    espaco(h + (legenda ? 7 : 3));
+    doc.addImage(url, url.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG', x, y - 2, w, h, undefined, 'FAST');
+    doc.setDrawColor(...LINHA); doc.setLineWidth(0.2); doc.rect(x, y - 2, w, h);
+    y += h + 1;
+    if (legenda) { fonte(7.5, 'normal', CINZA); doc.text(t(legenda), x, y + 2.5); y += 6; }
+    y += 2;
+  };
 
-  // ---------------- CAPA ----------------
-  doc.setFillColor(...ROXO); doc.rect(0, 0, LARG, 64, 'F');
-  doc.setFillColor(...AZUL); doc.rect(0, 64, LARG, 2.5, 'F');
-  doc.setTextColor(255, 255, 255); doc.setFont(FONTE, 'bold'); doc.setFontSize(11); doc.text('AJUDA IMOB', M, 16);
-  doc.setFontSize(24); doc.text('Estudo de Viabilidade', M, 34);
-  doc.setFontSize(13); doc.setFont(FONTE, 'normal'); doc.text(t(e.nomeEstudo), M, 44);
-  doc.setFontSize(11); doc.text(t(`Nº ${codigo}`), M, 54);
-  doc.text(t(new Date(e.criadoEm.length === 10 ? e.criadoEm + 'T12:00:00' : e.criadoEm).toLocaleDateString('pt-BR')), LARG - M, 54, { align: 'right' });
-  y = 74;
-  const iso = imagemVolumetria(r, rec, 1600, 1000, 'iso');
-  doc.addImage(iso, 'PNG', M, y, UTIL, UTIL * 0.625, undefined, 'FAST');
-  y += UTIL * 0.625 + 6;
-  doc.setTextColor(...CINZA); doc.setFontSize(8.5); doc.text(t(`Volumetria do cenário recomendado: ${rec.nome}`), M, y); y += 7;
-  const info: [string, string][] = [
-    ['Solicitante', e.solicitante], ['Endereço', `${e.consulta?.endereco || e.geoportal?.endereco || '-'} - ${e.geoportal?.bairro || e.consulta?.distrito || ''}, Florianópolis/SC`],
-    ['Inscrição imobiliária', e.consulta?.inscricaoImobiliaria || e.geoportal?.inscricao || '-'], ['Zoneamento', `${r.zonaPrincipal.nome} - ${r.zonaPrincipal.descricao}`],
-    ['Tipo de estudo', e.perfil === 'profissional' ? `Profissional${e.responsavelTecnico ? ` - ${e.responsavelTecnico.nome}${e.responsavelTecnico.registro ? ` (${e.responsavelTecnico.registro})` : ''}` : ''}` : 'Automático (documentos enviados)'],
+  // ================= CAPA =================
+  const hHero = 170;
+  const persp = await escurecerBase(imagemVolumetria(r, rec, 2000, 1700, 'perspectiva'), hHero / (LARG * 0.85));
+  doc.addImage(persp, 'JPEG', 0, 0, LARG, LARG * 0.85, undefined, 'FAST');
+  doc.setFillColor(...TINTA); doc.rect(0, hHero, LARG, ALT - hHero, 'F');
+  fonte(9, 'bold', [255, 255, 255]); doc.text('AJUDA IMOB', M, 14);
+  fonte(8, 'normal', [235, 235, 245]); doc.text(t(`Nº ${codigo}`), LARG - M, 14, { align: 'right' });
+  fonte(9, 'bold', [196, 186, 255]); doc.text('ESTUDO DE VIABILIDADE', M, hHero - 24);
+  fonte(24, 'bold', [255, 255, 255]); doc.text(doc.splitTextToSize(t(e.nomeEstudo), UTIL) as string[], M, hHero - 13);
+  fonte(10, 'normal', [210, 214, 226]);
+  doc.text(t(`${e.consulta?.endereco || e.geoportal?.endereco || ''} · ${e.geoportal?.bairro || e.consulta?.distrito || ''} · Florianópolis/SC`), M, hHero - 4);
+  // dados e KPIs na faixa escura
+  y = hHero + 14;
+  const col = (UTIL - 10) / 2;
+  const infoCapa: [string, string][] = [
+    ['Solicitante', e.solicitante], ['Data do estudo', dataBR(e.criadoEm)], ['Inscrição imobiliária', e.consulta?.inscricaoImobiliaria || e.geoportal?.inscricao || '-'],
+    ['Zoneamento', `${r.zonaPrincipal.nome} – ${r.zonaPrincipal.descricao}`],
+    ['Tipo de estudo', e.perfil === 'profissional' ? 'Profissional' : 'Automático'], ['Responsável técnico', e.responsavelTecnico?.nome ? `${e.responsavelTecnico.nome}${e.responsavelTecnico.registro ? ` · ${e.responsavelTecnico.registro}` : ''}` : '-'],
   ];
-  doc.setFontSize(10);
-  for (const [k, v] of info) { doc.setFont(FONTE, 'bold'); doc.setTextColor(...ESCURO); doc.text(t(k), M, y); doc.setFont(FONTE, 'normal'); doc.text(doc.splitTextToSize(t(v), UTIL - 45), M + 45, y); y += 6.5; }
-  y += 2;
-  kpis([['Área do terreno', `${num(r.areaReferencia, 0)} m²`], ['Pavimentos máx.', `${r.pavimentosMaximosIncentivados}`], ['VGV estimado', R$(rec.financeiro.vgv)], ['Outorga aprox.', R$(rec.outorga.valor)]]);
+  infoCapa.forEach(([k, v], i) => {
+    const x = M + (i % 2) * (col + 10), yy = y + Math.floor(i / 2) * 12;
+    fonte(7, 'bold', [150, 158, 180]); doc.text(t(k.toUpperCase()), x, yy);
+    fonte(10, 'normal', [255, 255, 255]); doc.text(doc.splitTextToSize(t(v), col) as string[], x, yy + 5);
+  });
+  y += 42;
+  const kc: [string, string][] = [['Terreno', `${num(r.areaReferencia, 0)} m²`], ['Pavimentos máx.', `${r.pavimentosMaximosIncentivados}`], ['VGV estimado', R$(rec.financeiro.vgv)], ['Outorga aprox.', R$(rec.outorga.valor)]];
+  const wk = (UTIL - 9) / 4;
+  kc.forEach(([k, v], i) => {
+    const x = M + i * (wk + 3);
+    doc.setDrawColor(80, 90, 115); doc.setLineWidth(0.3); doc.rect(x, y - 4, wk, 19);
+    fonte(6.8, 'bold', [150, 158, 180]); doc.text(t(k.toUpperCase()), x + 3.5, y + 1);
+    fonte(13, 'bold', [255, 255, 255]); doc.text(t(v), x + 3.5, y + 10);
+  });
+  fonte(7, 'normal', [140, 148, 170]);
+  doc.text(t(`Imagem: volumetria do cenário recomendado – ${rec.nome}. Representação esquemática.`), M, ALT - 12);
 
-  // ---------------- RESUMO ----------------
+  // ================= SUMÁRIO + RESUMO =================
   novaPagina();
+  const paginaSumario = doc.getNumberOfPages();
+  fonte(9, 'bold', ACENTO); doc.text('SUMÁRIO', M, y); y += 6;
+  const ySumario = y;
+  y += 62; // espaço reservado; preenchido no fim
   titulo('Resumo executivo');
-  paragrafo(par.resumo);
-  if (r.alertasDocumentos.length || r.divergenciasArea.length) caixa('Atenção aos documentos', [...r.alertasDocumentos, ...r.divergenciasArea].join('\n'), [185, 28, 28], [254, 242, 242]);
-  subtitulo('Cenário recomendado');
-  tabela(['Item', 'Valor'], [
-    ['Cenário', rec.nome], ['Produto', rec.descricaoUnidades], ['Pavimentos / altura', `${rec.pavimentos} pav. / ${num(rec.alturaTotal, 1)} m`],
-    ['Área construída total', `${num(rec.areaConstruidaTotal)} m²`], ['Área computável (CA)', `${num(rec.areaComputavel)} m² (CA ${num(rec.caUtilizado)})`],
-    ['Área privativa vendável', `${num(rec.areaPrivativa)} m²`], ['Vagas', `${rec.vagas}`], ['Incentivos usados', rec.incentivos.join(', ') || '-'],
-    ['Outorga onerosa estimada', R$(rec.outorga.valor)], ['VGV', R$(rec.financeiro.vgv)], ['Margem / ROI', `${pct(rec.financeiro.margem)} / ${pct(rec.financeiro.roi)}`],
-  ], [1, 2]);
+  paragrafo(par.resumo, 10.2, [40, 45, 56]);
+  const alertas = [...r.alertasDocumentos, ...r.divergenciasArea];
+  if (alertas.length) aviso('Atenção aos documentos', alertas);
 
-  // ---------------- TERRENO ----------------
-  titulo('O terreno');
+  // ================= FICHA TÉCNICA =================
+  titulo('Ficha técnica do cenário recomendado', true);
+  fonte(12, 'bold'); doc.text(t(rec.nome), M, y); y += 5;
+  fonte(9, 'normal', CINZA); doc.text(t(rec.descricaoUnidades), M, y); y += 6;
+  imagem(imagemVolumetria(r, rec, 2000, 1150, 'iso'), UTIL, UTIL * 0.575, M, 'Volumetria isométrica com o lote, recuos e entorno cadastrado no Geoportal.');
+  kpis([['Pavimentos', `${rec.pavimentos}`], ['Área construída', `${num(rec.areaConstruidaTotal, 0)} m²`], ['Área privativa', `${num(rec.areaPrivativa, 0)} m²`], ['Margem', pct(rec.financeiro.margem)]], true);
+  const yFicha = y;
+  chaveValor([
+    ['Altura total', `${num(rec.alturaTotal, 1)} m`], ['CA utilizado', num(rec.caUtilizado)], ['TO do térreo', pct(rec.taxaOcupacaoTerreo)],
+    ['Afastamento frontal', `${num(rec.afastamentoFrontal)} m`], ['Afastamento lateral máx.', `${num(rec.afastamentoLateralMax)} m`], ['Vagas', `${rec.vagas}`],
+  ], M, (UTIL - 10) / 2);
+  const yEsq = y; y = yFicha;
+  chaveValor([
+    ['VGV', R$(rec.financeiro.vgv)], ['Custo de obra (CUB)', R$(rec.financeiro.custoObra)], ['Outorga onerosa', R$(rec.outorga.valor)],
+    ['Lucro estimado', R$(rec.financeiro.lucro)], ['ROI', pct(rec.financeiro.roi)], ['Valor máx. do terreno', R$(rec.financeiro.valorResidualTerreno)],
+  ], M + (UTIL + 10) / 2, (UTIL - 10) / 2);
+  y = Math.max(y, yEsq) + 2;
+  fonte(8, 'normal', CINZA); doc.text(t(`Incentivos: ${rec.incentivos.join(', ') || 'nenhum'}`), M, y);
+
+  // ================= TERRENO =================
+  titulo('O terreno e a documentação', true);
   paragrafo(par.terreno);
   const mat = e.matricula;
-  tabela(['Fonte', 'Dado'], [
-    ['Consulta de viabilidade', `Nº ${e.consulta?.numero || '-'} de ${e.consulta?.dataEmissao || '-'} - inscrição ${e.consulta?.inscricaoImobiliaria || '-'} - área no cadastro ${num(e.consulta?.areaCadastro)} m²`],
-    ['Geoportal (GeoFloripa)', `${e.geoportal?.encontrado ? `Lote localizado - polígono ${num(e.geoportal?.areaPoligono)} m² - ${e.geoportal?.plusCode || ''}` : 'Lote não localizado'}`],
-    ['Matrícula', mat ? `${mat.numero || '-'} - ${mat.cartorio || ''} - ${num(mat.area)} m² - inscrição ${mat.inscricaoImobiliaria || '-'}` : 'Não enviada'],
+  tabela(['Fonte', 'Informação'], [
+    ['Consulta de viabilidade', `Nº ${e.consulta?.numero || '-'} de ${e.consulta?.dataEmissao || '-'} · inscrição ${e.consulta?.inscricaoImobiliaria || '-'} · área no cadastro ${num(e.consulta?.areaCadastro)} m²`],
+    ['Geoportal (GeoFloripa)', e.geoportal?.encontrado ? `Lote localizado · polígono ${num(e.geoportal?.areaPoligono)} m² · ${e.geoportal?.plusCode || ''}` : 'Lote não localizado'],
+    ['Matrícula', mat ? `${mat.numero || '-'} · ${mat.cartorio || ''} · ${num(mat.area)} m² · inscrição ${mat.inscricaoImobiliaria || '-'}` : 'Não enviada'],
     ['Proprietários', mat?.proprietarios?.map((p) => p.nome).join('; ') || '-'],
     ['Ônus ativos', mat?.onusAtivos?.length ? mat.onusAtivos.join('; ') : 'Nenhum identificado'],
     ['Ônus cancelados', mat?.onusCancelados?.join('; ') || '-'],
     ['Construções averbadas', mat?.construcoesAverbadas?.join('; ') || '-'],
-    ['Área adotada no estudo', `${num(r.areaReferencia)} m² (área útil ${num(r.areaUtil)} m²) - testada ~${num(r.lote.testada)} m, profundidade média ~${num(r.lote.profundidade)} m`],
-  ], [1, 3]);
-  const via = e.consulta?.via || e.geoportal?.via;
-  if (rec.niveis.length) { subtitulo('Implantação do cenário recomendado'); imagem(desenhoImplantacao(r, rec, 1400, 1000, via?.nome || 'Via'), UTIL, UTIL * 0.714); }
+    ['Área adotada no estudo', `${num(r.areaReferencia)} m² (área útil ${num(r.areaUtil)} m²) · testada ~${num(r.lote.testada)} m · profundidade média ~${num(r.lote.profundidade)} m`],
+  ], [1.2, 3.6]);
   const bi = e.geoportal?.bairroInfo;
-  if (bi) { subtitulo(`Bairro ${bi.nome}`); tabela(['População 2022', 'Domicílios', 'Moradores/domicílio', 'Densidade (hab/km²)', 'Região'], [[num(bi.populacao, 0), num(bi.domicilios, 0), num(bi.mediaMoradores), num(bi.densidade, 0), bi.regiao || '-']], [1, 1, 1, 1, 1.4]); }
-
-  // ---------------- ZONEAMENTO ----------------
-  titulo('Zoneamento e índices (Anexo F01)');
+  if (bi) {
+    subtitulo(`Bairro ${bi.nome}`);
+    kpis([['População 2022', num(bi.populacao, 0)], ['Domicílios', num(bi.domicilios, 0)], ['Moradores/domicílio', num(bi.mediaMoradores)], ['Densidade (hab/km²)', num(bi.densidade, 0)]]);
+  }
+  // ================= ZONEAMENTO =================
+  titulo('Zoneamento e índices urbanísticos');
   paragrafo(par.zoneamento);
   const z = r.zonaPrincipal;
   tabela(['Parâmetro', 'Valor', 'Parâmetro', 'Valor'], [
     ['Zoneamento', z.nome, 'Pavimentos padrão', `${z.pavimentos}`],
     ['Taxa de ocupação', pct(z.taxaOcupacao), 'Taxa de impermeabilização', pct(z.taxaImpermeabilizacao)],
-    ['Altura máx. fachada', `${num(z.alturaFachada, 1)} m`, 'Altura máx. cumeeira', `${num(z.alturaCumeeira, 1)} m`],
+    ['Altura máx. de fachada', `${num(z.alturaFachada, 1)} m`, 'Altura máx. de cumeeira', `${num(z.alturaCumeeira, 1)} m`],
     ['CA mínimo', num(z.caMinimo), 'CA básico', num(z.caBasico)],
-    ['Acréscimo por OODC', num(z.caOODC), 'Subsolo (TDC)', num(z.caSubsolo)],
+    ['Acréscimo por outorga', num(z.caOODC), 'Subsolo (TDC)', num(z.caSubsolo)],
     ['CA máximo total', num(z.caMaximo), 'Lote mínimo / testada', z.areaMinimaLote ? `${z.areaMinimaLote} m² / ${z.testadaMinima} m` : '-'],
-  ], [1.2, 1, 1.2, 1]);
+  ], [1.3, 1, 1.3, 1]);
   if (via) {
     subtitulo('Sistema viário');
-    tabela(['Via', 'Hierarquia', 'Faixa de domínio', 'Edificação ao eixo', 'Muro ao eixo', 'Passeio'], [[via.nome, via.hierarquia || '-', `${num(via.faixaDominio)} m`, `${num(via.afastamentoEdificacaoEixo)} m`, `${num(via.alinhamentoMuroEixo)} m`, `${num(via.larguraPasseio)} m`]], [1.4, 1.3, 1, 1, 1, 0.8]);
+    tabela(['Via', 'Hierarquia', 'Faixa de domínio', 'Edificação ao eixo', 'Muro ao eixo', 'Passeio'], [[via.nome, via.hierarquia || '-', `${num(via.faixaDominio)} m`, `${num(via.afastamentoEdificacaoEixo)} m`, `${num(via.alinhamentoMuroEixo)} m`, `${num(via.larguraPasseio)} m`]], [1.5, 1.4, 1, 1.1, 0.9, 0.8]);
   }
 
-  // ---------------- INCENTIVOS E OUTORGA ----------------
-  titulo('Incentivos urbanísticos');
-  tabela(['Incentivo', 'Base legal', 'Aplica?', 'Efeito'], r.incentivosAplicaveis.map((i) => [i.nome, i.artigo, i.aplica ? 'Sim' : 'Não', `${i.efeito}${i.observacao ? ` ${i.observacao}` : ''}`]), [1.3, 1.1, 0.5, 2.6], { tam: 7.8 });
-  subtitulo('Outorga onerosa do direito de construir - valor aproximado');
-  paragrafo('Cálculo pela LC 755/2023, Art. 4º: CP = PGUrb x FM x IE, onde PGUrb é o valor da Planta Genérica Urbanística da face de quadra, FM é a área computável construída acima do CA básico (1,0) e IE é o índice de estímulo do uso (adotado 1,00, sem desconto, salvo ajuste do profissional).', 9, CINZA);
-  tabela(['Cenário', 'Área computável', 'Excedente ao CA básico', 'PGUrb (R$/m²)', 'IE', 'Outorga'],
-    r.cenarios.filter((c) => c.adequacao !== 'inadequado' && c.pavimentos > 0).map((c) => [c.nome, `${num(c.areaComputavel)} m²`, `${num(c.outorga.areaExcedente)} m²`, num(c.outorga.pgUrb), num(c.outorga.ie), R$(c.outorga.valor)]), [2.2, 1, 1.1, 0.9, 0.5, 1]);
+  if (rec.niveis.length) {
+    titulo('Implantação', true);
+    imagem(desenhoImplantacao(r, rec, 1600, 1100, via?.nome || 'Via'), UTIL, UTIL * 0.6875);
+    paragrafo('Divisas e lotes vizinhos conforme o cadastro territorial do Geoportal de Florianópolis. A faixa hachurada em azul corresponde aos recuos mínimos; a projeção do pavimento tipo considera os afastamentos laterais e de fundos exigidos para a altura do edifício.', 8.6, CINZA);
+  }
+
+
+  // ================= INCENTIVOS E OUTORGA =================
+  titulo('Incentivos e outorga onerosa', true);
+  tabela(['Incentivo', 'Base legal', 'Aplica', 'Efeito'], r.incentivosAplicaveis.map((i) => [i.nome, i.artigo, i.aplica ? 'Sim' : 'Não', i.efeito]), [1.4, 1.2, 0.5, 2.7],
+    { tam: 7.9, corCol: (i, k) => (k === 2 ? (r.incentivosAplicaveis[i].aplica ? [22, 128, 61] : [150, 150, 160]) : undefined) });
+  subtitulo('Valor aproximado da outorga por cenário');
+  paragrafo('LC 755/2023, Art. 4º: CP = PGUrb × FM × IE. PGUrb é o valor da Planta Genérica Urbanística na face de quadra; FM é a área computável acima do CA básico (1,0); IE é o índice de estímulo do uso (adotado 1,00, sem desconto, salvo ajuste do profissional).', 8.6, CINZA);
+  const comOutorga = r.cenarios.filter((c) => c.adequacao !== 'inadequado' && c.pavimentos > 0);
+  tabela(['Cenário', 'Área computável', 'Acima do CA básico', 'PGUrb', 'IE', 'Outorga'],
+    comOutorga.map((c) => [c.nome, `${num(c.areaComputavel)} m²`, `${num(c.outorga.areaExcedente)} m²`, `R$ ${num(c.outorga.pgUrb)}`, num(c.outorga.ie), R$(c.outorga.valor)]),
+    [2.3, 1, 1.1, 0.9, 0.5, 1], { destaque: comOutorga.findIndex((c) => c.id === r.recomendado) });
   paragrafo(par.incentivos, 9);
 
-  // ---------------- AMBIENTAL ----------------
-  titulo('Restrições ambientais');
+  // ================= AMBIENTAL =================
+  titulo('Restrições ambientais e condicionantes');
   paragrafo(par.ambiental);
   const restr = e.geoportal?.restricoes || [];
-  if (restr.length) tabela(['Camada', 'Tipo', 'Área afetada', 'Fonte'], restr.map((x) => [x.camada, x.tipo, x.areaAfetada ? `${num(x.areaAfetada)} m² (${pct(x.percentual)})` : '-', x.fonte]), [2, 1, 1, 1]);
-  if (e.consulta?.restricoesOutras?.length) { subtitulo('Outras condicionantes da consulta'); paragrafo(e.consulta.restricoesOutras.join('\n'), 9); }
+  if (restr.length) tabela(['Camada', 'Tipo', 'Área afetada', 'Fonte'], restr.map((x) => [x.camada, x.tipo, x.areaAfetada ? `${num(x.areaAfetada)} m² (${pct(x.percentual)})` : '-', x.fonte]), [2, 1, 1.2, 1]);
+  if (e.consulta?.restricoesOutras?.length) { subtitulo('Condicionantes da consulta de viabilidade'); paragrafo(e.consulta.restricoesOutras.map((x) => `· ${x}`).join('\n'), 8.8, CINZA); }
 
-  // ---------------- TIPOLOGIAS ----------------
-  titulo('O que pode ser construído');
-  paragrafo(par.tipologias);
+  // ================= TIPOLOGIAS =================
+  titulo('O que pode ser construído', true);
+  paragrafo(par.tipologias, 9.4);
   tabela(['Cenário', 'Situação', 'Pav.', 'Área constr.', 'Produto', 'Outorga', 'VGV', 'Margem'],
-    r.cenarios.map((c) => [c.nome + (c.id === r.recomendado ? ' (recomendado)' : ''), ADEQ[c.adequacao], `${c.pavimentos}`, `${num(c.areaConstruidaTotal, 0)} m²`, c.descricaoUnidades, R$(c.outorga.valor), R$(c.financeiro.vgv), c.financeiro.vgv ? pct(c.financeiro.margem) : '-']),
-    [2, 0.9, 0.4, 0.9, 2, 0.9, 1, 0.7], { tam: 7.4 });
+    r.cenarios.map((c) => [c.nome, ADEQ[c.adequacao], `${c.pavimentos}`, `${num(c.areaConstruidaTotal, 0)} m²`, c.descricaoUnidades, R$(c.outorga.valor), R$(c.financeiro.vgv), c.financeiro.vgv ? pct(c.financeiro.margem) : '-']),
+    [2, 0.95, 0.4, 0.9, 2, 0.85, 1, 0.65], { tam: 7.4, destaque: r.cenarios.findIndex((c) => c.id === r.recomendado), corCol: (i, k) => (k === 1 ? COR_ADEQ[r.cenarios[i].adequacao] : undefined) });
 
   const detalhar = r.cenarios.filter((c) => c.niveis.length && c.adequacao !== 'inadequado');
-  for (const c of detalhar) {
-    novaPagina();
-    titulo(c.nome + (c.id === r.recomendado ? ' - recomendado' : ''));
-    kpis([['Pavimentos', `${c.pavimentos}`], ['Área construída', `${num(c.areaConstruidaTotal, 0)} m²`], ['Unidades', `${c.unidades}`], ['Outorga', R$(c.outorga.valor)], ['VGV', R$(c.financeiro.vgv)]]);
-    const w2 = (UTIL - 4) / 2;
-    espaco(w2 * 0.72 + 4);
-    doc.addImage(imagemVolumetria(r, c, 1200, 860, 'iso'), 'PNG', M, y - 2, w2, w2 * 0.716, undefined, 'FAST');
-    doc.addImage(desenhoCorte(r, c, 1200, 860), 'PNG', M + w2 + 4, y - 2, w2, w2 * 0.716, undefined, 'FAST');
-    y += w2 * 0.716 + 4;
-    tabela(['Pavimento', 'Uso', 'Área do piso', 'Cota', 'Computável'], c.niveis.map((n) => [n.nivel, n.uso, `${num(n.areaPiso)} m²`, `${num(n.cotaBase + n.altura, 1)} m`, n.computavel ? 'Sim' : 'Não']), [1.2, 1, 1, 0.8, 0.8]);
-    tabela(['Indicador', 'Valor', 'Indicador', 'Valor'], [
-      ['Situação no zoneamento', ADEQ[c.adequacao], 'Incentivos', c.incentivos.join(', ') || '-'],
-      ['CA utilizado', num(c.caUtilizado), 'TO do térreo', pct(c.taxaOcupacaoTerreo)],
-      ['Afastamento frontal', `${num(c.afastamentoFrontal)} m`, 'Afastamento lateral máx.', `${num(c.afastamentoLateralMax)} m`],
-      ['Área privativa', `${num(c.areaPrivativa)} m²`, 'Vagas', `${c.vagas}`],
-      ['Custo de obra (CUB)', R$(c.financeiro.custoObra), 'Custos indiretos', R$(c.financeiro.custosIndiretos)],
-      ['Impostos e comercialização', R$(c.financeiro.impostos), 'Terreno / permuta', R$(c.financeiro.terreno)],
-      ['Lucro estimado', R$(c.financeiro.lucro), 'Margem / ROI', `${pct(c.financeiro.margem)} / ${pct(c.financeiro.roi)}`],
-      ['Valor máx. do terreno', R$(c.financeiro.valorResidualTerreno), 'Unid. em permuta', `${num(c.financeiro.permutaUnidades, 1)}`],
-    ], [1.3, 1, 1.3, 1], { tam: 8 });
-    paragrafo(`Outorga: ${c.outorga.formula}.`, 8.5, CINZA);
-    if (c.observacoes.length) paragrafo(c.observacoes.map((o) => `- ${o}`).join('\n'), 8.5, CINZA);
-  }
+  detalhar.sort((a, b) => (a.id === r.recomendado ? -1 : b.id === r.recomendado ? 1 : 0));
   const outros = r.cenarios.filter((c) => !c.niveis.length || c.adequacao === 'inadequado');
-  if (outros.length) { espaco(30); subtitulo('Outras alternativas avaliadas'); for (const c of outros) paragrafo(`${c.nome}: ${c.descricaoUnidades}. ${c.observacoes.join(' ')}`, 9); }
+  if (outros.length) { subtitulo('Alternativas não viáveis'); for (const c of outros) paragrafo(`${c.nome}: ${c.observacoes.join(' ')}`, 8.8, CINZA); }
+  for (const c of detalhar) paginaCenario(c);
 
-  // ---------------- MERCADO ----------------
-  if (e.mercado) {
+  function paginaCenario(c: Cenario) {
     novaPagina();
-    titulo(`Pesquisa de mercado - raio de ${e.mercado.raioKm} km`);
-    paragrafo(par.mercado);
-    kpis([['Apartamentos (R$/m²)', R$(e.mercado.medianaM2Apartamento)], ['Salas/lojas (R$/m²)', R$(e.mercado.medianaM2Comercial)], ['Casas (R$/m²)', R$(e.mercado.medianaM2Casa)], ['Anúncios', `${e.mercado.anuncios.length}`]]);
-    tabela(['Anúncio (clique para abrir)', 'Tipo', 'Bairro', 'Dist.', 'Área', 'Preço', 'R$/m²'],
-      e.mercado.anuncios.map((a) => [a.titulo, a.tipo, a.bairro || '-', a.distanciaKm !== undefined ? `${num(a.distanciaKm, 1)} km` : '-', a.areaPrivativa ? `${num(a.areaPrivativa, 0)} m²` : '-', R$(a.preco), R$(a.precoM2)]),
-      [2.6, 0.9, 1, 0.5, 0.6, 0.9, 0.8], { tam: 7.2, links: e.mercado.anuncios.map((a) => a.url) });
-    paragrafo(`Pesquisa feita em ${new Date(e.mercado.dataPesquisa + 'T12:00:00').toLocaleDateString('pt-BR')} com anúncios públicos de portais e imobiliárias; preço pedido não é preço de fechamento. Distâncias estimadas pelo bairro quando o anúncio não informa o endereço. ${e.mercado.observacoes?.join(' ') || ''}`, 8.5, CINZA);
+    fonte(8, 'bold', ACENTO); doc.text(c.id === r.recomendado ? 'CENÁRIO RECOMENDADO' : 'CENÁRIO', M, y);
+    const corA = COR_ADEQ[c.adequacao];
+    fonte(8, 'bold', corA); doc.text(t(ADEQ[c.adequacao].toUpperCase()), LARG - M, y, { align: 'right' });
+    y += 7; fonte(15, 'bold'); doc.text(t(c.nome), M, y); y += 5;
+    fonte(9, 'normal', CINZA); doc.text(t(`${c.descricaoUnidades} · incentivos: ${c.incentivos.join(', ') || 'nenhum'}`), M, y); y += 7;
+    imagem(imagemVolumetria(r, c, 2000, 920, 'iso'), UTIL, UTIL * 0.46);
+    kpis([['Pavimentos', `${c.pavimentos}`], ['Área construída', `${num(c.areaConstruidaTotal, 0)} m²`], ['Unidades', `${c.unidades}`], ['Outorga', R$(c.outorga.valor)], ['VGV', R$(c.financeiro.vgv)]]);
+    imagem(desenhoCorte(r, c, 1600, 1000), UTIL * 0.56, UTIL * 0.56 * 0.625);
+    const yTab = y;
+    // tabela de pavimentos à direita do corte
+    const xT = M + UTIL * 0.56 + 5, wT = UTIL * 0.44 - 5;
+    y = yTab - UTIL * 0.56 * 0.625 - 3;
+    fonte(6.8, 'bold', CINZA); doc.text('PAVIMENTO', xT, y); doc.text('ÁREA', xT + wT, y, { align: 'right' });
+    y += 2; doc.setDrawColor(...TINTA); doc.setLineWidth(0.35); doc.line(xT, y, xT + wT, y); y += 4.5;
+    for (const n of c.niveis) {
+      fonte(8.2, 'bold'); doc.text(t(n.nivel), xT, y);
+      fonte(7.4, 'normal', CINZA); doc.text(t(n.uso + (n.computavel ? '' : ' · não computável')), xT, y + 3.6);
+      fonte(8.2, 'normal'); doc.text(t(`${num(n.areaPiso)} m²`), xT + wT, y, { align: 'right' });
+      y += 8.6; doc.setDrawColor(...LINHA); doc.setLineWidth(0.2); doc.line(xT, y - 4.4, xT + wT, y - 4.4);
+    }
+    y = Math.max(y, yTab) + 2;
+    const meio = (UTIL - 10) / 2, y0 = y;
+    chaveValor([['CA utilizado', num(c.caUtilizado)], ['TO do térreo', pct(c.taxaOcupacaoTerreo)], ['Afastamento frontal', `${num(c.afastamentoFrontal)} m`], ['Afastamento lateral máx.', `${num(c.afastamentoLateralMax)} m`], ['Área privativa', `${num(c.areaPrivativa)} m²`], ['Vagas', `${c.vagas}`]], M, meio, 8.6);
+    const yE = y; y = y0;
+    chaveValor([['Custo de obra (CUB)', R$(c.financeiro.custoObra)], ['Custos indiretos', R$(c.financeiro.custosIndiretos)], ['Impostos e comercialização', R$(c.financeiro.impostos)], ['Terreno / permuta', R$(c.financeiro.terreno)], ['Lucro · margem', `${R$(c.financeiro.lucro)} · ${pct(c.financeiro.margem)}`], ['Valor máx. do terreno', R$(c.financeiro.valorResidualTerreno)]], M + meio + 10, meio, 8.6);
+    y = Math.max(y, yE) + 1;
+    paragrafo([`Outorga: ${c.outorga.formula}.`, ...c.observacoes].join(' · '), 7.4, CINZA);
   }
 
-  // ---------------- RISCOS / PRÓXIMOS PASSOS / PROFISSIONAL ----------------
-  titulo('Riscos e pontos de atenção'); paragrafo(par.riscos);
-  titulo('Próximos passos'); paragrafo(par.proximosPassos);
+  // ================= MERCADO =================
+  if (e.mercado) {
+    titulo(`Pesquisa de mercado · raio de ${e.mercado.raioKm} km`, true);
+    paragrafo(par.mercado);
+    kpis([['Apartamentos', `${R$(e.mercado.medianaM2Apartamento)}/m²`], ['Salas e lojas', `${R$(e.mercado.medianaM2Comercial)}/m²`], ['Casas', `${R$(e.mercado.medianaM2Casa)}/m²`], ['Anúncios', `${e.mercado.anuncios.length}`]], true);
+    tabela(['Anúncio (link)', 'Tipo', 'Bairro', 'Dist.', 'Área', 'Preço', 'R$/m²'],
+      e.mercado.anuncios.map((a) => [a.titulo, a.tipo, a.bairro || '-', a.distanciaKm !== undefined ? `${num(a.distanciaKm, 1)} km` : '-', a.areaPrivativa ? `${num(a.areaPrivativa, 0)} m²` : '-', R$(a.preco), R$(a.precoM2)]),
+      [2.7, 0.95, 1.05, 0.5, 0.55, 0.9, 0.75], { tam: 7.1, links: e.mercado.anuncios.map((a) => a.url) });
+    paragrafo(`Pesquisa feita em ${dataBR(e.mercado.dataPesquisa)} com anúncios públicos de portais e imobiliárias. Preço anunciado não é preço de fechamento. Distâncias estimadas pelo bairro quando o anúncio não traz endereço. ${e.mercado.observacoes?.join(' ') || ''}`, 7.8, CINZA);
+  }
+
+  // ================= RISCOS / PASSOS / PREMISSAS =================
+  titulo('Riscos e próximos passos', true);
+  subtitulo('Riscos e pontos de atenção'); paragrafo(par.riscos);
+  subtitulo('Próximos passos'); paragrafo(par.proximosPassos);
   if (e.notasProfissional) { titulo('Parecer do profissional'); paragrafo(e.notasProfissional); }
-  titulo('Premissas do estudo');
+  titulo('Premissas e referências');
   const p = e.premissas;
   tabela(['Premissa', 'Valor', 'Premissa', 'Valor'], [
     ['Preço de venda residencial', `${R$(p.precoM2Venda)}/m²`, 'Preço comercial', `${R$(p.precoM2Comercial)}/m²`],
-    ['CUB/SC adotado', `${R$(p.cub)}/m²`, 'Padrão construtivo', `x ${num(p.fatorPadrao)}`],
+    ['CUB/SC adotado', `${R$(p.cub)}/m²`, 'Padrão construtivo', `× ${num(p.fatorPadrao)}`],
     ['Unidade-tipo', `${p.areaUnidade} m² privativos`, 'Eficiência privativa', pct(p.eficienciaPrivativa)],
     ['Vagas por unidade', `${p.vagasPorUnidade}`, 'Pé-direito (piso a piso)', `${num(p.peDireito)} m`],
-    ['Custos indiretos', pct(p.custosIndiretos), 'Impostos + comercialização', pct(p.impostosComercializacao)],
-    ['Terreno', p.valorTerreno ? R$(p.valorTerreno) : `Permuta de ${pct(p.permutaPercentual)} do VGV`, 'IE da outorga', num(p.ieOutorga)],
+    ['Custos indiretos', pct(p.custosIndiretos), 'Impostos e comercialização', pct(p.impostosComercializacao)],
+    ['Terreno', p.valorTerreno ? R$(p.valorTerreno) : `Permuta de ${pct(p.permutaPercentual)} do VGV`, 'IE da outorga · margem-alvo', `${num(p.ieOutorga)} · ${pct(p.margemAlvo)}`],
   ], [1.3, 1, 1.3, 1], { tam: 8 });
-  subtitulo('Referências legais'); paragrafo(REFERENCIAS_LEGAIS.map((x) => `- ${x}`).join('\n'), 8.5, CINZA);
-  caixa('Importante', 'Este estudo é uma análise preliminar baseada nos documentos enviados, no Geoportal da Prefeitura de Florianópolis e em anúncios públicos. Não substitui a consulta de viabilidade, a aprovação de projeto pela SMDU, o licenciamento ambiental nem o levantamento topográfico, e não gera direito de construir. Valores de outorga, custos e vendas são estimativas.', CINZA, [249, 250, 251]);
-  if (e.perfil === 'profissional' && e.responsavelTecnico) {
-    espaco(26); y += 12; doc.setDrawColor(...ESCURO); doc.line(LARG / 2 - 40, y, LARG / 2 + 40, y);
-    doc.setFontSize(9.5); doc.setTextColor(...ESCURO); doc.text(t(e.responsavelTecnico.nome), LARG / 2, y + 5, { align: 'center' });
-    if (e.responsavelTecnico.registro) doc.text(t(e.responsavelTecnico.registro), LARG / 2, y + 10, { align: 'center' });
+  aviso('Importante', ['Este estudo é uma análise preliminar baseada nos documentos enviados, no Geoportal da Prefeitura de Florianópolis e em anúncios públicos. Não substitui a consulta de viabilidade, a aprovação de projeto pela SMDU, o licenciamento ambiental nem o levantamento topográfico, e não gera direito de construir. Valores de outorga, custos e vendas são estimativas.'], CINZA, FUNDO);
+  subtitulo('Referências legais'); paragrafo(REFERENCIAS_LEGAIS.join(' · '), 7.6, CINZA);
+  if (e.perfil === 'profissional' && e.responsavelTecnico?.nome) {
+    espaco(28); y += 14; doc.setDrawColor(...TINTA); doc.setLineWidth(0.3); doc.line(LARG / 2 - 40, y, LARG / 2 + 40, y);
+    fonte(9.5, 'bold'); doc.text(t(e.responsavelTecnico.nome), LARG / 2, y + 5, { align: 'center' });
+    if (e.responsavelTecnico.registro) { fonte(8.5, 'normal', CINZA); doc.text(t(e.responsavelTecnico.registro), LARG / 2, y + 10, { align: 'center' }); }
   }
 
-  // rodapé com paginação
-  const n = doc.getNumberOfPages();
-  for (let i = 1; i <= n; i++) {
-    doc.setPage(i); doc.setFontSize(7.5); doc.setTextColor(...CINZA); doc.setFont(FONTE, 'normal');
-    doc.text(t(`${codigo}  |  Gerado pelo Ajuda Imob em ${new Date().toLocaleDateString('pt-BR')}  |  Página ${i} de ${n}`), LARG / 2, ALT - 8, { align: 'center' });
+  // ================= SUMÁRIO (preenchido ao final) =================
+  doc.setPage(paginaSumario);
+  let ys = ySumario + 2;
+  for (const s of sumario) {
+    fonte(9.5, 'bold', ACENTO); doc.text(s.n, M, ys);
+    fonte(9.5, 'normal'); doc.text(t(s.titulo), M + 9, ys);
+    fonte(9.5, 'normal', CINZA); doc.text(String(s.pagina), LARG - M, ys, { align: 'right' });
+    doc.setDrawColor(...LINHA); doc.setLineWidth(0.2); doc.setLineDashPattern([0.6, 1], 0);
+    doc.line(M + 10 + doc.getTextWidth(t(s.titulo)) + 2, ys - 0.8, LARG - M - 8, ys - 0.8);
+    doc.setLineDashPattern([], 0);
+    ys += 5.4;
   }
-  void SECOES_PARECER;
+
+  // rodapé com paginação (exceto capa)
+  const n = doc.getNumberOfPages();
+  for (let i = 2; i <= n; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(...LINHA); doc.setLineWidth(0.3); doc.line(M, ALT - 13, LARG - M, ALT - 13);
+    fonte(7, 'normal', CINZA);
+    doc.text(t(`Estudo preliminar gerado pelo Ajuda Imob em ${new Date().toLocaleDateString('pt-BR')} · não gera direito de construir`), M, ALT - 8.5);
+    doc.text(`${i} / ${n}`, LARG - M, ALT - 8.5, { align: 'right' });
+  }
   return doc;
 }
