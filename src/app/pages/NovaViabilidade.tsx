@@ -8,7 +8,7 @@ import { Badge } from '../components/ui/badge';
 import { Switch } from '../components/ui/switch';
 import { CheckCircle2, CircleDashed, FileText, Loader2, Sparkles, Upload, XCircle, AlertTriangle, Map as MapaIcone } from 'lucide-react';
 import { PREMISSAS_PADRAO } from '../viabilidade/legislacao';
-import { combinarLotes, processarEstudo } from '../viabilidade/estudo';
+import { combinarLotes, precoM2Informado, processarEstudo } from '../viabilidade/estudo';
 import { useAcesso } from '../acesso/acesso';
 import { consolidarPesquisa } from '../viabilidade/mercado';
 import { ANUNCIOS_EXEMPLO, EXEMPLO_INGLESES } from '../viabilidade/exemplo';
@@ -314,7 +314,7 @@ export function NovaViabilidade() {
               <p className="text-xs text-gray-500 mb-3">Preencha se quiser usar o seu valor. Em branco, o sistema usa a média dos anúncios{incluirAnuncios ? '' : ' (ou um valor de referência, já que os anúncios estão desligados)'}.</p>
               <div className="grid sm:grid-cols-3 gap-3">
                 {([['residencial', 'Apartamentos (R$/m²)'], ['comercial', 'Lojas e salas (R$/m²)'], ['casa', 'Casas (R$/m²)']] as const).map(([k, rot]) => (
-                  <div key={k} className="space-y-1"><Label className="text-xs">{rot}</Label><Input type="number" min={0} value={precos[k]} onChange={(e) => setPrecos({ ...precos, [k]: e.target.value })} placeholder={incluirAnuncios ? 'Média dos anúncios' : 'Referência'} /></div>
+                  <div key={k} className="space-y-1"><Label className="text-xs">{rot}</Label><Input inputMode="decimal" value={precos[k]} onChange={(e) => setPrecos({ ...precos, [k]: e.target.value.replace(/[^\d]/g, '') })} placeholder={incluirAnuncios ? 'Média dos anúncios' : 'Ex.: 12000'} />{Number(precos[k]) > 0 && <p className="text-xs text-gray-500">= R$ {(precoM2Informado(Number(precos[k])) || 0).toLocaleString('pt-BR')}/m²</p>}</div>
                 ))}
               </div>
             </div>

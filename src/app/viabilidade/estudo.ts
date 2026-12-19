@@ -6,6 +6,9 @@ import type { DocumentosLote, EstudoViabilidade, OpcoesEstudo } from './tipos.js
 export const OPCOES_PADRAO: OpcoesEstudo = { incluirAnuncios: true, incluirValores: true };
 export const opcoesDe = (e: EstudoViabilidade): OpcoesEstudo => ({ ...OPCOES_PADRAO, ...(e.opcoes || {}) });
 
+/** Preço de m² digitado em milhares ("15" ou "15.000" lido como 15) vira R$ 15.000/m². */
+export const precoM2Informado = (v?: number) => (v && v > 0 && v < 1000 ? Math.round(v * 1000) : v);
+
 /** Define os preços de venda: mediana dos anúncios (se incluída) e, por cima, os valores informados manualmente. */
 export function aplicarMercado(e: EstudoViabilidade, manterManuais = false): EstudoViabilidade {
   const p = { ...e.premissas };
@@ -15,6 +18,9 @@ export function aplicarMercado(e: EstudoViabilidade, manterManuais = false): Est
     if (e.mercado.medianaM2Galpao) p.precoM2Galpao = Math.round(e.mercado.medianaM2Galpao);
     if (e.mercado.medianaM2Terreno) p.precoM2Lote = Math.round(e.mercado.medianaM2Terreno);
   }
+  p.precoM2VendaManual = precoM2Informado(p.precoM2VendaManual);
+  p.precoM2ComercialManual = precoM2Informado(p.precoM2ComercialManual);
+  p.precoM2CasaManual = precoM2Informado(p.precoM2CasaManual);
   if (p.precoM2VendaManual) p.precoM2Venda = p.precoM2VendaManual;
   if (p.precoM2ComercialManual) p.precoM2Comercial = p.precoM2ComercialManual;
   return { ...e, premissas: p };

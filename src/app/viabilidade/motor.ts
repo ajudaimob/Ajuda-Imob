@@ -217,7 +217,7 @@ function cenarioVertical(ctx: Contexto, cfg: {
 }
 
 /** Sobe quando as regras do motor mudam: estudos salvos com versão anterior são recalculados ao abrir. */
-export const VERSAO_REGRAS = 2;
+export const VERSAO_REGRAS = 3;
 
 export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
   const p = e.premissas;
