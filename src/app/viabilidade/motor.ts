@@ -74,7 +74,7 @@ interface Contexto {
   subsoloCondicionado: boolean;
 }
 
-interface Pavimento { uso: 'garagem' | 'comercial' | 'residencial' | 'galpao' | 'casa'; altura: number }
+interface Pavimento { uso: 'garagem' | 'comercial' | 'residencial' | 'galpao' | 'casa'; altura: number; intermediario?: boolean }
 
 function montarNiveis(ctx: Contexto, pavs: Pavimento[], opts: { npAntesIncentivo: number; multTO: number; embasamento80: boolean; limiteComputavel: number; extraTO?: number; maxPiso?: number }) {
   const { zona, lote, frentes, areaUtil, recuoFrontal, p } = ctx;
@@ -83,18 +83,22 @@ function montarNiveis(ctx: Contexto, pavs: Pavimento[], opts: { npAntesIncentivo
   let computavel = 0;
   let afastMax = 0;
   const n = pavs.length;
+  let numero = 0; // número do pavimento (o piso intermediário não conta)
   for (let k = 1; k <= n; k++) {
     const pv = pavs[k - 1];
+    if (!pv.intermediario) numero++;
     const topo = cota + pv.altura;
-    const embasa = opts.embasamento80 && k <= 2 && pv.uso !== 'residencial';
+    const embasa = opts.embasamento80 && numero <= 2 && pv.uso !== 'residencial';
     const lat = embasa ? 0 : afastamentoLateral(topo);
     afastMax = Math.max(afastMax, lat);
     const recuos = lote.map((_, i) => (frentes.includes(i) ? recuoFrontal : lat));
     let poly = recuarPoligono(lote, recuos);
-    let to = embasa ? 0.8 : taxaOcupacaoPavimento(zona.taxaOcupacao, opts.npAntesIncentivo, k) * opts.multTO;
+    let to = embasa ? 0.8 : taxaOcupacaoPavimento(zona.taxaOcupacao, opts.npAntesIncentivo, numero) * opts.multTO;
     to += (opts.extraTO || 0) + p.usarSustentabilidade + (p.usarArtePublica ? 0.02 : 0);
     to = Math.min(to, embasa ? 0.8 : 1);
-    poly = escalarParaArea(poly, Math.min(to * areaUtil, opts.maxPiso ?? Infinity));
+    // piso intermediário: até 75% da área do pavimento de baixo (IN 004/SMHDU/2023)
+    const tetoInter = pv.intermediario && niveis.length ? niveis[niveis.length - 1].areaPiso * 0.75 : Infinity;
+    poly = escalarParaArea(poly, Math.min(to * areaUtil, opts.maxPiso ?? Infinity, tetoInter));
     let a = areaAbs(poly);
     const conta = pv.uso !== 'garagem';
     if (conta) {
@@ -105,7 +109,7 @@ function montarNiveis(ctx: Contexto, pavs: Pavimento[], opts: { npAntesIncentivo
     }
     if (a < 15) break;
     niveis.push({
-      nivel: k === 1 ? 'Térreo' : `${k}º pavimento`, uso: pv.uso, cotaBase: cota, altura: pv.altura,
+      nivel: pv.intermediario ? 'Piso intermediário' : numero === 1 ? 'Térreo' : `${numero}º pavimento`, uso: pv.uso, cotaBase: cota, altura: pv.altura,
       areaPiso: r2(a), computavel: conta, poligono: poly,
     });
     cota = topo;
@@ -143,11 +147,14 @@ function cenarioVertical(ctx: Contexto, cfg: {
   let limiteCA = areaRef * (zona.caBasico + (cfg.usaOODC ? zona.caOODC : 0));
   // Pavimentos de incentivo trazem acréscimo de CA equivalente (Art. 295-O, §1º, IV).
   const pavs: Pavimento[] = [];
+  const comIntermediario = cfg.terreoComercial && !cfg.todoComercial;
   for (let k = 1; k <= cfg.pavimentos; k++) {
     let uso: Pavimento['uso'] = cfg.todoComercial ? 'comercial' : 'residencial';
     if (k === 1) uso = cfg.terreoComercial ? 'comercial' : 'garagem';
-    if (k === 2 && emb80 && !cfg.todoComercial) uso = 'garagem';
+    if (k === 2 && emb80 && !cfg.todoComercial && !comIntermediario) uso = 'garagem';
     pavs.push({ uso, altura: k === 1 && uso === 'comercial' ? p.peDireitoTerreo : p.peDireito });
+    // uso misto: entre o térreo e o 2º pavimento, piso intermediário com garagem e mezanino das lojas
+    if (k === 1 && comIntermediario) pavs.push({ uso: 'garagem', altura: 2.8, intermediario: true });
   }
   // estimativa do acréscimo de CA dos pavimentos incentivados
   if (cfg.pavIncentivo > 0) {
@@ -191,7 +198,7 @@ function cenarioVertical(ctx: Contexto, cfg: {
   if (alturaFach > zona.alturaFachada + cfg.pavIncentivo * 3.6 + 0.01) obs.push(`Altura estimada (${alturaFach.toFixed(1)} m) acima do limite de fachada; ajustar pé-direito no projeto.`);
   return {
     id: cfg.id, nome: cfg.nome, tipologia: cfg.tipologia, adequacao: cfg.adequacao, incentivos: cfg.incentivos,
-    pavimentos: vol.niveis.length, alturaTotal: r2(alturaFach), afastamentoFrontal: ctx.recuoFrontal, afastamentoLateralMax: r2(vol.afastMax),
+    pavimentos: vol.niveis.filter((n) => n.nivel !== 'Piso intermediário').length, alturaTotal: r2(alturaFach), afastamentoFrontal: ctx.recuoFrontal, afastamentoLateralMax: r2(vol.afastMax),
     areaComputavel: r2(vol.computavel), areaConstruidaTotal: r2(areaConstruida), areaPrivativa: r2(areaResPriv + areaComPriv),
     caUtilizado: r2(vol.computavel / areaRef), taxaOcupacaoTerreo: r2((vol.niveis[0]?.areaPiso ?? 0) / areaUtil),
     unidades: unidades + salas,
@@ -218,6 +225,8 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
   if (ambientalOutroImovel) alertas.push(`A Consulta Ambiental enviada (inscrição ${e.ambiental?.inscricaoImobiliaria}) é de outro imóvel: a consulta de viabilidade é da inscrição ${e.consulta?.inscricaoImobiliaria}. Ela foi desconsiderada e as restrições ambientais foram verificadas no Geoportal para o imóvel correto. Emita a Consulta Ambiental deste imóvel.`);
   if (matriculaOutroImovel) alertas.push(`A matrícula ${e.matricula?.numero ?? ''} indica a inscrição ${e.matricula?.inscricaoImobiliaria}, diferente da consulta de viabilidade (${e.consulta?.inscricaoImobiliaria}). A área da matrícula foi desconsiderada; confirme se é o mesmo imóvel antes de usar o estudo.`);
   if (!matriculaOutroImovel && e.matricula?.onusAtivos?.length) alertas.push(`Matrícula com ônus ativo: ${e.matricula.onusAtivos.join('; ')}.`);
+  const viaAl = e.consulta?.via || e.geoportal?.via;
+  if (viaAl?.alinhamentoMuroEixo && viaAl.faixaDominio) alertas.push(`Alargamento viário: o novo alinhamento do muro fica a ${viaAl.alinhamentoMuroEixo} m do eixo da ${viaAl.nome || 'via'} (faixa de domínio de ${viaAl.faixaDominio} m). Se a rua hoje for mais estreita, a faixa entre a divisa atual e o novo alinhamento sai do lote e a taxa de ocupação passa a ser medida na área que sobra. Confira no levantamento topográfico.`);
   if (e.consulta?.dataEmissao && e.consulta.validadeDias) alertas.push(`Consulta de viabilidade nº ${e.consulta.numero ?? ''} emitida em ${e.consulta.dataEmissao}, válida por ${e.consulta.validadeDias} dias.`);
   if (!e.ambiental) alertas.push('Consulta Ambiental não enviada: a consulta de viabilidade só é válida acompanhada dela. Restrições ambientais foram estimadas pelo Geoportal.');
   if (!e.matricula) alertas.push('Matrícula não enviada: titularidade, área registrada e ônus não foram conferidos.');
@@ -319,9 +328,11 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
   const [adFora, adADI1, adADI2] = pavimentosAdicionaisMaximos(zona.nome, zona.pavimentos);
   const capIncentivo = inc.adiII ? adADI2 : inc.adiI ? adADI1 : adFora;
   const usoMistoElegivel = ZONAS_USO_MISTO.includes(fam);
-  const pavADI = inc.adiI || inc.adiII ? 2 : 0;
+  // ADI-I/II: até o teto do Anexo Único; o uso misto soma +1 pavimento fora desse teto.
+  // Conferido com projeto aprovado (Estr. Dom João Becker 1290, ARM-3.5 em ADI-I de via arterial): 3 + 3 (ADI-I) + 1 (uso misto) = 7 pavimentos.
+  const pavADI = inc.adiI || inc.adiII ? capIncentivo : 0;
   const pavUsoMisto = usoMistoElegivel ? 1 : 0;
-  let pavIncentivo = Math.min(capIncentivo, pavADI + pavUsoMisto);
+  let pavIncentivo = inc.adiI || inc.adiII ? pavADI + pavUsoMisto : Math.min(capIncentivo, pavUsoMisto);
   if (p.pavimentosManual && p.pavimentosManual > zona.pavimentos) pavIncentivo = p.pavimentosManual - zona.pavimentos; // palpite do profissional
   const pavMaxIncentivado = zona.pavimentos + pavIncentivo;
 
@@ -400,10 +411,10 @@ export function calcularEstudo(e: EstudoViabilidade): ResultadoEstudo {
   }
   // 5) Uso misto com incentivos (ADI + uso misto)
   if (pavIncentivo > 0 && aMulti !== 'inadequado' && aCom !== 'inadequado') {
-    const nomes = [inc.adiI ? 'ADI-I (+2 pav.)' : '', inc.adiII ? 'ADI-II' : '', usoMistoElegivel ? 'Uso misto (+1 pav.)' : '', 'OODC'].filter(Boolean);
+    const nomes = [inc.adiI ? `ADI-I (+${pavADI} pav.)` : '', inc.adiII ? `ADI-II (+${pavADI} pav.)` : '', usoMistoElegivel ? 'Uso misto (+1 pav.)' : '', 'OODC'].filter(Boolean);
     cen.push(cenarioVertical(ctx, { id: 'misto_incentivos', nome: `Uso misto ${pavMaxIncentivado} pav. – com incentivos`, tipologia: 'uso_misto', adequacao: aCom === 'adequado' ? aMulti : 'condicionado',
       pavimentos: pavMaxIncentivado, usaOODC: true, incentivos: nomes, pavIncentivo, terreoComercial: true, multTO: 1.3,
-      obs: [...obsSubsolo, `Limite do Anexo Único (Dec. 25.643/2023) para ${zona.nome}: +${capIncentivo} pavimento(s) neste enquadramento.`, 'Exige fachada ativa no térreo e área de fruição pública (Portaria 01/2021).'] }));
+      obs: [...obsSubsolo, `Anexo Único (Dec. 25.643/2023) para ${zona.nome}: +${capIncentivo} pavimento(s) de ADI; o uso misto soma +1. Térreo comercial + piso intermediário (garagem e mezanino das lojas, até 75% do térreo, não conta como pavimento).`, 'Exige fachada ativa no térreo e área de fruição pública (Portaria 01/2021).'] }));
   }
   // 6) Comercial / salas
   if (aCom !== 'inadequado' && zona.pavimentos >= 2) {

@@ -66,7 +66,7 @@ export function interpretarIdeiaRegras(texto: string): IdeiaProjeto {
 
   const vaga = t.match(/(\d)\s*vagas?/);
   if (vaga) ideia.vagasPorUnidade = Number(vaga[1]);
-  else if (tem(/sem vaga|sem garagem/)) ideia.vagasPorUnidade = 0;
+  else if (tem(/sem vaga|sem garagem|poucas vagas|pouca vaga|menos vagas/)) ideia.vagasPorUnidade = 0;
 
   if (tem(/altissimo|luxo/)) ideia.padrao = 'altissimo';
   else if (tem(/alto padrao|padrao alto/)) ideia.padrao = 'alto';
@@ -103,8 +103,10 @@ export function aplicarIdeiaPremissas(p: PremissasEstudo, i?: IdeiaProjeto): Pre
   if (!i) return p;
   const q = { ...p };
   if (i.areaUnidade && i.areaUnidade >= 15 && i.areaUnidade <= 400) q.areaUnidade = Math.round(i.areaUnidade);
+  // unidades pequenas: planta-tipo mais eficiente (projeto aprovado com studios: privativa ≈ 89% da área computável do andar)
+  if (q.areaUnidade <= 40) q.eficienciaPrivativa = Math.max(q.eficienciaPrivativa, 0.89);
   if (i.vagasPorUnidade !== undefined && i.vagasPorUnidade >= 0 && i.vagasPorUnidade <= 4) q.vagasPorUnidade = i.vagasPorUnidade;
-  else if (i.dormitorios === 0 && p.vagasPorUnidade >= 1) q.vagasPorUnidade = 0.5; // studios: em geral menos de 1 vaga por unidade
+  else if (i.dormitorios === 0 || (q.areaUnidade <= 35)) q.vagasPorUnidade = 0; // studios: vaga de carro opcional (projeto aprovado: 42 studios, poucas vagas, 1 bicicleta por unidade)
   return q;
 }
 

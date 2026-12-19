@@ -18,7 +18,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 {"tipos": [ids entre ${TIPOS.join(', ')}; casa=residência unifamiliar, casas=casas/sobrados em condomínio, multi_basico/multi_oodc=prédio residencial, misto_incentivos=prédio com lojas no térreo e apartamentos, comercial=salas/lojas, galpao, parcelamento=lotes; vazio se não der para saber],
  "areaUnidade": m² privativos por unidade ou null (studio ~28, 1 dorm ~45, 2 dorm ~65, 3 dorm ~90 se não disser),
  "dormitorios": número (0 = studio) ou null, "unidades": número desejado ou null, "pavimentos": número ou null,
- "comercioTerreo": true/false, "vagasPorUnidade": número ou null, "padrao": "baixo"|"medio"|"medio_alto"|"alto"|"altissimo"|null,
+ "comercioTerreo": true/false, "vagasPorUnidade": número ou null (0 se pedir sem vaga ou poucas vagas), "padrao": "baixo"|"medio"|"medio_alto"|"alto"|"altissimo"|null,
  "observacoes": [pedidos que um estudo de massa não calcula, ex.: piscina, rooftop, coworking, em poucas palavras]}
 Não invente o que não foi dito.
 
