@@ -6,7 +6,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import { Switch } from '../components/ui/switch';
-import { Building2, Check, Copy, HardHat, Link2, Loader2, Plus, RefreshCw, Search, ShieldAlert, Trash2, User, Users, X } from 'lucide-react';
+import { Building2, Check, Copy, HardHat, KeyRound, Link2, Loader2, MessageCircle, Plus, RefreshCw, Search, ShieldAlert, Trash2, User, UserPlus, Users, X } from 'lucide-react';
 import { useAcesso } from '../acesso/acesso';
 
 interface Linha {
@@ -43,7 +43,7 @@ function Vinculo({ l, empresas, equipes, onSalvo }: { l: Linha; empresas: Empres
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <Building2 className="w-4 h-4 text-gray-400" />
       <select aria-label="Empresa" className={sel} value={emp} onChange={(e) => { setEmp(e.target.value); setEq(''); if (!e.target.value) setPapel('membro'); }}>
-        <option value="">Sem empresa</option>
+        <option value="">Sem imobiliária</option>
         {empresas.map((x) => <option key={x.id} value={x.id}>{x.nome}{x.ativa ? '' : ' (inativa)'}</option>)}
       </select>
       <select aria-label="Equipe" className={sel} value={eq} disabled={!emp} onChange={(e) => { setEq(e.target.value); if (!e.target.value && papel === 'gestor_equipe') setPapel('membro'); }}>
@@ -53,12 +53,115 @@ function Vinculo({ l, empresas, equipes, onSalvo }: { l: Linha; empresas: Empres
       <select aria-label="Papel" className={sel} value={papel} disabled={!emp} onChange={(e) => setPapel(e.target.value)}>
         <option value="membro">Membro (vê os seus)</option>
         <option value="gestor_equipe" disabled={!eq}>Gestor da equipe (vê a equipe)</option>
-        <option value="gestor_empresa">Gestor da empresa (vê a empresa)</option>
+        <option value="gestor_empresa">Gestor da imobiliária (vê tudo dela)</option>
       </select>
       {mudou && <Button size="sm" className="h-8" onClick={salvar} disabled={salvando}>{salvando ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Salvar'}</Button>}
       {!l.empresa_id && l.codigo_empresa_cadastro && <span className="text-xs text-amber-700">Informou o código {l.codigo_empresa_cadastro} no cadastro</span>}
     </div>
   );
+}
+
+
+async function apiUsuarios(corpo: Record<string, unknown>) {
+  const { data } = await supabase.auth.getSession();
+  const r = await fetch('/api/viabilidade/usuarios', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token}` }, body: JSON.stringify({ ...corpo, origem: window.location.origin }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Erro ${r.status}`);
+  return j as { id?: string; link: string };
+}
+
+/** Mostra o link para a pessoa criar a senha, com copiar e enviar pelo WhatsApp. */
+function LinkAcesso({ nome, telefone, link, onFechar }: { nome: string; telefone?: string; link: string; onFechar: () => void }) {
+  const [copiado, setCopiado] = useState(false);
+  const msg = `Olá, ${nome.split(' ')[0]}! Seu acesso ao Ajuda Imob Viabilidades está pronto. Abra este link para criar sua senha: ${link}\n\nDepois é só entrar em ${window.location.origin}/login com o seu e-mail.`;
+  const fone = (telefone || '').replace(/\D/g, '');
+  return (
+    <div className="rounded-lg border border-green-200 bg-green-50 p-3 space-y-2 text-sm">
+      <p className="font-medium text-green-900 flex items-center gap-2"><KeyRound className="w-4 h-4" />Link para {nome} criar a senha</p>
+      <p className="text-xs text-green-800">Envie para a pessoa. O link vale por tempo limitado e só pode ser usado uma vez; se expirar, gere outro em "Link de acesso".</p>
+      <div className="flex flex-wrap gap-2">
+        <Input readOnly value={link} className="h-8 flex-1 min-w-[240px] bg-white font-mono text-xs" onFocus={(e) => e.target.select()} />
+        <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => { navigator.clipboard.writeText(msg); setCopiado(true); setTimeout(() => setCopiado(false), 2000); }}><Copy className="w-3.5 h-3.5" />{copiado ? 'Copiado!' : 'Copiar mensagem'}</Button>
+        <a className="inline-flex items-center gap-1 h-8 px-3 rounded-md bg-green-600 text-white text-sm hover:bg-green-700" target="_blank" rel="noreferrer" href={`https://wa.me/${fone.length >= 10 ? (fone.length <= 11 ? '55' + fone : fone) : ''}?text=${encodeURIComponent(msg)}`}><MessageCircle className="w-3.5 h-3.5" />WhatsApp</a>
+        <Button size="sm" variant="ghost" className="h-8" onClick={onFechar}>Fechar</Button>
+      </div>
+    </div>
+  );
+}
+
+function NovoUsuario({ empresas, equipes, onCriado }: { empresas: Empresa[]; equipes: Equipe[]; onCriado: () => void }) {
+  const vazio = { nome: '', email: '', telefone: '', tipo: 'comum', profissao: 'arquiteto', registro: '', empresa_id: '', equipe_id: '', papel: 'membro', isento: false };
+  const [f, setF] = useState(vazio);
+  const [aberto, setAberto] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState('');
+  const [pronto, setPronto] = useState<{ nome: string; telefone: string; link: string } | null>(null);
+  const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }));
+  const doEmp = equipes.filter((q) => q.empresa_id === f.empresa_id);
+  const salvar = async () => {
+    setErro(''); setSalvando(true);
+    try {
+      const r = await apiUsuarios({ ...f, empresa_id: f.empresa_id || null, equipe_id: f.equipe_id || null });
+      setPronto({ nome: f.nome, telefone: f.telefone, link: r.link }); setF(vazio); setAberto(false); onCriado();
+    } catch (e: any) { setErro(e.message); }
+    setSalvando(false);
+  };
+  return (
+    <div className="space-y-3">
+      {pronto && <LinkAcesso {...pronto} onFechar={() => setPronto(null)} />}
+      {!aberto ? <Button className="gap-2" onClick={() => setAberto(true)}><UserPlus className="w-4 h-4" />Cadastrar novo usuário</Button> : (
+        <Card>
+          <CardHeader className="pb-3"><CardTitle className="text-lg flex items-center gap-2"><UserPlus className="w-5 h-5 text-purple-600" />Novo usuário</CardTitle>
+            <CardDescription>A conta já nasce aprovada. Você recebe um link para enviar à pessoa, que cria a própria senha.</CardDescription></CardHeader>
+          <CardContent className="space-y-3">
+            <div className="grid md:grid-cols-3 gap-3">
+              <Input placeholder="Nome completo" value={f.nome} onChange={(e) => set('nome', e.target.value)} />
+              <Input type="email" placeholder="E-mail" value={f.email} onChange={(e) => set('email', e.target.value)} />
+              <Input placeholder="WhatsApp (opcional)" value={f.telefone} onChange={(e) => set('telefone', e.target.value)} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-gray-600">Acesso:</span>
+              <select aria-label="Tipo de acesso" className={sel} value={f.tipo} onChange={(e) => set('tipo', e.target.value)}>
+                <option value="comum">Comum (corretor / imobiliária)</option><option value="profissional">Profissional (arquiteto / engenheiro)</option>
+              </select>
+              {f.tipo === 'profissional' && <>
+                <select aria-label="Profissão" className={sel} value={f.profissao} onChange={(e) => set('profissao', e.target.value)}><option value="arquiteto">Arquiteto (CAU)</option><option value="engenheiro">Engenheiro (CREA)</option></select>
+                <Input className="h-8 w-40" placeholder="Nº do registro" value={f.registro} onChange={(e) => set('registro', e.target.value)} />
+              </>}
+              <label className="flex items-center gap-2 ml-auto"><Switch checked={f.isento} onCheckedChange={(v) => set('isento', v)} />Não paga</label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <Building2 className="w-4 h-4 text-gray-400" />
+              <select aria-label="Imobiliária" className={sel} value={f.empresa_id} onChange={(e) => { set('empresa_id', e.target.value); set('equipe_id', ''); if (!e.target.value) set('papel', 'membro'); }}>
+                <option value="">Sem imobiliária</option>{empresas.filter((x) => x.ativa).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+              </select>
+              <select aria-label="Equipe" className={sel} value={f.equipe_id} disabled={!f.empresa_id} onChange={(e) => { set('equipe_id', e.target.value); if (!e.target.value && f.papel === 'gestor_equipe') set('papel', 'membro'); }}>
+                <option value="">Sem equipe</option>{doEmp.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+              </select>
+              <select aria-label="Papel" className={sel} value={f.papel} disabled={!f.empresa_id} onChange={(e) => set('papel', e.target.value)}>
+                <option value="membro">Membro (vê os seus)</option>
+                <option value="gestor_equipe" disabled={!f.equipe_id}>Gestor da equipe (vê a equipe)</option>
+                <option value="gestor_empresa">Gestor da imobiliária (vê tudo dela)</option>
+              </select>
+              <span className="text-xs text-gray-500">A imobiliária ou equipe ainda não existe? Crie na aba "Imobiliárias e equipes".</span>
+            </div>
+            {erro && <p className="text-sm text-red-700">{erro}</p>}
+            <div className="flex gap-2">
+              <Button className="gap-2" disabled={salvando || !f.nome.trim() || !f.email.trim()} onClick={salvar}>{salvando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}Cadastrar e gerar link</Button>
+              <Button variant="ghost" onClick={() => { setAberto(false); setErro(''); }}>Cancelar</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function BotaoLink({ l }: { l: Linha }) {
+  const [link, setLink] = useState(''); const [gerando, setGerando] = useState(false);
+  const gerar = async () => { setGerando(true); try { setLink((await apiUsuarios({ acao: 'link', email: l.email })).link); } catch (e: any) { alert(e.message); } setGerando(false); };
+  return link ? <div className="basis-full"><LinkAcesso nome={l.nome || l.email} telefone={l.telefone} link={link} onFechar={() => setLink('')} /></div>
+    : <Button size="sm" variant="ghost" className="h-7 gap-1 text-gray-600" onClick={gerar} disabled={gerando}>{gerando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}Link de acesso</Button>;
 }
 
 function AbaEmpresas({ empresas, equipes, linhas, recarregar }: { empresas: Empresa[]; equipes: Equipe[]; linhas: Linha[]; recarregar: () => void }) {
@@ -72,12 +175,12 @@ function AbaEmpresas({ empresas, equipes, linhas, recarregar }: { empresas: Empr
     <div className="space-y-4">
       <Card>
         <CardContent className="p-4 flex flex-wrap items-center gap-2">
-          <Input className="max-w-sm" placeholder="Nome da nova empresa (ex.: SC Imóveis)" value={nova} onChange={(e) => setNova(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && nova.trim()) { rpc('admin_salvar_empresa', { empresa: null, nome_empresa: nova, ativa_empresa: true }); setNova(''); } }} />
-          <Button className="gap-2" disabled={!nova.trim()} onClick={() => { rpc('admin_salvar_empresa', { empresa: null, nome_empresa: nova, ativa_empresa: true }); setNova(''); }}><Plus className="w-4 h-4" />Criar empresa</Button>
-          <p className="text-xs text-gray-500 basis-full">Cada empresa ganha um link de convite: quem se cadastra por ele já entra ligado à empresa (e continua passando pela sua aprovação).</p>
+          <Input className="max-w-sm" placeholder="Nome da imobiliária (ex.: SC Imóveis)" value={nova} onChange={(e) => setNova(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && nova.trim()) { rpc('admin_salvar_empresa', { empresa: null, nome_empresa: nova, ativa_empresa: true }); setNova(''); } }} />
+          <Button className="gap-2" disabled={!nova.trim()} onClick={() => { rpc('admin_salvar_empresa', { empresa: null, nome_empresa: nova, ativa_empresa: true }); setNova(''); }}><Plus className="w-4 h-4" />Cadastrar imobiliária</Button>
+          <p className="text-xs text-gray-500 basis-full">Cada imobiliária ganha um link de convite: quem se cadastra por ele já entra ligado a ela (e continua passando pela sua aprovação). Depois crie as equipes dentro de cada imobiliária.</p>
         </CardContent>
       </Card>
-      {!empresas.length && <p className="text-sm text-gray-500">Nenhuma empresa criada ainda.</p>}
+      {!empresas.length && <p className="text-sm text-gray-500">Nenhuma imobiliária cadastrada ainda.</p>}
       <div className="grid lg:grid-cols-2 gap-4">
         {empresas.map((emp) => {
           const pessoas = linhas.filter((l) => l.empresa_id === emp.id);
@@ -88,7 +191,7 @@ function AbaEmpresas({ empresas, equipes, linhas, recarregar }: { empresas: Empr
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <CardTitle className="text-lg flex items-center gap-2"><Building2 className="w-5 h-5 text-purple-600" />{emp.nome}</CardTitle>
-                    <CardDescription>{pessoas.length} pessoa(s){gestores.length ? ` · gestor: ${gestores.map((g) => g.nome || g.email).join(', ')}` : ' · sem gestor da empresa'}</CardDescription>
+                    <CardDescription>{pessoas.length} pessoa(s){gestores.length ? ` · gestor: ${gestores.map((g) => g.nome || g.email).join(', ')}` : ' · sem gestor'}</CardDescription>
                   </div>
                   <label className="flex items-center gap-2 text-xs text-gray-500"><Switch checked={emp.ativa} onCheckedChange={(v) => rpc('admin_salvar_empresa', { empresa: emp.id, nome_empresa: emp.nome, ativa_empresa: v })} />Ativa</label>
                 </div>
@@ -205,7 +308,7 @@ export function Usuarios() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Usuários, empresas e equipes</h1>
+          <h1 className="text-3xl font-bold text-gray-900">Usuários, imobiliárias e equipes</h1>
           <p className="text-gray-500 mt-1">Aprove cadastros, escolha o tipo de acesso e organize as pessoas. Cada um vê os próprios estudos; gestores veem os da equipe ou da empresa; você vê todos.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -229,22 +332,23 @@ export function Usuarios() {
 
       <div className="inline-flex rounded-lg border bg-white p-1">
         <button onClick={() => setAba('pessoas')} className={`px-4 py-1.5 rounded-md text-sm flex items-center gap-2 ${aba === 'pessoas' ? 'bg-gray-900 text-white' : 'text-gray-600'}`}><User className="w-4 h-4" />Pessoas{nPend ? <span className="bg-amber-400 text-gray-900 rounded-full text-xs px-1.5">{nPend}</span> : null}</button>
-        <button onClick={() => setAba('empresas')} className={`px-4 py-1.5 rounded-md text-sm flex items-center gap-2 ${aba === 'empresas' ? 'bg-gray-900 text-white' : 'text-gray-600'}`}><Building2 className="w-4 h-4" />Empresas e equipes ({empresas.length})</button>
+        <button onClick={() => setAba('empresas')} className={`px-4 py-1.5 rounded-md text-sm flex items-center gap-2 ${aba === 'empresas' ? 'bg-gray-900 text-white' : 'text-gray-600'}`}><Building2 className="w-4 h-4" />Imobiliárias e equipes ({empresas.length})</button>
       </div>
 
       {erro && <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800 flex gap-2"><ShieldAlert className="w-4 h-4 mt-0.5" />{/Apenas administradores/.test(erro) ? 'Sua conta não é administradora.' : /admin_listar_usuarios|function/.test(erro) ? 'Rode o script ACESSO_SUPABASE.sql no Supabase para ativar esta tela.' : erro}</div>}
 
-      {carregando ? <div className="flex items-center gap-2 text-gray-500"><Loader2 className="w-4 h-4 animate-spin" />Carregando…</div>
+      {carregando && !linhas.length && !empresas.length ? <div className="flex items-center gap-2 text-gray-500"><Loader2 className="w-4 h-4 animate-spin" />Carregando…</div>
         : aba === 'empresas' ? <AbaEmpresas empresas={empresas} equipes={equipes} linhas={linhas} recarregar={carregar} />
         : (
           <>
+            <NovoUsuario empresas={empresas} equipes={equipes} onCriado={() => { setFiltro('todos'); carregar(); }} />
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex rounded-lg border bg-white p-1">
                 <button onClick={() => setFiltro('pendente')} className={`px-3 py-1.5 rounded-md text-sm ${filtro === 'pendente' ? 'bg-purple-600 text-white' : 'text-gray-600'}`}>Aguardando aprovação ({nPend})</button>
                 <button onClick={() => setFiltro('todos')} className={`px-3 py-1.5 rounded-md text-sm ${filtro === 'todos' ? 'bg-purple-600 text-white' : 'text-gray-600'}`}>Todos ({linhas.length})</button>
               </div>
               <select aria-label="Filtrar por empresa" className="h-9 rounded-md border bg-white px-3 text-sm" value={filtroEmpresa} onChange={(e) => setFiltroEmpresa(e.target.value)}>
-                <option value="">Todas as empresas</option><option value="-">Sem empresa</option>
+                <option value="">Todas as imobiliárias</option><option value="-">Sem imobiliária</option>
                 {empresas.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
               </select>
               <div className="relative flex-1 min-w-[220px] max-w-sm"><Search className="w-4 h-4 absolute left-3 top-2.5 text-gray-400" /><Input className="pl-9" placeholder="Nome, e-mail, CAU/CREA, empresa" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
@@ -281,6 +385,7 @@ export function Usuarios() {
                     </div>
                     <div className="border-t pt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
                       <Vinculo l={l} empresas={empresas} equipes={equipes} onSalvo={carregar} />
+                      <BotaoLink l={l} />
                       {pixAtivo !== null && (
                         <div className="flex flex-wrap items-center gap-3 text-sm ml-auto">
                           <label className="flex items-center gap-2"><Switch checked={!!l.isento_cobranca} onCheckedChange={(v) => isentar(l, v)} />Não paga</label>
