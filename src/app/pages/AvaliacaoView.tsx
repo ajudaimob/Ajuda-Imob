@@ -187,7 +187,9 @@ export function AvaliacaoView() {
       <Card>
         <CardHeader><CardTitle>Imóvel avaliado</CardTitle></CardHeader>
         <CardContent className="grid sm:grid-cols-3 gap-3 text-sm">
-          {docImovel(a.matricula).contrato
+          {a.possuiMatricula === false
+            ? <p><span className="text-gray-500">Matrícula:</span> não possui (ressalva no PTAM){docImovel(a.matricula).contrato ? ` · ${docImovel(a.matricula).resumo}` : ''}</p>
+            : docImovel(a.matricula).contrato
             ? <p><span className="text-gray-500">Documento:</span> {docImovel(a.matricula).resumo}</p>
             : <p><span className="text-gray-500">Matrícula:</span> {a.matricula?.numero || '–'} {a.matricula?.cartorio ? `· ${a.matricula.cartorio}` : ''}</p>}
           <p><span className="text-gray-500">{docImovel(a.matricula).contrato ? 'Comprador(es):' : 'Proprietário(s):'}</span> {a.matricula?.proprietarios?.map((p) => p.nome).join('; ') || '–'}</p>

@@ -92,6 +92,7 @@ export function NovaAvaliacao() {
   const [fotos, setFotos] = useState<{ url: string; legenda?: string }[]>([]);
   const [arqMatricula, setArqMatricula] = useState<File | null>(null);
   const [matricula, setMatricula] = useState<Avaliacao['matricula']>();
+  const [possuiMatricula, setPossuiMatricula] = useState<boolean | null>(null);
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState('');
   const [etapas, setEtapas] = useState<Etapa[]>([]);
@@ -129,7 +130,8 @@ export function NovaAvaliacao() {
   const faltando = useMemo(() => {
     const f: string[] = [];
     if (!lote?.ponto) f.push('localização no mapa');
-    if (!arqMatricula || !matricula) f.push('matrícula ou contrato');
+    if (possuiMatricula === null) f.push('informar se o imóvel tem matrícula');
+    else if (possuiMatricula && (!arqMatricula || !matricula)) f.push('matrícula do imóvel');
     if (!numero(area)) f.push(rotArea.toLowerCase());
     if (!endereco.trim()) f.push('endereço');
     if (!solic.nome.trim()) f.push('nome do solicitante');
@@ -137,7 +139,7 @@ export function NovaAvaliacao() {
     if (!avl.registro?.trim()) f.push(`nº do ${prof.registro}`);
     if (!avl.carteira) f.push('carteira profissional do avaliador');
     return f;
-  }, [lote, arqMatricula, matricula, area, endereco, solic.nome, rotArea, avl, prof]);
+  }, [lote, possuiMatricula, arqMatricula, matricula, area, endereco, solic.nome, rotArea, avl, prof]);
 
   const marcar = (id: string, estado: Etapa['estado'], detalhe?: string) => setEtapas((l) => l.map((e) => (e.id === id ? { ...e, estado, detalhe } : e)));
 
@@ -159,7 +161,7 @@ export function NovaAvaliacao() {
         dormitorios: numero(dorm), suites: numero(suites), banheiros: numero(banheiros), vagas: numero(vagas), andar: numero(andar), idade: numero(idade),
         conservacao, padrao, diferenciais, descricao: descricao.trim() || undefined,
       },
-      localizacao: lote.ponto, aneisLote: lote.aneis, matricula, fotos, valorPretendido: numero(pretendido),
+      localizacao: lote.ponto, aneisLote: lote.aneis, matricula, possuiMatricula: possuiMatricula ?? undefined, fotos, valorPretendido: numero(pretendido),
       dataVistoria, amostras: [], raioKm: 10, responsavel: { profissao, cnai: profissao === 'corretor' ? cnai.trim() || undefined : undefined, tipoRegistro, art: profissao !== 'corretor' ? art.trim() || undefined : undefined }, observacoes: observacoes.trim() || undefined,
       aparencia,
       marca: { ...avl, profissao, aparencia, cnai: profissao === 'corretor' && tipoRegistro === 'CNAI' ? cnai.trim() || avl.cnai : avl.cnai },
@@ -228,12 +230,20 @@ export function NovaAvaliacao() {
 
       {/* 2. matrícula */}
       <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="w-5 h-5 text-purple-600" />2. Matrícula ou contrato de compra e venda</CardTitle>
-          <CardDescription>Envie a certidão de matrícula atualizada ou o contrato (promessa ou escritura) de compra e venda, em PDF. O sistema lê proprietários, áreas e ônus.</CardDescription></CardHeader>
+        <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="w-5 h-5 text-purple-600" />2. Documento do imóvel</CardTitle>
+          <CardDescription>O imóvel possui matrícula no Registro de Imóveis?</CardDescription></CardHeader>
         <CardContent className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant={possuiMatricula === true ? 'default' : 'outline'} onClick={() => setPossuiMatricula(true)}>Sim, possui matrícula</Button>
+            <Button type="button" variant={possuiMatricula === false ? 'default' : 'outline'} onClick={() => setPossuiMatricula(false)}>Não possui matrícula</Button>
+          </div>
+          {possuiMatricula === false && (
+            <p className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">O PTAM vai registrar como ressalva que o imóvel não possui matrícula no Registro de Imóveis. Se tiver, envie o contrato (promessa ou escritura) de compra e venda: ele ajuda a identificar o imóvel e os compradores. É opcional.</p>
+          )}
+          {possuiMatricula !== null && <>
           <label className="flex items-center gap-3 rounded-xl border-2 border-dashed p-4 cursor-pointer hover:bg-purple-50/50">
             {lendo ? <Loader2 className="w-5 h-5 animate-spin text-purple-600" /> : matricula ? <CheckCircle2 className="w-5 h-5 text-green-600" /> : <Upload className="w-5 h-5 text-gray-400" />}
-            <span className="text-sm flex-1">{lendo ? 'Lendo o documento…' : arqMatricula ? arqMatricula.name : 'Clique para escolher o PDF da matrícula ou do contrato'}</span>
+            <span className="text-sm flex-1">{lendo ? 'Lendo o documento…' : arqMatricula ? arqMatricula.name : possuiMatricula ? 'Clique para escolher o PDF da certidão de matrícula (ou do contrato de compra e venda)' : 'Clique para escolher o PDF do contrato de compra e venda (opcional)'}</span>
             <input type="file" accept="application/pdf" className="hidden" disabled={lendo} onChange={(e) => escolherMatricula(e.target.files?.[0] || null)} />
           </label>
           {matricula && (
@@ -247,6 +257,7 @@ export function NovaAvaliacao() {
               {matricula.onusAtivos?.length ? <p className="text-amber-700">Ônus ativos: {matricula.onusAtivos.join('; ')}</p> : matricula.origem === 'contrato' ? <p className="text-amber-700">Contrato não mostra ônus registrados; o parecer vai ressalvar que a certidão não foi conferida.</p> : <p className="text-green-700">Sem ônus ativos identificados.</p>}
             </div>
           )}
+          </>}
         </CardContent>
       </Card>
 

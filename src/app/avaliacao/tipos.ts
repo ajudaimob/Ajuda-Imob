@@ -111,6 +111,8 @@ export interface Avaliacao {
   aneisLote?: [number, number][][];
   matricula?: DadosMatricula & { areaPrivativa?: number; areaTotal?: number; fracaoIdeal?: string; unidade?: string; tipoImovel?: string; endereco?: string };
   fotos: { url: string; legenda?: string }[];
+  /** Respondido no início: o imóvel tem matrícula no Registro de Imóveis? (false = não possui) */
+  possuiMatricula?: boolean;
   valorPretendido?: number;
   /** valor que o avaliador adota e assina (obrigatório para o PDF); o calculado pela amostra é a referência */
   valorAvaliador?: number;
