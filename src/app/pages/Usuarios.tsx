@@ -293,9 +293,14 @@ export function Usuarios() {
   };
   const isentar = async (l: Linha, v: boolean) => { const { error } = await supabase.rpc('admin_definir_isencao', { alvo: l.id, isento: v }); if (error) alert(error.message); else carregar(); };
   const darCreditos = async (l: Linha, tipo: 'estudo' | 'avaliacao') => {
-    const q = window.prompt(`Quantos créditos de ${tipo === 'avaliacao' ? 'avaliação' : 'viabilidade'} dar para ${l.nome || l.email}? (use número negativo para tirar)`, '1');
-    if (!q || !Number(q)) return;
-    const { error } = await supabase.rpc('admin_ajustar_creditos', { alvo: l.id, quantidade: Math.trunc(Number(q)), tipo });
+    const atual = (tipo === 'avaliacao' ? l.creditos_avaliacoes : l.creditos_estudos) || 0;
+    const nome = tipo === 'avaliacao' ? 'avaliação' : 'viabilidade';
+    const q = window.prompt(`Com quantos créditos de ${nome} ${l.nome || l.email} deve ficar?\nSaldo atual: ${atual}. Digite o novo saldo (ex.: 5 deixa com 5; 0 zera).`, String(atual));
+    if (q === null || q.trim() === '') return;
+    const novo = Math.trunc(Number(q.replace(',', '.')));
+    if (!Number.isFinite(novo) || novo < 0) return alert('Digite um número inteiro igual ou maior que zero.');
+    if (novo === atual) return;
+    const { error } = await supabase.rpc('admin_ajustar_creditos', { alvo: l.id, quantidade: novo - atual, tipo });
     if (error) alert(error.message); else carregar();
   };
 
@@ -401,9 +406,9 @@ export function Usuarios() {
                           {l.isento_efetivo && !l.isento_cobranca && <span className="text-xs text-green-700">isento ({l.is_admin ? 'master' : 'domínio que não paga'})</span>}
                           {l.isento_efetivo ? <span className="text-xs text-gray-500">sem limite de créditos</span> : <>
                             <span className={`text-xs ${l.creditos_estudos ? 'text-gray-700' : 'text-red-600'}`}><b>{l.creditos_estudos}</b> viabilidade(s)</span>
-                            <Button size="sm" variant="ghost" className="h-7 px-2 text-purple-700" onClick={() => darCreditos(l, 'estudo')}>± viabilidade</Button>
+                            <Button size="sm" variant="ghost" className="h-7 px-2 text-purple-700" onClick={() => darCreditos(l, 'estudo')}>Alterar</Button>
                             <span className={`text-xs ${l.creditos_avaliacoes ? 'text-gray-700' : 'text-red-600'}`}><b>{l.creditos_avaliacoes ?? 0}</b> avaliação(ões)</span>
-                            <Button size="sm" variant="ghost" className="h-7 px-2 text-purple-700" onClick={() => darCreditos(l, 'avaliacao')}>± avaliação</Button>
+                            <Button size="sm" variant="ghost" className="h-7 px-2 text-purple-700" onClick={() => darCreditos(l, 'avaliacao')}>Alterar</Button>
                           </>}
                         </div>
                       )}
