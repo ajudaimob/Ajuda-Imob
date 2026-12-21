@@ -237,11 +237,14 @@ export function Dashboard() {
             <CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><Wallet className="w-4 h-4 text-purple-600" />Seu acesso</CardTitle></CardHeader>
             <CardContent className="text-sm text-gray-600 space-y-2">
               <p>{pro ? 'Profissional: ajusta premissas, dá palpites e assina o parecer.' : 'Comum: estudo automático a partir dos documentos.'}</p>
-              {!acesso?.cobranca_pix_ativa || acesso.isento || acesso.is_admin
-                ? <p>{!acesso?.cobranca_pix_ativa ? 'Período de validação: sem cobrança.' : 'Sua conta não paga pelos estudos.'}</p>
+              {!acesso || acesso.legado || acesso.isento || acesso.is_admin
+                ? <p>Sua conta não usa créditos: estudos e avaliações liberados.</p>
                 : <div className="rounded-lg bg-purple-50 p-3">
-                    <p className="text-2xl font-bold text-gray-900">{acesso.creditos_estudos} <span className="text-sm font-normal text-gray-600">crédito(s) de estudo</span></p>
-                    <p className="text-xs text-gray-600 mt-0.5">{acesso.teste_disponivel ? 'O seu primeiro estudo é um teste grátis.' : acesso.creditos_estudos ? 'Cada estudo novo usa 1 crédito.' : 'Compre créditos para fazer novos estudos.'}</p>
+                    <div className="flex gap-6">
+                      <p className="text-2xl font-bold text-gray-900">{acesso.creditos_estudos} <span className="text-sm font-normal text-gray-600">viabilidade(s)</span></p>
+                      <p className="text-2xl font-bold text-gray-900">{acesso.creditos_avaliacoes ?? 0} <span className="text-sm font-normal text-gray-600">avaliação(ões)</span></p>
+                    </div>
+                    <p className="text-xs text-gray-600 mt-0.5">{acesso.teste_disponivel ? 'O seu primeiro estudo é um teste grátis.' : acesso.creditos_estudos || acesso.creditos_avaliacoes ? 'Cada estudo ou avaliação novo usa 1 crédito do seu tipo.' : acesso.cobranca_pix_ativa ? 'Compre créditos para continuar.' : 'Seus créditos acabaram. Fale com o administrador do sistema para continuar.'}</p>
                   </div>}
               {svc.lerEstudoTeste() && <Link to="/dashboard/viabilidade/teste" className="block text-amber-700 hover:underline text-sm font-medium">Você tem um estudo teste para liberar</Link>}
               <Link to="/dashboard/meu-plano" className="text-purple-700 hover:underline text-sm">{acesso?.cobranca_pix_ativa && !acesso.isento && !acesso.is_admin ? 'Comprar créditos (viabilidade R$ 150 · avaliação R$ 100 · pacotes com desconto)' : 'Ver meu plano'}</Link>

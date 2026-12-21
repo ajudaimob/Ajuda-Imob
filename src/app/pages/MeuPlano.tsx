@@ -71,14 +71,13 @@ export function MeuPlano() {
           <div className="flex-1">
             <p className="font-semibold">{acesso.tipo_acesso === 'profissional' ? 'Acesso profissional (arquiteto/engenheiro)' : 'Acesso comum'}</p>
             <p className="text-sm text-gray-500">
-              {!acesso.cobranca_pix_ativa ? 'Período de validação: o acesso está liberado sem cobrança.'
-                : acesso.is_admin ? 'Administrador: acesso sem cobrança.'
-                : acesso.isento ? 'Sua conta não paga pelos estudos.'
+              {acesso.is_admin ? 'Administrador: acesso sem cobrança.'
+                : acesso.isento || acesso.legado ? 'Sua conta não paga: estudos e avaliações liberados.'
                 : ate && ate > new Date() ? `Assinatura em dia até ${ate.toLocaleDateString('pt-BR')}.`
-                : `Créditos: ${acesso.creditos_estudos} de viabilidade e ${acesso.creditos_avaliacoes ?? 0} de avaliação. Cada estudo ou avaliação novo usa 1 crédito do seu tipo.`}
+                : `Créditos: ${acesso.creditos_estudos} de viabilidade e ${acesso.creditos_avaliacoes ?? 0} de avaliação. Cada estudo ou avaliação novo usa 1 crédito do seu tipo.${!acesso.cobranca_pix_ativa && !(acesso.creditos_estudos && acesso.creditos_avaliacoes) ? ' Para receber mais créditos, fale com o administrador do sistema.' : ''}`}
             </p>
           </div>
-          {acesso.cobranca_pix_ativa && !acesso.isento && !acesso.is_admin ? (
+          {!acesso.isento && !acesso.is_admin && !acesso.legado ? (
             <div className="flex gap-2">
               <Badge variant={acesso.creditos_estudos > 0 ? 'default' : 'secondary'}>{acesso.creditos_estudos} viabilidade(s)</Badge>
               <Badge variant={(acesso.creditos_avaliacoes ?? 0) > 0 ? 'default' : 'secondary'}>{acesso.creditos_avaliacoes ?? 0} avaliação(ões)</Badge>

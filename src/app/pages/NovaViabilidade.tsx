@@ -25,7 +25,7 @@ type Estado = 'pendente' | 'rodando' | 'ok' | 'aviso' | 'erro';
 const ETAPAS = [
   { id: 'ideia', nome: 'Entendendo a sua ideia' },
   { id: 'upload', nome: 'Enviando documentos' },
-  { id: 'extrair', nome: 'Lendo consulta de viabilidade, consulta ambiental e matrícula' },
+  { id: 'extrair', nome: 'Lendo consulta de viabilidade, consulta ambiental e matrícula/contrato' },
   { id: 'geoportal', nome: 'Localizando o terreno no Geoportal da Prefeitura' },
   { id: 'mercado', nome: 'Pesquisando anúncios reais num raio de 10 km' },
   { id: 'motor', nome: 'Aplicando o Plano Diretor, incentivos e outorga' },
@@ -34,7 +34,7 @@ const ETAPAS = [
 ] as const;
 
 const DOCS: { tipo: svc.TipoDocumento; titulo: string; ajuda: string }[] = [
-  { tipo: 'matricula', titulo: 'Matrícula atualizada', ajuda: 'Certidão de matrícula do Registro de Imóveis' },
+  { tipo: 'matricula', titulo: 'Matrícula ou contrato de compra e venda', ajuda: 'Certidão de matrícula do Registro de Imóveis ou contrato/escritura de compra e venda' },
   { tipo: 'consulta', titulo: 'Consulta de viabilidade (PMF)', ajuda: 'Consulta Automatizada para Fins de Construção emitida no site da Prefeitura' },
   { tipo: 'ambiental', titulo: 'Consulta ambiental (Floram)', ajuda: 'Consulta Ambiental Automatizada do mesmo imóvel' },
 ];
@@ -43,7 +43,8 @@ export function NovaViabilidade() {
   const navigate = useNavigate();
   const local = useLocation();
   const { acesso } = useAcesso();
-  const cobra = !!acesso?.cobranca_pix_ativa && !acesso.isento && !acesso.is_admin;
+  const cobra = !!acesso && !acesso.legado && !acesso.isento && !acesso.is_admin;
+  const pix = !!acesso?.cobranca_pix_ativa;
   const semCredito = cobra && !acesso!.pagamento_em_dia && !acesso!.teste_disponivel;
   const [lotes, setLotes] = useState<LoteEscolhido[]>(() => {
     const doEstado = (local.state as any)?.lotes as LoteEscolhido[] | undefined;
@@ -97,7 +98,7 @@ export function NovaViabilidade() {
 
   const executar = async () => {
     if (!nome || !solicitante) return alert('Informe o nome do estudo e o solicitante.');
-    if (faltandoN) return alert(`O estudo só roda com matrícula, consulta de viabilidade e consulta ambiental${chaves.length > 1 ? ' de cada lote' : ''}. Falta enviar: ${descFaltando.join(' · ')}.`);
+    if (faltandoN) return alert(`O estudo só roda com matrícula (ou contrato de compra e venda), consulta de viabilidade e consulta ambiental${chaves.length > 1 ? ' de cada lote' : ''}. Falta enviar: ${descFaltando.join(' · ')}.`);
     setRodando(true); setEstados({});
     const pasta = `${Date.now()}`;
     let estudo: EstudoViabilidade = {
@@ -211,11 +212,11 @@ export function NovaViabilidade() {
       {cobra && (
         <div className={`rounded-xl border p-4 flex flex-wrap items-center gap-3 text-sm ${semCredito ? 'border-red-200 bg-red-50' : acesso!.teste_disponivel && !acesso!.pagamento_em_dia ? 'border-green-200 bg-green-50' : 'border-purple-200 bg-purple-50'}`}>
           <p className="flex-1 min-w-[260px]">
-            {semCredito ? <><b>Você não tem créditos de estudo.</b> Compre um estudo avulso (R$ 80) ou um pacote para continuar.</>
+            {semCredito ? (pix ? <><b>Você não tem créditos de viabilidade.</b> Compre um estudo avulso (R$ 150) ou um pacote para continuar.</> : <><b>Seus créditos de viabilidade acabaram.</b> Fale com o administrador do sistema para continuar.</>)
               : acesso!.teste_disponivel && !acesso!.pagamento_em_dia ? <><b>Seu primeiro estudo é um teste grátis.</b> Você vê o resultado completo na tela; para salvar, baixar o PDF e pedir o orçamento, paga o estudo avulso ou um pacote.</>
-              : <>Você tem <b>{acesso!.creditos_estudos} crédito(s)</b>. Este estudo usa 1 crédito.</>}
+              : <>Você tem <b>{acesso!.creditos_estudos} crédito(s) de viabilidade</b>. Este estudo usa 1 crédito.</>}
           </p>
-          <Button size="sm" variant={semCredito ? 'default' : 'outline'} onClick={() => navigate('/dashboard/meu-plano')}>{semCredito ? 'Comprar créditos' : 'Ver planos'}</Button>
+          {pix && <Button size="sm" variant={semCredito ? 'default' : 'outline'} onClick={() => navigate('/dashboard/meu-plano')}>{semCredito ? 'Comprar créditos' : 'Ver planos'}</Button>}
         </div>
       )}
 
@@ -283,7 +284,7 @@ export function NovaViabilidade() {
       )}
 
       <Card>
-        <CardHeader><CardTitle>Documentos obrigatórios ({totalDocs - faltandoN} de {totalDocs})</CardTitle><CardDescription>Sem a matrícula, a consulta de viabilidade e a consulta ambiental{chaves.length > 1 ? ' de cada lote' : ''} o estudo não roda. Envie em PDF; o sistema confere se cada arquivo é o documento certo e se é do lote correto.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Documentos obrigatórios ({totalDocs - faltandoN} de {totalDocs})</CardTitle><CardDescription>Sem a matrícula (ou o contrato de compra e venda), a consulta de viabilidade e a consulta ambiental{chaves.length > 1 ? ' de cada lote' : ''} o estudo não roda. Envie em PDF; o sistema confere se cada arquivo é o documento certo e se é do lote correto.</CardDescription></CardHeader>
         <CardContent className="space-y-5">
           {chaves.map((k, i) => {
             const l = lotes.find((x) => x.inscricao === k);

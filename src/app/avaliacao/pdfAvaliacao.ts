@@ -6,7 +6,7 @@ import { imagemNaCaixa, marcaParaPDF, type MarcaUsuario } from '../viabilidade/m
 import { carregarSatelite } from '../viabilidade/satelite';
 import { localizarBairro } from '../viabilidade/mercado';
 import { haversineKm } from '../viabilidade/geometria';
-import type { LonLat } from '../viabilidade/tipos';
+import { docImovel, type LonLat } from '../viabilidade/tipos';
 import { ARBITRIO, FATOR_OFERTA, calcularAvaliacao, selecionarAmostras } from './calculo';
 import { porExtenso } from './extenso';
 import { PROFISSOES, TIPOS_IMOVEL, valorFinal, type Avaliacao, type ModeloVisual, type Paleta } from './tipos';
@@ -311,7 +311,9 @@ export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolea
   const titCapaX = a.modelo === 'ptam' ? ['Parecer Técnico de', 'Avaliação Mercadológica'] : ['Laudo de Avaliação', 'de Imóvel Urbano'];
   const enderecoCapa = `${nomeTipo} – ${[im.endereco, im.complemento].filter(Boolean).join(', ')}`;
   const localCapa = `${im.bairro ? `${im.bairro} · ` : ''}${im.cidade}/SC · ${num(im.area, 2)} m² de ${rotArea.toLowerCase()}`;
-  const matCapa = a.matricula?.numero ? `nº ${a.matricula.numero}` : '-';
+  const di = docImovel(a.matricula);
+  const matCapa = di.contrato ? `Contrato${a.matricula?.dataContrato ? ` ${a.matricula.dataContrato}` : ''}` : a.matricula?.numero ? `nº ${a.matricula.numero}` : '-';
+  const matRef = di.contrato ? di.resumo : a.matricula?.numero ? `nº ${a.matricula.numero}${a.matricula.cartorio ? ` – ${a.matricula.cartorio}` : ''}` : '-';
   if (visual === 'moderno') {
     const hFoto = 148;
     if (fotoCapaX) doc.addImage(await cobrir(fotoCapaX, 1600, Math.round((1600 * hFoto) / LARG)), 'JPEG', 0, 0, LARG, hFoto, undefined, 'FAST');
@@ -326,7 +328,7 @@ export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolea
     fonte(12.5, 'bold', [255, 255, 255]); const le = (doc.splitTextToSize(t(enderecoCapa), UTIL) as string[]).slice(0, 2); doc.text(le, M, ym); ym += le.length * 5.6;
     fonte(10.5, 'normal', [200, 206, 220]); doc.text(t(localCapa), M, ym); ym += 11;
     const itemM = (k: string, v: string, x: number) => { versal(k, x, ym, 6.6, OURO_CLARO, { espaco: 0.5 }); fonte(10.2, 'normal', [255, 255, 255]); doc.text((doc.splitTextToSize(t(v), 40) as string[]).slice(0, 2), x, ym + 5); };
-    itemM('Solicitante', a.solicitante.nome, M); itemM('Finalidade', a.finalidade, M + 43); itemM('Matrícula', matCapa, M + 86); itemM('Referência', dataBR(a.dataPesquisa || a.criadoEm), M + 129); ym += 17;
+    itemM('Solicitante', a.solicitante.nome, M); itemM('Finalidade', a.finalidade, M + 43); itemM(di.contrato ? 'Documento' : 'Matrícula', matCapa, M + 86); itemM('Referência', dataBR(a.dataPesquisa || a.criadoEm), M + 129); ym += 17;
     doc.setDrawColor(...OURO); doc.setLineWidth(0.5); doc.rect(M, ym, UTIL, 24);
     versal('Valor de mercado', M + 6, ym + 8, 7.2, OURO_CLARO, { espaco: 1 });
     fonteTit(21, 'bold', [255, 255, 255]); doc.text(t(R$(vf)), M + 6, ym + 18);
@@ -342,7 +344,7 @@ export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolea
     else if (marca?.empresa || assinante) { fonteTit(12, 'bold', [255, 255, 255]); doc.text(doc.splitTextToSize(t(marca?.empresa || assinante), SB - 16) as string[], 8, 30); }
     let ys2 = 70;
     const itemE = (k: string, v: string) => { versal(k, 9, ys2, 6.6, OURO_CLARO, { espaco: 0.6 }); fonte(10.2, 'normal', [255, 255, 255]); const l = (doc.splitTextToSize(t(v), SB - 18) as string[]).slice(0, 3); doc.text(l, 9, ys2 + 5); ys2 += 9 + l.length * 4.4; };
-    itemE('Documento', `${sigla} nº ${nDoc}`); itemE('Data de referência', dataBR(a.dataPesquisa || a.criadoEm)); itemE('Solicitante', a.solicitante.nome); itemE('Finalidade', a.finalidade); itemE('Matrícula', a.matricula?.numero ? `nº ${a.matricula.numero}${a.matricula.cartorio ? ` – ${a.matricula.cartorio}` : ''}` : '-');
+    itemE('Documento', `${sigla} nº ${nDoc}`); itemE('Data de referência', dataBR(a.dataPesquisa || a.criadoEm)); itemE('Solicitante', a.solicitante.nome); itemE('Finalidade', a.finalidade); itemE(di.contrato ? 'Documento do imóvel' : 'Matrícula', matRef);
     fonteTit(11, 'bold', [255, 255, 255]); doc.text(doc.splitTextToSize(t(assinante || rotuloAvaliador), SB - 18) as string[], 9, ALT - 40);
     fonte(9, 'normal', [205, 210, 222]); doc.text(doc.splitTextToSize(t([rotuloAvaliador, marca?.registro, marca?.empresa].filter(Boolean).join(' · ')), SB - 18) as string[], 9, ALT - 33);
     const X = SB + 12, W2 = LARG - X - 16;
@@ -383,7 +385,7 @@ export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolea
     const colCapa = [M + 8, LARG / 2 + 4];
     const itemCapa = (k: string, v: string, x: number, yy: number) => { versal(k, x, yy, 6.6, CINZA, { espaco: 0.6 }); fonte(10.6, 'normal', TINTA); doc.text((doc.splitTextToSize(t(v), UTIL / 2 - 12) as string[]).slice(0, 2), x, yy + 5); };
     itemCapa('Solicitante', a.solicitante.nome, colCapa[0], yc); itemCapa('Finalidade', a.finalidade, colCapa[1], yc); yc += 13;
-    itemCapa('Matrícula', a.matricula?.numero ? `nº ${a.matricula.numero}${a.matricula.cartorio ? ` – ${a.matricula.cartorio}` : ''}` : '-', colCapa[0], yc); itemCapa('Data de referência', dataBR(a.dataPesquisa || a.criadoEm), colCapa[1], yc); yc += 16;
+    itemCapa(di.contrato ? 'Documento do imóvel' : 'Matrícula', matRef, colCapa[0], yc); itemCapa('Data de referência', dataBR(a.dataPesquisa || a.criadoEm), colCapa[1], yc); yc += 16;
     const hv = 27, yv = Math.min(yc, ALT - 72);
     doc.setFillColor(...CREME); doc.rect(M + 8, yv, UTIL - 16, hv, 'F');
     filetesDuplos(yv, M + 8, LARG - M - 8); filete(yv + hv - 1.1, M + 8, LARG - M - 8, OURO, 0.15); filete(yv + hv, M + 8, LARG - M - 8, OURO, 0.5);
@@ -404,8 +406,8 @@ export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolea
   const resumo: [string, string][] = [
     ['Imóvel', `${nomeTipo} – ${[im.endereco, im.complemento].filter(Boolean).join(', ')}`],
     ['Localização', `${im.bairro ? `${im.bairro}, ` : ''}${im.cidade}/SC`],
-    ['Matrícula', a.matricula?.numero ? `nº ${a.matricula.numero}${a.matricula.cartorio ? ` – ${a.matricula.cartorio}` : ''}` : '-'],
-    ['Proprietário(s)', a.matricula?.proprietarios?.map((p) => p.nome).join('; ') || '-'],
+    [di.contrato ? 'Documento do imóvel' : 'Matrícula', matRef],
+    [di.contrato ? 'Comprador(es)' : 'Proprietário(s)', a.matricula?.proprietarios?.map((p) => p.nome).join('; ') || '-'],
     [rotArea, `${num(im.area, 2)} m²`],
     ['Solicitante', a.solicitante.nome],
     ['Finalidade', a.finalidade],
@@ -443,12 +445,14 @@ export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolea
   titulo('Identificação do imóvel');
   const prop = a.matricula?.proprietarios?.map((p) => p.nome + (p.documento ? ` (${p.documento})` : '')).join('; ');
   fichas([
-    ['Proprietário(s), conforme matrícula', prop || 'não identificado na matrícula'], ['Matrícula', a.matricula?.numero ? `nº ${a.matricula.numero}${a.matricula.cnm ? ` · CNM ${a.matricula.cnm}` : ''}` : '-'],
+    [di.rotuloDono, prop || (di.contrato ? 'não identificado no contrato' : 'não identificado na matrícula')],
+    ...(di.contrato ? [['Vendedor(es)', a.matricula?.vendedores?.map((p) => p.nome).join('; ') || '-'], ['Contrato de compra e venda', `${a.matricula?.dataContrato ? `assinado em ${a.matricula.dataContrato}` : 'data não identificada'}`]] as [string, string][] : []),
+    ['Matrícula', a.matricula?.numero ? `nº ${a.matricula.numero}${a.matricula.cnm ? ` · CNM ${a.matricula.cnm}` : ''}${di.contrato ? ' (citada no contrato)' : ''}` : '-'],
     ['Cartório', a.matricula?.cartorio || '-'], ['Inscrição imobiliária', im.inscricao || a.matricula?.inscricaoImobiliaria || '-'],
     ['Endereço', [im.endereco, im.complemento].filter(Boolean).join(', ')], ['Bairro / município', `${im.bairro || '-'} · ${im.cidade}/SC`],
-    ['Coordenadas', `${a.localizacao.lat.toFixed(6)}, ${a.localizacao.lon.toFixed(6)}`], ['Certidão emitida em', a.matricula?.dataEmissao || '-'],
+    ['Coordenadas', `${a.localizacao.lat.toFixed(6)}, ${a.localizacao.lon.toFixed(6)}`], di.contrato ? ['Documento apresentado', 'Contrato de compra e venda'] : ['Certidão emitida em', a.matricula?.dataEmissao || '-'],
   ]);
-  if (a.matricula?.descricaoImovel) paragrafo(`Descrição constante da matrícula: ${a.matricula.descricaoImovel}`, 9.8, CINZA, 'italic');
+  if (a.matricula?.descricaoImovel) paragrafo(`Descrição constante ${di.contrato ? 'do contrato' : 'da matrícula'}: ${a.matricula.descricaoImovel}`, 9.8, CINZA, 'italic');
 
   // ======================= 3. CARACTERIZAÇÃO =======================
   titulo('Caracterização do imóvel');
@@ -468,8 +472,9 @@ export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolea
   // ======================= 4. DOCUMENTAÇÃO =======================
   titulo('Situação documental');
   const onus = a.matricula?.onusAtivos?.filter(Boolean) || [];
-  if (onus.length) nota('Ônus e gravames ativos na matrícula', onus);
-  else paragrafo('Na certidão apresentada não constam ônus ou gravames ativos (hipoteca, alienação fiduciária, penhora, usufruto ou indisponibilidade).');
+  if (di.contrato) paragrafo(`O imóvel foi identificado por contrato de compra e venda${a.matricula?.dataContrato ? ` assinado em ${a.matricula.dataContrato}` : ''}${a.matricula?.numero ? `, que faz referência à matrícula nº ${a.matricula.numero}${a.matricula.cartorio ? ` do ${a.matricula.cartorio}` : ''}` : ''}. Contrato não substitui a certidão do Registro de Imóveis: a titularidade e a existência de ônus não foram conferidas em certidão atualizada.`);
+  if (onus.length) nota(di.contrato ? 'Ônus e condições citados no contrato' : 'Ônus e gravames ativos na matrícula', onus);
+  else if (!di.contrato) paragrafo('Na certidão apresentada não constam ônus ou gravames ativos (hipoteca, alienação fiduciária, penhora, usufruto ou indisponibilidade).');
   if (a.matricula?.construcoesAverbadas?.filter(Boolean).length) paragrafo(`Construções averbadas: ${a.matricula.construcoesAverbadas.filter(Boolean).join('; ')}.`);
   if (a.matricula?.observacoes?.filter(Boolean).length) paragrafo(`Observações: ${a.matricula.observacoes.filter(Boolean).join('; ')}.`);
   paragrafo('A avaliação considera o imóvel livre e desembaraçado de ônus, com a documentação regular. Pendências documentais podem reduzir o valor ou a liquidez e devem ser conferidas na certidão atualizada.', 9.8, CINZA, 'italic');
@@ -539,7 +544,7 @@ export async function gerarPDFAvaliacao(a: Avaliacao & { somenteLeitura?: boolea
   titulo('Pressupostos, ressalvas e limitações');
   paragrafo([
     'O valor refere-se à data de referência e às condições de mercado então vigentes, podendo variar com o tempo.',
-    'As informações do imóvel foram obtidas da certidão de matrícula, do cadastro municipal e da vistoria. Não foram realizadas medições, análises estruturais nem investigação de vícios ocultos.',
+    `As informações do imóvel foram obtidas ${di.contrato ? 'do contrato de compra e venda apresentado' : 'da certidão de matrícula'}, do cadastro municipal e da vistoria. ` + 'Não foram realizadas medições, análises estruturais nem investigação de vícios ocultos.',
     'Os dados de mercado são ofertas públicas; as áreas e os preços foram considerados conforme ofertados e ajustados pelo fator oferta.',
     'Considera-se o imóvel livre e desembaraçado de ônus, com a documentação regular, e o pagamento à vista.',
     ...(a.observacoes?.trim() ? [`Observações: ${a.observacoes.trim()}`] : []),

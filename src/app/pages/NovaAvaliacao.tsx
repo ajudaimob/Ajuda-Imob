@@ -1,4 +1,4 @@
-// Nova avaliação: imóvel no mapa + matrícula + características + solicitante → pesquisa de anúncios (10 km),
+// Nova avaliação: imóvel no mapa + matrícula ou contrato de compra e venda + características + solicitante → pesquisa de anúncios (10 km),
 // cálculo pela NBR 14653-2 e PTAM assinado pelo corretor que está fazendo a avaliação.
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -28,7 +28,8 @@ export function NovaAvaliacao() {
   const navigate = useNavigate();
   const local = useLocation();
   const { acesso } = useAcesso();
-  const cobra = !!acesso?.cobranca_pix_ativa && !acesso.isento && !acesso.is_admin;
+  const cobra = !!acesso && !acesso.legado && !acesso.isento && !acesso.is_admin;
+  const pix = !!acesso?.cobranca_pix_ativa;
   const avEmDia = acesso?.avaliacao_em_dia ?? acesso?.pagamento_em_dia;
   const testeAv = acesso?.teste_avaliacao_disponivel ?? acesso?.teste_disponivel;
   const semCredito = cobra && !avEmDia && !testeAv;
@@ -128,7 +129,7 @@ export function NovaAvaliacao() {
   const faltando = useMemo(() => {
     const f: string[] = [];
     if (!lote?.ponto) f.push('localização no mapa');
-    if (!arqMatricula || !matricula) f.push('matrícula');
+    if (!arqMatricula || !matricula) f.push('matrícula ou contrato');
     if (!numero(area)) f.push(rotArea.toLowerCase());
     if (!endereco.trim()) f.push('endereço');
     if (!solic.nome.trim()) f.push('nome do solicitante');
@@ -207,11 +208,11 @@ export function NovaAvaliacao() {
       {cobra && (
         <div className={`rounded-xl border p-4 flex flex-wrap items-center gap-3 text-sm ${semCredito ? 'border-red-200 bg-red-50' : 'border-purple-200 bg-purple-50'}`}>
           <p className="flex-1 min-w-[260px]">
-            {semCredito ? <><b>Você não tem créditos de avaliação.</b> Compre uma avaliação avulsa (R$ 100) ou um pacote para continuar.</>
+            {semCredito ? (pix ? <><b>Você não tem créditos de avaliação.</b> Compre uma avaliação avulsa (R$ 100) ou um pacote para continuar.</> : <><b>Seus créditos de avaliação acabaram.</b> Fale com o administrador do sistema para continuar.</>)
               : testeAv && !avEmDia ? <><b>Sua primeira avaliação é grátis para ver.</b> O resultado completo aparece na tela; para salvar e baixar o PDF, é preciso comprar uma avaliação.</>
               : <>Você tem <b>{acesso!.creditos_avaliacoes ?? 0} crédito(s) de avaliação</b>. Esta avaliação usa 1 crédito.</>}
           </p>
-          <Button size="sm" variant={semCredito ? 'default' : 'outline'} onClick={() => navigate('/dashboard/meu-plano')}>{semCredito ? 'Comprar créditos' : 'Ver planos'}</Button>
+          {pix && <Button size="sm" variant={semCredito ? 'default' : 'outline'} onClick={() => navigate('/dashboard/meu-plano')}>{semCredito ? 'Comprar créditos' : 'Ver planos'}</Button>}
         </div>
       )}
 
@@ -227,20 +228,23 @@ export function NovaAvaliacao() {
 
       {/* 2. matrícula */}
       <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="w-5 h-5 text-purple-600" />2. Matrícula do imóvel</CardTitle>
-          <CardDescription>Certidão atualizada do Registro de Imóveis (PDF). O sistema lê proprietários, áreas e ônus.</CardDescription></CardHeader>
+        <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="w-5 h-5 text-purple-600" />2. Matrícula ou contrato de compra e venda</CardTitle>
+          <CardDescription>Envie a certidão de matrícula atualizada ou o contrato (promessa ou escritura) de compra e venda, em PDF. O sistema lê proprietários, áreas e ônus.</CardDescription></CardHeader>
         <CardContent className="space-y-3">
           <label className="flex items-center gap-3 rounded-xl border-2 border-dashed p-4 cursor-pointer hover:bg-purple-50/50">
             {lendo ? <Loader2 className="w-5 h-5 animate-spin text-purple-600" /> : matricula ? <CheckCircle2 className="w-5 h-5 text-green-600" /> : <Upload className="w-5 h-5 text-gray-400" />}
-            <span className="text-sm flex-1">{lendo ? 'Lendo a matrícula…' : arqMatricula ? arqMatricula.name : 'Clique para escolher o PDF da matrícula'}</span>
+            <span className="text-sm flex-1">{lendo ? 'Lendo o documento…' : arqMatricula ? arqMatricula.name : 'Clique para escolher o PDF da matrícula ou do contrato'}</span>
             <input type="file" accept="application/pdf" className="hidden" disabled={lendo} onChange={(e) => escolherMatricula(e.target.files?.[0] || null)} />
           </label>
           {matricula && (
             <div className="rounded-lg bg-gray-50 p-3 text-sm space-y-1">
-              <p><b>Matrícula {matricula.numero || '-'}</b>{matricula.cartorio ? ` · ${matricula.cartorio}` : ''}</p>
-              {matricula.proprietarios?.length ? <p>Proprietário(s): {matricula.proprietarios.map((p) => p.nome).join('; ')}</p> : null}
+              {matricula.origem === 'contrato'
+                ? <p><b>Contrato de compra e venda</b>{matricula.dataContrato ? ` · ${matricula.dataContrato}` : ''}{matricula.numero ? ` · matrícula ${matricula.numero}` : ''}</p>
+                : <p><b>Matrícula {matricula.numero || '-'}</b>{matricula.cartorio ? ` · ${matricula.cartorio}` : ''}</p>}
+              {matricula.proprietarios?.length ? <p>{matricula.origem === 'contrato' ? 'Comprador(es)' : 'Proprietário(s)'}: {matricula.proprietarios.map((p) => p.nome).join('; ')}</p> : null}
+              {matricula.vendedores?.length ? <p>Vendedor(es): {matricula.vendedores.map((p) => p.nome).join('; ')}</p> : null}
               <p className="text-gray-600">{[matricula.areaPrivativa && `privativa ${matricula.areaPrivativa} m²`, matricula.areaTotal && `total ${matricula.areaTotal} m²`, matricula.area && `área ${matricula.area} m²`].filter(Boolean).join(' · ')}</p>
-              {matricula.onusAtivos?.length ? <p className="text-amber-700">Ônus ativos: {matricula.onusAtivos.join('; ')}</p> : <p className="text-green-700">Sem ônus ativos identificados.</p>}
+              {matricula.onusAtivos?.length ? <p className="text-amber-700">Ônus ativos: {matricula.onusAtivos.join('; ')}</p> : matricula.origem === 'contrato' ? <p className="text-amber-700">Contrato não mostra ônus registrados; o parecer vai ressalvar que a certidão não foi conferida.</p> : <p className="text-green-700">Sem ônus ativos identificados.</p>}
             </div>
           )}
         </CardContent>

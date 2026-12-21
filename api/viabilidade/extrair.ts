@@ -1,4 +1,4 @@
-// Lê os PDFs enviados (consulta de viabilidade da PMF, consulta ambiental da Floram e matrícula) com a API da Claude
+// Lê os PDFs enviados (consulta de viabilidade da PMF, consulta ambiental da Floram e matrícula ou contrato de compra e venda) com a API da Claude
 // e devolve os dados estruturados. Os arquivos ficam no Supabase Storage; aqui chegam como URLs assinadas.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { claude, cors, extrairJSON, MODELO, textoDaResposta, usuarioAutenticado, verificarPagamento } from '../_lib/comum.js';
@@ -24,6 +24,7 @@ Se houver mais de uma zona, use em "limites" a da maior parte do lote e liste to
   "unidadeConservacao": false, "topografia": ""
 }`,
   matricula: `{
+  "origem": "matricula|contrato", "dataContrato": "dd/mm/aaaa", "valorContrato": 0, "vendedores": [{"nome": "", "documento": "mascarado"}],
   "numero": "", "cartorio": "", "cnm": "", "dataEmissao": "dd/mm/aaaa", "inscricaoImobiliaria": "", "area": 0,
   "descricaoImovel": "resumo do imóvel e localização",
   "medidas": [{"lado": "frente|lateral direita|lateral esquerda|fundos", "medida": 0, "confrontacao": ""}],
@@ -35,17 +36,17 @@ Se houver mais de uma zona, use em "limites" a da maior parte do lote e liste to
   "tipoImovel": "terreno|apartamento|casa|sala|loja|vaga|galpão", "unidade": "apto/sala/bloco, se for unidade em condomínio",
   "endereco": "endereço do imóvel como na matrícula", "areaPrivativa": 0, "areaTotal": 0, "fracaoIdeal": ""
 }
-Leia todos os atos (R-, Av-) em ordem. Um ônus só é ativo se não houver ato posterior de cancelamento. Proprietários são os atuais (após a última transmissão).`,
+O documento pode ser (a) a certidão de matrícula: "origem": "matricula"; leia todos os atos (R-, Av-) em ordem, um ônus só é ativo se não houver ato posterior de cancelamento, e proprietários são os atuais (após a última transmissão); ou (b) um contrato de compra e venda, promessa/compromisso de compra e venda ou escritura pública: "origem": "contrato"; então "proprietarios" são os compradores (adquirentes), "vendedores" os vendedores, "numero" e "cartorio" a matrícula citada no contrato (se houver), "dataContrato" a data de assinatura, "valorContrato" o preço total, a área, medidas, unidade e endereço como descritos no contrato, e em "observacoes" anote que se trata de contrato (não é certidão do Registro de Imóveis) e cláusulas relevantes (financiamento, parcelas pendentes, condições).`,
 };
 
 const TITULOS: Record<string, string> = {
   consulta: 'Consulta Automatizada para Fins de Construção (consulta de viabilidade) da Prefeitura de Florianópolis',
   ambiental: 'Consulta Ambiental da Floram/Prefeitura de Florianópolis',
-  matricula: 'Certidão de matrícula do Registro de Imóveis',
+  matricula: 'Certidão de matrícula do Registro de Imóveis OU contrato (promessa, compromisso ou escritura) de compra e venda do imóvel — qualquer um dos dois serve',
 };
 
 const OBRIGATORIOS = ['matricula', 'consulta', 'ambiental'] as const;
-const NOMES: Record<string, string> = { matricula: 'matrícula do imóvel', consulta: 'consulta de viabilidade (PMF)', ambiental: 'consulta ambiental (Floram)' };
+const NOMES: Record<string, string> = { matricula: 'matrícula ou contrato de compra e venda do imóvel', consulta: 'consulta de viabilidade (PMF)', ambiental: 'consulta ambiental (Floram)' };
 
 async function extrairDocumento(tipo: string, url: string) {
   const msg = await claude().messages.create({
@@ -74,7 +75,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const obrig: readonly string[] = req.body?.modo === 'avaliacao' ? ['matricula'] : OBRIGATORIOS;
     const faltando = obrig.filter((t) => !arquivos.some((a) => a.tipo === t && a.url));
     if (req.body?.modo === 'avaliacao' && !faltando.length && arquivos.length === 1) { /* ok */ } else if (faltando.length || arquivos.length !== OBRIGATORIOS.length) {
-      return res.status(400).json({ error: `Documentos obrigatórios faltando: ${faltando.map((t) => NOMES[t]).join(', ') || 'envie exatamente um arquivo de cada tipo'}. ${req.body?.modo === 'avaliacao' ? 'A avaliação precisa da matrícula do imóvel.' : 'O estudo só roda com matrícula, consulta de viabilidade e consulta ambiental.'}` });
+      return res.status(400).json({ error: `Documentos obrigatórios faltando: ${faltando.map((t) => NOMES[t]).join(', ') || 'envie exatamente um arquivo de cada tipo'}. ${req.body?.modo === 'avaliacao' ? 'A avaliação precisa da matrícula ou do contrato de compra e venda do imóvel.' : 'O estudo só roda com matrícula (ou contrato de compra e venda), consulta de viabilidade e consulta ambiental.'}` });
     }
     const base = process.env.VITE_SUPABASE_URL || '';
     if (arquivos.some((a) => !base || !a.url.startsWith(`${base}/storage/v1/object/sign/`))) return res.status(400).json({ error: 'Os documentos devem vir do armazenamento do Ajuda Imob.' });

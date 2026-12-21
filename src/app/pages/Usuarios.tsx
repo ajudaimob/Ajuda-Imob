@@ -15,6 +15,7 @@ interface Linha {
   motivo_recusa?: string; acesso_ate?: string; creditos_estudos: number; ultimo_login?: string;
   empresa_id?: string | null; empresa_nome?: string | null; equipe_id?: string | null; equipe_nome?: string | null; papel: string; codigo_empresa_cadastro?: string | null;
   isento_cobranca?: boolean; isento_efetivo?: boolean; teste_usado?: boolean;
+  creditos_avaliacoes?: number; teste_avaliacao_usado?: boolean;
 }
 interface Empresa { id: string; nome: string; codigo_convite: string; ativa: boolean }
 interface Equipe { id: string; empresa_id: string; nome: string }
@@ -90,7 +91,7 @@ function LinkAcesso({ nome, telefone, link, onFechar }: { nome: string; telefone
 }
 
 function NovoUsuario({ empresas, equipes, onCriado }: { empresas: Empresa[]; equipes: Equipe[]; onCriado: () => void }) {
-  const vazio = { nome: '', email: '', telefone: '', tipo: 'comum', profissao: 'arquiteto', registro: '', empresa_id: '', equipe_id: '', papel: 'membro', isento: false };
+  const vazio = { nome: '', email: '', telefone: '', tipo: 'comum', profissao: 'arquiteto', registro: '', empresa_id: '', equipe_id: '', papel: 'membro', isento: false, creditos_estudos: '0', creditos_avaliacoes: '0' };
   const [f, setF] = useState(vazio);
   const [aberto, setAberto] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -129,6 +130,14 @@ function NovoUsuario({ empresas, equipes, onCriado }: { empresas: Empresa[]; equ
                 <Input className="h-8 w-40" placeholder="Nº do registro" value={f.registro} onChange={(e) => set('registro', e.target.value)} />
               </>}
               <label className="flex items-center gap-2 ml-auto"><Switch checked={f.isento} onCheckedChange={(v) => set('isento', v)} />Não paga</label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              {f.isento ? <span className="text-xs text-green-700">Não paga: estudos e avaliações liberados, sem limite de créditos.</span> : <>
+                <span className="text-gray-600">Créditos iniciais:</span>
+                <Input type="number" min={0} className="h-8 w-20" value={f.creditos_estudos} onChange={(e) => set('creditos_estudos', e.target.value)} /><span className="text-gray-600">viabilidade(s)</span>
+                <Input type="number" min={0} className="h-8 w-20 ml-2" value={f.creditos_avaliacoes} onChange={(e) => set('creditos_avaliacoes', e.target.value)} /><span className="text-gray-600">avaliação(ões)</span>
+                <span className="text-xs text-gray-500">Quando acabarem, a pessoa é avisada para falar com você (ou paga via PIX, quando a cobrança estiver ligada).</span>
+              </>}
             </div>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <Building2 className="w-4 h-4 text-gray-400" />
@@ -283,15 +292,15 @@ export function Usuarios() {
     return !error;
   };
   const isentar = async (l: Linha, v: boolean) => { const { error } = await supabase.rpc('admin_definir_isencao', { alvo: l.id, isento: v }); if (error) alert(error.message); else carregar(); };
-  const darCreditos = async (l: Linha) => {
-    const q = window.prompt(`Quantos créditos de estudo dar para ${l.nome || l.email}? (use número negativo para tirar)`, '1');
+  const darCreditos = async (l: Linha, tipo: 'estudo' | 'avaliacao') => {
+    const q = window.prompt(`Quantos créditos de ${tipo === 'avaliacao' ? 'avaliação' : 'viabilidade'} dar para ${l.nome || l.email}? (use número negativo para tirar)`, '1');
     if (!q || !Number(q)) return;
-    const { error } = await supabase.rpc('admin_ajustar_creditos', { alvo: l.id, quantidade: Math.trunc(Number(q)) });
+    const { error } = await supabase.rpc('admin_ajustar_creditos', { alvo: l.id, quantidade: Math.trunc(Number(q)), tipo });
     if (error) alert(error.message); else carregar();
   };
 
   const alternarPix = async (v: boolean) => {
-    if (v && !window.confirm('Ligar a cobrança? Contas criadas a partir de agora pagam por estudo (com 1 estudo teste grátis). Quem já tem conta e os domínios isentos continuam sem pagar.')) return;
+    if (v && !window.confirm('Ligar a cobrança via PIX? Quem paga e ficar sem créditos poderá comprar pelo PIX (e ganha 1 estudo e 1 avaliação de teste). Quem está como "Não paga" e os domínios isentos continuam sem pagar.')) return;
     const { error } = await supabase.from('configuracoes').update({ valor: v, atualizado_em: new Date().toISOString() }).eq('chave', 'cobranca_pix_ativa');
     if (error) return alert(error.message);
     setPixAtivo(v);
@@ -389,9 +398,13 @@ export function Usuarios() {
                       {pixAtivo !== null && (
                         <div className="flex flex-wrap items-center gap-3 text-sm ml-auto">
                           <label className="flex items-center gap-2"><Switch checked={!!l.isento_cobranca} onCheckedChange={(v) => isentar(l, v)} />Não paga</label>
-                          {l.isento_efetivo && !l.isento_cobranca && <span className="text-xs text-green-700">isento ({l.is_admin ? 'master' : 'domínio ou conta antiga'})</span>}
-                          {!l.isento_efetivo && <span className="text-xs text-gray-600">{l.creditos_estudos} crédito(s){l.teste_usado ? ' · já usou o teste' : ' · teste disponível'}</span>}
-                          <Button size="sm" variant="ghost" className="h-7 text-purple-700" onClick={() => darCreditos(l)}>Dar créditos</Button>
+                          {l.isento_efetivo && !l.isento_cobranca && <span className="text-xs text-green-700">isento ({l.is_admin ? 'master' : 'domínio que não paga'})</span>}
+                          {l.isento_efetivo ? <span className="text-xs text-gray-500">sem limite de créditos</span> : <>
+                            <span className={`text-xs ${l.creditos_estudos ? 'text-gray-700' : 'text-red-600'}`}><b>{l.creditos_estudos}</b> viabilidade(s)</span>
+                            <Button size="sm" variant="ghost" className="h-7 px-2 text-purple-700" onClick={() => darCreditos(l, 'estudo')}>± viabilidade</Button>
+                            <span className={`text-xs ${l.creditos_avaliacoes ? 'text-gray-700' : 'text-red-600'}`}><b>{l.creditos_avaliacoes ?? 0}</b> avaliação(ões)</span>
+                            <Button size="sm" variant="ghost" className="h-7 px-2 text-purple-700" onClick={() => darCreditos(l, 'avaliacao')}>± avaliação</Button>
+                          </>}
                         </div>
                       )}
                     </div>

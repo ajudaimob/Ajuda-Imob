@@ -12,6 +12,7 @@ import { calcularAvaliacao, selecionarAmostras } from '../avaliacao/calculo';
 import * as av from '../avaliacao/servico';
 import { numeroDocumento, pdfAvaliacaoBlob, SIGLA_MODELO } from '../avaliacao/pdfAvaliacao';
 import type { Amostra, Aparencia, Avaliacao } from '../avaliacao/tipos';
+import { docImovel } from '../viabilidade/tipos';
 import { APARENCIA_PADRAO, SeletorAparencia } from '../avaliacao/SeletorAparencia';
 
 const R$ = (n?: number) => (n ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
@@ -186,8 +187,10 @@ export function AvaliacaoView() {
       <Card>
         <CardHeader><CardTitle>Imóvel avaliado</CardTitle></CardHeader>
         <CardContent className="grid sm:grid-cols-3 gap-3 text-sm">
-          <p><span className="text-gray-500">Matrícula:</span> {a.matricula?.numero || '–'} {a.matricula?.cartorio ? `· ${a.matricula.cartorio}` : ''}</p>
-          <p><span className="text-gray-500">Proprietário(s):</span> {a.matricula?.proprietarios?.map((p) => p.nome).join('; ') || '–'}</p>
+          {docImovel(a.matricula).contrato
+            ? <p><span className="text-gray-500">Documento:</span> {docImovel(a.matricula).resumo}</p>
+            : <p><span className="text-gray-500">Matrícula:</span> {a.matricula?.numero || '–'} {a.matricula?.cartorio ? `· ${a.matricula.cartorio}` : ''}</p>}
+          <p><span className="text-gray-500">{docImovel(a.matricula).contrato ? 'Comprador(es):' : 'Proprietário(s):'}</span> {a.matricula?.proprietarios?.map((p) => p.nome).join('; ') || '–'}</p>
           <p><span className="text-gray-500">Área:</span> {n0(a.imovel.area)} m²</p>
           <p><span className="text-gray-500">Dormitórios / vagas:</span> {a.imovel.dormitorios ?? '–'} / {a.imovel.vagas ?? '–'}</p>
           <p><span className="text-gray-500">Conservação:</span> {a.imovel.conservacao || '–'}</p>

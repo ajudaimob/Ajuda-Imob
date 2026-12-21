@@ -43,7 +43,8 @@ export function supabaseServidor() {
  */
 export async function verificarPagamento(u: NonNullable<Awaited<ReturnType<typeof usuarioAutenticado>>>, ref: string, tipo: 'estudo' | 'avaliacao' = 'estudo'): Promise<{ erro?: string; teste?: boolean }> {
   const a: any = u.acesso;
-  if (!a || !a.cobranca_pix_ativa || a.is_admin || a.isento) return {};
+  // Controle de créditos vale com ou sem PIX: só isentos (master, "Não paga", domínio isento) passam direto.
+  if (!a || a.is_admin || a.isento) return {};
   if (a.acesso_ate && new Date(a.acesso_ate) > new Date()) return {};
   const sb = supabaseServidor();
   const { data: ja } = await sb.from('consumos_estudo').select('id').eq('user_id', u.user.id).eq('ref', ref).maybeSingle();
@@ -54,6 +55,7 @@ export async function verificarPagamento(u: NonNullable<Awaited<ReturnType<typeo
     const { error } = await sb.rpc(ava ? 'consumir_credito_avaliacao' : 'consumir_credito_estudo', { usuario: u.user.id, referencia: ref });
     return error ? { erro: `Não foi possível usar o crédito: ${error.message}` } : {};
   }
+  const pix = !!a.cobranca_pix_ativa;
   const testeRef = ava ? a.teste_avaliacao_ref : a.teste_ref;
   const testeLivre = ava ? a.teste_avaliacao_disponivel : a.teste_disponivel;
   if (testeRef && testeRef === ref) return { teste: true };   // outra etapa do mesmo teste
@@ -61,6 +63,9 @@ export async function verificarPagamento(u: NonNullable<Awaited<ReturnType<typeo
     const { error } = await sb.from('profiles').update(ava ? { teste_avaliacao_usado: true, teste_avaliacao_ref: ref } : { teste_usado: true, teste_ref: ref }).eq('id', u.user.id);
     return error ? { erro: `Não foi possível iniciar o teste grátis: ${error.message}` } : { teste: true };
   }
+  if (!pix) return { erro: ava
+    ? 'Seus créditos de avaliação acabaram. Fale com o administrador do sistema para continuar.'
+    : 'Seus créditos de viabilidade acabaram. Fale com o administrador do sistema para continuar.' };
   return { erro: ava
     ? 'Você não tem créditos de avaliação. Compre uma avaliação avulsa (R$ 100) ou um pacote em "Meu plano" e pague com PIX.'
     : 'Você não tem créditos de estudo. Compre uma viabilidade avulsa (R$ 150) ou um pacote em "Meu plano" e pague com PIX.' };

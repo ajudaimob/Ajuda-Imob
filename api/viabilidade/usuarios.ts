@@ -46,6 +46,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       id, nome, email, telefone: meta.telefone, tipo_solicitado: tipo, tipo_acesso: tipo, profissao: meta.profissao, registro_profissional: meta.registro_profissional,
       status_acesso: 'aprovado', aprovado_em: new Date().toISOString(), aprovado_por: u.user.id,
       empresa_id: empresa, equipe_id: equipe, papel, isento_cobranca: !!b.isento,
+      creditos_estudos: b.isento ? 0 : Math.max(0, Math.trunc(Number(b.creditos_estudos) || 0)),
+      creditos_avaliacoes: b.isento ? 0 : Math.max(0, Math.trunc(Number(b.creditos_avaliacoes) || 0)),
     });
     if (e2) throw new Error(`Conta criada, mas o perfil não foi salvo: ${e2.message}`);
     return res.json({ id, link: await linkDeSenha(sb, email, origem) });

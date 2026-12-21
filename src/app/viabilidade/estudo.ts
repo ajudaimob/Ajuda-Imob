@@ -41,7 +41,7 @@ export function conferirLotes(lotes: DocumentosLote[]): string[] {
   const al: string[] = [];
   for (const l of lotes) {
     const alvo = soDigitos(l.inscricao);
-    const ruins = ([['consulta de viabilidade', l.consulta?.inscricaoImobiliaria], ['consulta ambiental', l.ambiental?.inscricaoImobiliaria], ['matrícula', l.matricula?.inscricaoImobiliaria]] as const)
+    const ruins = ([['consulta de viabilidade', l.consulta?.inscricaoImobiliaria], ['consulta ambiental', l.ambiental?.inscricaoImobiliaria], [l.matricula?.origem === 'contrato' ? 'contrato de compra e venda' : 'matrícula', l.matricula?.inscricaoImobiliaria]] as const)
       .filter(([, i]) => i && soDigitos(i) !== alvo).map(([n, i]) => `${n} (inscrição ${i})`);
     if (ruins.length) al.push(`Lote ${l.inscricao}: ${ruins.join(', ')} não confere com o lote escolhido no mapa. Confira os documentos desse lote.`);
   }
@@ -80,6 +80,7 @@ export function combinarLotes(lotes: DocumentosLote[]): Pick<EstudoViabilidade, 
   } : undefined;
   const mats = lotes.map((l) => l.matricula);
   const matricula = mats.every(Boolean) ? {
+    origem: mats.every((m) => m!.origem === 'contrato') ? 'contrato' as const : 'matricula' as const,
     numero: mats.map((m) => m!.numero).filter(Boolean).join(' / '), cartorio: mats[0]!.cartorio, inscricaoImobiliaria: insc,
     area: soma(mats.map((m) => m!.area)),
     descricaoImovel: `Remembramento de ${lotes.length} lotes: ` + lotes.map((l) => `${l.inscricao} (matr. ${l.matricula?.numero ?? '?'}, ${l.matricula?.area ?? '?'} m²)`).join('; '),

@@ -6,7 +6,7 @@ import { desenhoCorte, desenhoImplantacao } from './desenhos';
 import { REFERENCIAS_LEGAIS } from './legislacao';
 import { parecerAutomatico } from './parecer';
 import { opcoesDe } from './estudo';
-import type { Cenario, EstudoViabilidade } from './tipos';
+import { docImovel, type Cenario, type EstudoViabilidade } from './tipos';
 import { imagemVolumetria } from './volumetria';
 
 type RGB = [number, number, number];
@@ -276,8 +276,8 @@ export async function gerarPDF(e: EstudoViabilidade): Promise<jsPDF> {
   tabela(['Fonte', 'Informação'], [
     ['Consulta de viabilidade', `Nº ${e.consulta?.numero || '-'} de ${e.consulta?.dataEmissao || '-'} · inscrição ${e.consulta?.inscricaoImobiliaria || '-'} · área no cadastro ${num(e.consulta?.areaCadastro)} m²`],
     ['Geoportal (GeoFloripa)', e.geoportal?.encontrado ? `Lote localizado · polígono ${num(e.geoportal?.areaPoligono)} m² · ${e.geoportal?.plusCode || ''}` : 'Lote não localizado'],
-    ['Matrícula', mat ? `${mat.numero || '-'} · ${mat.cartorio || ''} · ${num(mat.area)} m² · inscrição ${mat.inscricaoImobiliaria || '-'}` : 'Não enviada'],
-    ['Proprietários', mat?.proprietarios?.map((p) => p.nome).join('; ') || '-'],
+    [docImovel(mat).nome, mat ? `${docImovel(mat).contrato ? `${mat.dataContrato ? `assinado em ${mat.dataContrato} · ` : ''}${mat.numero ? `matrícula ${mat.numero} · ` : ''}` : `${mat.numero || '-'} · ${mat.cartorio || ''} · `}${num(mat.area)} m² · inscrição ${mat.inscricaoImobiliaria || '-'}` : 'Não enviada'],
+    [docImovel(mat).contrato ? 'Compradores' : 'Proprietários', mat?.proprietarios?.map((p) => p.nome).join('; ') || '-'],
     ['Ônus ativos', mat?.onusAtivos?.length ? mat.onusAtivos.join('; ') : 'Nenhum identificado'],
     ['Ônus cancelados', mat?.onusCancelados?.join('; ') || '-'],
     ['Construções averbadas', mat?.construcoesAverbadas?.join('; ') || '-'],

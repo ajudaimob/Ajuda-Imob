@@ -61,6 +61,11 @@ export interface RestricaoAmbiental {
 }
 
 export interface DadosMatricula {
+  /** Documento enviado: certidão de matrícula ou contrato (promessa/escritura) de compra e venda. */
+  origem?: 'matricula' | 'contrato';
+  dataContrato?: string;
+  valorContrato?: number;
+  vendedores?: { nome: string; documento?: string }[];
   numero?: string;
   cartorio?: string;
   cnm?: string;
@@ -75,6 +80,18 @@ export interface DadosMatricula {
   onusCancelados?: string[];
   construcoesAverbadas?: string[];
   observacoes?: string[];
+}
+
+/** Como chamar o documento do imóvel enviado (matrícula ou contrato de compra e venda). */
+export function docImovel(m?: DadosMatricula) {
+  const contrato = m?.origem === 'contrato';
+  const ref = m?.numero ? `nº ${m.numero}${m.cartorio ? ` – ${m.cartorio}` : ''}` : '';
+  return {
+    contrato,
+    nome: contrato ? 'Contrato de compra e venda' : 'Matrícula',
+    resumo: contrato ? `Contrato de compra e venda${m?.dataContrato ? ` de ${m.dataContrato}` : ''}${m?.numero ? ` · matrícula nº ${m.numero}` : ''}` : ref ? `Matrícula ${ref}` : 'Matrícula',
+    rotuloDono: contrato ? 'Comprador(es), conforme contrato' : 'Proprietário(s), conforme matrícula',
+  };
 }
 
 export interface DadosConsultaViabilidade {
